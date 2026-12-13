@@ -16,9 +16,17 @@ import logging
 import re
 import sqlite3
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+KST = timezone(timedelta(hours=9))
+
+
+def _today_kst_yyyymmdd(as_of: str | None = None) -> str:
+    if as_of and re.fullmatch(r"\d{8}", as_of.strip()):
+        return as_of.strip()
+    return datetime.now(KST).strftime("%Y%m%d")
 
 logger = logging.getLogger(__name__)
 
@@ -457,6 +465,7 @@ def build_database(
     db_path: Path = DB_PATH,
     fallback_db_path: Path | None = None,
     failed_source_files: Iterable[str] = (),
+    as_of: str | None = None,
 ) -> dict[str, Any]:
     """parsed_json 디렉터리의 모든 JSON을 읽어 SQLite(FTS5) DB를 재구축합니다."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -580,7 +589,8 @@ def build_database(
                     ", ".join(preserved_fallback_regs),
                 )
 
-        # 동일 (org_name, doc_type) 중 본문 청크가 존재하는 최신 effective_date(동률 시 id 최대)에 is_latest=1 자동 태깅
+        # 동일 (org_name, doc_type) 중 본문 청크가 존재하고 이미 시행된(effective_date <= 기준일) 최신 판본을 우선 is_latest=1 태깅
+        ref_date = _today_kst_yyyymmdd(as_of)
         conn.execute("UPDATE regulations SET is_latest = 0;")
         conn.execute(
             """
@@ -593,6 +603,7 @@ def build_database(
                                PARTITION BY r.org_name, r.doc_type
                                ORDER BY
                                    CASE WHEN EXISTS (SELECT 1 FROM articles a WHERE a.regulation_id = r.id) THEN 1 ELSE 0 END DESC,
+                                   CASE WHEN r.effective_date <= ? THEN 1 ELSE 0 END DESC,
                                    r.effective_date DESC,
                                    r.id DESC
                            ) AS rn
@@ -600,7 +611,8 @@ def build_database(
                 )
                 WHERE rn = 1
             );
-            """
+            """,
+            [ref_date],
         )
 
         conn.execute(

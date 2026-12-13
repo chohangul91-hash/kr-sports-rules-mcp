@@ -14,8 +14,11 @@ import os
 import re
 import sqlite3
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+KST = timezone(timedelta(hours=9))
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DB_PATH = BASE_DIR / "db" / "sports_rules.db"
@@ -385,6 +388,36 @@ class ServiceResult:
     text: str
     is_error: bool = False
     error_code: str | None = None
+
+
+def _today_kst_yyyymmdd(as_of: str | None = None) -> str:
+    if as_of and re.fullmatch(r"\d{8}", as_of.strip()):
+        return as_of.strip()
+    return datetime.now(KST).strftime("%Y%m%d")
+
+
+def _is_future_effective_date(effective_date: str | None, ref_date: str) -> bool:
+    eff = (effective_date or "").strip()
+    return bool(re.fullmatch(r"\d{8}", eff)) and eff > ref_date
+
+
+def _has_current_edition(
+    conn: sqlite3.Connection,
+    org_name: str,
+    doc_type: str,
+    ref_date: str,
+) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM regulations WHERE org_name = ? AND doc_type = ? AND effective_date <= ? LIMIT 1",
+        [org_name, doc_type, ref_date],
+    ).fetchone()
+    return row is not None
+
+
+def _future_warning_text(effective_date: str, has_current: bool) -> str:
+    if not has_current:
+        return f"시행일({effective_date}) 도래 전 시행 예정 규정입니다(현행본 미수록 — 현행 규정은 공식 사이트에서 확인하세요)."
+    return f"시행일({effective_date}) 도래 전 시행 예정 규정입니다."
 
 
 def get_db_path() -> Path:
@@ -827,8 +860,10 @@ def svc_list_available_regulations(
     only_latest: bool = True,
     limit: int = DEFAULT_LIST_LIMIT,
     db_path: Path | None = None,
+    as_of: str | None = None,
 ) -> ServiceResult:
     """단체별 규정 요약 또는 조건별 규정 목록을 조회합니다."""
+    ref_date = _today_kst_yyyymmdd(as_of)
     clamped_limit = max(1, min(int(limit), MAX_LIST_LIMIT))
     resolved_org = _resolve_org_alias(org_name)
     resolved_kw = _resolve_doc_alias(keyword) if keyword and keyword.strip() else None
@@ -947,8 +982,17 @@ def svc_list_available_regulations(
         lines = [f"조건({scope_str}) 일치 규정 총 {total_matched}건 중 {len(rows)}건 표시:\n"]
         for r in rows:
             legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
-            latest_tag = "[구버전 주의]" if legacy_warn else ("[최신]" if r["is_latest"] else "[구버전]")
-            warn_suffix = f" — 주의: {legacy_warn}" if legacy_warn else ""
+            is_future = _is_future_effective_date(r["effective_date"], ref_date)
+            if is_future:
+                has_cur = _has_current_edition(conn, r["org_name"], r["doc_type"], ref_date)
+                latest_tag = "[시행 예정]"
+                warn_suffix = f" — 주의: {_future_warning_text(r['effective_date'], has_cur)}"
+            elif legacy_warn:
+                latest_tag = "[구버전 주의]"
+                warn_suffix = f" — 주의: {legacy_warn}"
+            else:
+                latest_tag = "[최신]" if r["is_latest"] else "[구버전]"
+                warn_suffix = ""
             lines.append(
                 f"- {latest_tag}[{r['category']}] {r['org_name']} | {r['doc_type']} "
                 f"(시행일: {r['effective_date']}, 조항 {r['article_count']}개, 별표 {r['annex_count']}개){warn_suffix}"
@@ -981,6 +1025,7 @@ def svc_search_regulations(
     only_latest: bool = True,
     limit: int = DEFAULT_SEARCH_LIMIT,
     db_path: Path | None = None,
+    as_of: str | None = None,
 ) -> ServiceResult:
     """규정 조항 및 별표·경기규칙에서 키워드를 검색하고, 1순위 결과의 원문 조회 호출을 안내합니다."""
     if not query or not query.strip():
@@ -1084,6 +1129,16 @@ def svc_search_regulations(
         scope_parts.append(f"단체: {resolved_org}")
     if resolved_cat:
         scope_parts.append(f"분류: {resolved_cat}")
+    ref_date = _today_kst_yyyymmdd(as_of)
+    future_notes: dict[tuple[str, str, str], str] = {}
+    if any(_is_future_effective_date(r["effective_date"], ref_date) for r in rows):
+        with _connect(db_path) as conn:
+            for r in rows:
+                if _is_future_effective_date(r["effective_date"], ref_date):
+                    k = (r["org_name"], r["doc_type"], r["effective_date"])
+                    if k not in future_notes:
+                        has_cur = _has_current_edition(conn, r["org_name"], r["doc_type"], ref_date)
+                        future_notes[k] = _future_warning_text(r["effective_date"], has_cur)
     scope = f" ({', '.join(scope_parts)})" if scope_parts else ""
     blocks = [f"검색어 '{effective_query}' 결과 {len(rows)}건{scope}{retry_note}:\n"]
     for idx, r in enumerate(rows, start=1):
@@ -1093,10 +1148,16 @@ def svc_search_regulations(
         snippet, _ = _extract_keyword_snippet(r["content"], effective_query, SNIPPET_MAX_CHARS)
         wrapped = wrap_external_data(snippet)
         legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
-        warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
+        warn_lines: list[str] = []
+        fut_note = future_notes.get((r["org_name"], r["doc_type"], r["effective_date"]))
+        if fut_note:
+            warn_lines.append(f"[시행 예정] {fut_note}")
+        if legacy_warn:
+            warn_lines.append(f"[구버전 주의] {legacy_warn}")
+        warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
         blocks.append(
             f"### {idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
-            f"{warn_line}{wrapped}\n"
+            f"{warn_prefix}{wrapped}\n"
         )
 
     top = rows[0]
@@ -1155,8 +1216,12 @@ def _format_exact_article_rows(
     around: str | None,
     only_latest: bool,
     multi_header: str | None = None,
+    ref_date: str | None = None,
+    future_notes: dict[tuple[str, str, str], str] | None = None,
 ) -> ServiceResult:
     """확정된 1~3건의 조항 행을 출력 문자열로 조립합니다."""
+    eff_ref = ref_date or _today_kst_yyyymmdd()
+    fnotes = future_notes or {}
     parts: list[str] = []
     if multi_header:
         parts.append(multi_header)
@@ -1173,10 +1238,18 @@ def _format_exact_article_rows(
             any_truncated = True
         wrapped = wrap_external_data(body_text)
         legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
-        warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
+        warn_lines: list[str] = []
+        k = (r["org_name"], r["doc_type"], r["effective_date"])
+        if k in fnotes:
+            warn_lines.append(f"[시행 예정] {fnotes[k]}")
+        elif _is_future_effective_date(r["effective_date"], eff_ref):
+            warn_lines.append(f"[시행 예정] {_future_warning_text(r['effective_date'], False)}")
+        if legacy_warn:
+            warn_lines.append(f"[구버전 주의] {legacy_warn}")
+        warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
         parts.append(
             f"## [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
-            f"{warn_line}{wrapped}"
+            f"{warn_prefix}{wrapped}"
         )
 
     top = rows[0]
@@ -1235,12 +1308,14 @@ def svc_get_exact_article(
     evidence_id: str | None = None,
     around: str | None = None,
     db_path: Path | None = None,
+    as_of: str | None = None,
 ) -> ServiceResult:
     """특정 단체의 규정에서 지정된 조항 또는 별표 원문을 정확히 조회합니다.
 
     evidence_id가 주어지면 해당 판본·위치를 우선 조회하며, 함께 전달한 org_name/doc_type/article_num과
     불일치하면 오류를 반환합니다.
     """
+    ref_date = _today_kst_yyyymmdd(as_of)
     ev_clean = evidence_id.strip() if evidence_id and evidence_id.strip() else ""
     org_clean = org_name.strip() if org_name and org_name.strip() else ""
     doc_clean = doc_type.strip() if doc_type and doc_type.strip() else ""
@@ -1305,11 +1380,19 @@ def svc_get_exact_article(
                         f"{ev_call} 로 evidence_id만 지정해 조회하세요.",
                     )
 
+                fnotes: dict[tuple[str, str, str], str] = {}
+                if _is_future_effective_date(row["effective_date"], ref_date):
+                    has_cur = _has_current_edition(conn, row["org_name"], row["doc_type"], ref_date)
+                    fnotes[(row["org_name"], row["doc_type"], row["effective_date"])] = _future_warning_text(
+                        row["effective_date"], has_cur
+                    )
                 return _format_exact_article_rows(
                     [row],
                     full=full,
                     around=around,
                     only_latest=bool(row["is_latest"]),
+                    ref_date=ref_date,
+                    future_notes=fnotes,
                 )
 
         # 경로 B: 단체·규정·조항번호 조회
@@ -1410,9 +1493,21 @@ def svc_get_exact_article(
                 f'search_regulations(query="{num_clean}", org_name="{primary_reg["org_name"]}") 로 관련 조항을 검색하세요.',
             )
 
+    fnotes_b: dict[tuple[str, str, str], str] = {}
+    if any(_is_future_effective_date(r["effective_date"], ref_date) for r in rows):
+        with _connect(db_path) as conn2:
+            for r in rows:
+                if _is_future_effective_date(r["effective_date"], ref_date):
+                    k = (r["org_name"], r["doc_type"], r["effective_date"])
+                    if k not in fnotes_b:
+                        has_cur = _has_current_edition(conn2, r["org_name"], r["doc_type"], ref_date)
+                        fnotes_b[k] = _future_warning_text(r["effective_date"], has_cur)
+
     # 1건이면 그대로 본문 반환
     if len(rows) == 1:
-        return _format_exact_article_rows(rows, full=full, around=around, only_latest=only_latest)
+        return _format_exact_article_rows(
+            rows, full=full, around=around, only_latest=only_latest, ref_date=ref_date, future_notes=fnotes_b
+        )
 
     # 복수 건: 서로 다른 판본이면 건수와 무관하게 후보 목록 반환
     distinct_regs = {r["regulation_id"] for r in rows}
@@ -1424,6 +1519,8 @@ def svc_get_exact_article(
             around=around,
             only_latest=only_latest,
             multi_header=f"같은 판본 내 '{num_clean}' 일치 항목 총 {len(rows)}건:",
+            ref_date=ref_date,
+            future_notes=fnotes_b,
         )
 
     primary = rows[0]
@@ -1435,6 +1532,7 @@ def svc_compare_provisions(
     org_list: list[str],
     only_latest: bool = True,
     db_path: Path | None = None,
+    as_of: str | None = None,
 ) -> ServiceResult:
     """여러 체육 종목단체의 특정 주제 관련 조항을 나란히 비교합니다."""
     if not topic or not topic.strip():
@@ -1462,6 +1560,7 @@ def svc_compare_provisions(
             f'compare_provisions(topic="{topic.strip()}", org_list={org_list[:MAX_COMPARE_ORGS]!r}) 처럼 나누어 호출하세요.',
         )
 
+    ref_date = _today_kst_yyyymmdd(as_of)
     effective_topic = topic.strip()
     sections = [f"# '{effective_topic}' 주제 단체별 규정 비교\n"]
     found_orgs = 0
@@ -1545,10 +1644,16 @@ def svc_compare_provisions(
                 excerpt, _ = _extract_keyword_snippet(r["content"], snippet_query, COMPARE_EXCERPT_MAX_CHARS)
                 wrapped = wrap_external_data(excerpt)
                 legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
-                warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
+                warn_lines: list[str] = []
+                if _is_future_effective_date(r["effective_date"], ref_date):
+                    has_cur = _has_current_edition(conn, r["org_name"], r["doc_type"], ref_date)
+                    warn_lines.append(f"[시행 예정] {_future_warning_text(r['effective_date'], has_cur)}")
+                if legacy_warn:
+                    warn_lines.append(f"[구버전 주의] {legacy_warn}")
+                warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
                 sections.append(
                     f"### [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
-                    f"{warn_line}{wrapped}\n"
+                    f"{warn_prefix}{wrapped}\n"
                 )
 
     if found_orgs == 0:

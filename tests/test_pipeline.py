@@ -305,9 +305,9 @@ def test_code_gate_passes_repo_and_catches_intentional_violation(tmp_path: Path)
     assert any("MISSING_REQUIRED" in v for v in v_list), f"필수 상수 누락 미탐지: {v_list}"
 
 
-def test_exact_article_regression_no_false_doc_match_and_full_cap() -> None:
+def test_exact_article_regression_no_false_doc_match_and_full_cap(tmp_path: Path) -> None:
     """코드 리뷰 회귀 테스트: 정관 오탐 차단, 300자 초과 조항 분할, 전각 정규화, 자전거 약칭, full=True 상한."""
-    from src.rules_service import MAX_FULL_ARTICLE_CHARS
+    from src.rules_service import MAX_FULL_ARTICLE_CHARS, svc_get_exact_article
 
     # 1) 대한체육회 정관 제1조는 검정관리운영규정이 아니라 실제 정관 제1조를 반환해야 함
     ksoc_res = get_exact_article("대한체육회", "정관", "제1조")
@@ -317,11 +317,36 @@ def test_exact_article_regression_no_false_doc_match_and_full_cap() -> None:
     assert "설립근거 및 명칭" in ksoc_text
     assert "검정관리" not in ksoc_text
 
-    # 2) 정관이 없는 단체에서 '검정관리' 규정이 '정관'으로 오탐되지 않아야 함
-    kurash_res = get_exact_article("대한크라쉬연맹", "정관", "제1조")
-    assert kurash_res.is_error is True
-    assert "[NOT_FOUND]" in _text(kurash_res)
-    assert "검정관리" not in _text(kurash_res)
+    # 2) 정관이 없는 단체에서 '검정관리규정'이 '정관'으로 오탐되지 않아야 함 (실시간 크롤링 변동과 무관한 격리 DB 검증)
+    iso_parsed = tmp_path / "iso_parsed"
+    iso_parsed.mkdir()
+    iso_db = tmp_path / "iso_rules.db"
+    fake_doc = {
+        "org_name": "테스트검정협회",
+        "doc_type": "검정관리운영규정",
+        "effective_date": "20260101",
+        "source_file": "테스트검정협회_검정관리운영규정_20260101.hwp",
+        "file_format": ".hwp",
+        "kordoc_converted": True,
+        "article_count": 1,
+        "annex_count": 0,
+        "chunks": [
+            {
+                "chunk_type": "article",
+                "article_num": "제1조",
+                "article_title": "목적",
+                "chapter": "",
+                "content": "제1조(목적) 검정관리 운영에 관한 사항을 정한다.",
+                "has_table": False,
+            }
+        ],
+    }
+    (iso_parsed / "fake.json").write_text(json.dumps(fake_doc, ensure_ascii=False), encoding="utf-8")
+    build_database(parsed_json_dir=iso_parsed, db_path=iso_db)
+    false_match_res = svc_get_exact_article("테스트검정협회", "정관", "제1조", db_path=iso_db)
+    assert false_match_res.is_error is True
+    assert "[NOT_FOUND]" in false_match_res.text
+    assert "<data>" not in false_match_res.text
 
     # 3) 전각 숫자 입력(제１조)도 정상 조회되고 DB에 전각 조항번호가 남아있지 않아야 함
     fw_res = get_exact_article("대한수영연맹", "정관", "제１조")

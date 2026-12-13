@@ -136,6 +136,7 @@ AI는 보통 **검색 → 조항 전문 확인 → 답변** 순서로 움직입�
 
 | 버전 | 날짜 | 바뀐 점 |
 | --- | --- | --- |
+| [v0.2.1](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.2.1) | 2026-12-13 | 조항 조회가 이름이 비슷한 다른 규정을 돌려주던 문제와 자동 갱신이 중간에 멈추던 문제를 고쳤습니다 |
 | [v0.2.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.2.0) | 2026-12-13 | 국제연맹 경기규칙 8종과 분류 필터를 추가하고, 수집 범위를 넓히고, 공고·신청서 등 규정이 아닌 문서를 뺐습니다 |
 | [v0.1.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.1.0) | 2026-12-13 | 첫 공개 |
 

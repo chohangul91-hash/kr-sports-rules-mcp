@@ -10,7 +10,7 @@
 
 > *단체 홈페이지마다 흩어진 HWP·PDF·HTML 규정집을 한곳에 모았습니다.*
 
-대한체육회·대한장애인체육회와 산하 회원종목단체의 공식 규정, 주요 국제연맹 경기규칙을 AI가 검색·조회·비교할 수 있게 하는 공개 MCP 서버입니다. 설치 없이 주소 하나로 Claude, Cursor, VS Code, Codex 등에 연결됩니다.
+대한체육회·대한장애인체육회와 산하 회원종목단체의 공식 규정, 주요 국제연맹 경기규칙, 도핑방지 규정(KADA·WADA)을 AI가 검색·조회·비교할 수 있게 하는 공개 MCP 서버입니다. 설치 없이 주소 하나로 Claude, Cursor, VS Code, Codex 등에 연결됩니다.
 
 [릴리즈](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases) · [배포 가이드](DEPLOY.md) · [서버 상태](https://kr-sports-rules-mcp.onrender.com/health) · [단체별 수록 현황](#부록-단체별-수록-현황)
 
@@ -133,7 +133,7 @@ AI는 보통 **검색 → 조항 전문 확인 → 답변** 순서로 움직입�
 - 조항 단위로 나뉘지 않은 나머지 문서는 본문이 큰 덩어리로 들어 있어 조항 번호로 조회되지 않을 수 있습니다
 - 본문 부칙과 개정일에서 시행일을 자동 복구하며, 문서에 날짜 표기가 전혀 없는 일부 규정만 수집일로 표시됩니다
 - 최신 직링크 PDF가 공개되지 않아 구버전만 수록된 국제연맹(CMAS 2024, WDSF 2018, ISTF 2004, WorldParaVolley 2022–2024)은 모든 조회 결과에 `[구버전 주의]` 경고가 함께 표시됩니다
-- 매주 월요일 06:00(KST)에 GitHub Actions로 자동 갱신되며, 접속 장애로 누락된 단체는 기존 DB에서 자동 보존 병합하고 전체 건수가 급감하면 갱신을 중단합니다
+- 매주 월요일 06:00(KST)에 GitHub Actions로 자동 갱신되며, 접속 장애로 누락된 단체와 변환에 실패한 개별 규정은 기존 DB의 내용을 유지하고 전체 건수가 급감하면 갱신을 중단합니다
 
 ## 최근 업데이트
 
@@ -142,7 +142,7 @@ AI는 보통 **검색 → 조항 전문 확인 → 답변** 순서로 움직입�
 | [v0.4.3](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.4.3) | 2026-12-13 | 한국도핑방지위원회(KADA) 규정 및 국제표준 14건(한국도핑방지규정·프로스포츠도핑방지규정·치료목적사용면책·금지목록 등)을 추가해 총 149개 단체·80,228개 청크로 확대했습니다 |
 | [v0.4.2](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.4.2) | 2026-12-13 | 대한태권도협회·대한카바디협회·대한치어리딩협회·대한체스연맹과 세계반도핑기구(WADA)·국제루지연맹(FIL)·국제서핑협회(ISA) 등 7개 단체를 추가해 총 148개 단체로 확대하고, 스캔 PDF OCR 캐시(0청크 최신본 0건)와 본문 있는 최신본 우선 태깅을 적용했습니다 |
 | [v0.4.1](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.4.1) | 2026-12-13 | 자동 업데이트(`run_all.py`) 파싱 실패 시 중단 버그를 고치고, 시행일 복구 상한 동적화, 장기 운영 시 메모리 정리, CI `eval_harness` 검증을 추가했습니다 |
-| v0.4.0 | 2026-12-13 | 대한장애인체육회·가맹단체 20곳 규정 461건(HTML·PDF)과 장애인 국제연맹 10곳(IPC·보치아·IBSA·IWBF 등) 공식 규정 18건을 추가하고, HTML 규정 파서 및 장애인체육 별칭·한영 교차 검색을 지원합니다 |
+| [v0.4.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.4.0) | 2026-12-13 | 대한장애인체육회·가맹단체 20곳 규정 461건(HTML·PDF)과 장애인 국제연맹 10곳(IPC·보치아·IBSA·IWBF 등) 공식 규정 18건을 추가하고, HTML 규정 파서 및 장애인체육 별칭·한영 교차 검색을 지원합니다 |
 | [v0.3.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.3.0) | 2026-12-13 | 국제연맹을 46곳(규정집 51종)으로 넓히고, 구버전 경고를 추가하고, 여러 단어로 검색할 때의 정확도와 발췌 방식을 개선했습니다 |
 | [v0.2.1](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.2.1) | 2026-12-13 | 조항 조회가 이름이 비슷한 다른 규정을 돌려주던 문제와 자동 갱신이 중간에 멈추던 문제를 고쳤습니다 |
 | [v0.2.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.2.0) | 2026-12-13 | 국제연맹 경기규칙 8종과 분류 필터를 추가하고, 수집 범위를 넓히고, 공고·신청서 등 규정이 아닌 문서를 뺐습니다 |
@@ -180,7 +180,7 @@ python -m src.mcp_server
 
 ## 출처와 라이선스
 
-- 규정 데이터: 대한체육회, 대한장애인체육회, 각 회원종목단체, 국제연맹이 공개한 규정집
+- 규정 데이터: 대한체육회, 대한장애인체육회, 각 회원종목단체, 국제연맹, 한국도핑방지위원회(KADA), 세계반도핑기구(WADA)가 공개한 규정집
 - HWP 변환: [kordoc](https://github.com/chrisryugj/kordoc)
 - 코드 라이선스: [MIT](LICENSE)
 

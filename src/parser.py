@@ -24,9 +24,20 @@ from pathlib import Path
 from typing import Any
 
 import pdfplumber
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import (  # type: ignore[attr-defined]
+    BeautifulSoup,
+    CData,
+    Comment,
+    Declaration,
+    Doctype,
+    NavigableString,
+    ProcessingInstruction,
+    Tag,
+)
 
 logger = logging.getLogger(__name__)
+
+PARSER_VERSION = "2026-12-13.2"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -34,6 +45,8 @@ PARSED_JSON_DIR = BASE_DIR / "parsed_json"
 CONVERTED_HWPX_DIR = BASE_DIR / "db" / "converted_hwpx"
 OCR_CACHE_DIR = BASE_DIR / "db" / "ocr_cache"
 OCR_INDEX_NAME = "index.json"
+
+_IGNORED_BS4_NODES = (Comment, Doctype, ProcessingInstruction, Declaration, CData)
 
 
 @dataclass
@@ -613,6 +626,8 @@ def extract_blocks_from_html(html_path: Path) -> list[tuple[str, bool]]:
         inline_buf.clear()
 
     def walk(node: Any) -> None:
+        if isinstance(node, _IGNORED_BS4_NODES):
+            return
         if isinstance(node, NavigableString):
             text = str(node)
             if text:
@@ -661,13 +676,17 @@ RE_ANNEX_BRACKET = re.compile(r"^[\[【<〈]\s*(별\s*표\s*\d*(?:\s*의\s*\d+)?
 RE_ANNEX_PLAIN = re.compile(r"^(별\s*표\s*\d+(?:\s*의\s*\d+)?)\s*[:：\-]?\s*(.*)$")
 RE_ADDENDUM = re.compile(r"^부\s*칙(?:\s*[<(（].*[>)）])?$")
 
-# 국제연맹(IF) 및 종목별 경기규칙 전용 헤더 정규식
-RE_EN_ARTICLE = re.compile(r"^(?:Article|Art\.?)\s+(\d+(?:\.\d+)?)\s*[:.\-–]?\s*(.*)$", re.IGNORECASE)
-RE_EN_RULE = re.compile(r"^(?:Rule|Law)\s+(\d+(?:\.\d+)?)\s*[:.\-–]?\s*(.*)$", re.IGNORECASE)
-RE_EN_SECTION = re.compile(r"^(?:Section|SECTION)\s+(\d+(?:\.\d+)?)\s*[:.\-–]?\s*(.*)$")
-RE_WA_RULE = re.compile(r"^((?:TR|CR|SW|OW|DV|AS|WP|GR|BL|FR)\s*\d+(?:\.\d+)?|D\s+\d+(?:\.\d+)?)\b\s*[:.\-–]?\s*(.*)$")
-RE_FIE_RULE = re.compile(r"^([tom]\.\d+)\b\s*[:.\-–]?\s*(.*)$")
-RE_EN_NUM_HEADING = re.compile(r"^(\d+\.\d+)\s+([A-Z][A-Za-z0-9\s,&/\-()]{2,70})$")
+# 국제연맹(IF) 및 종목별 경기규칙 전용 헤더 정규식 (다단계 점 구획 번호 끝까지 매칭)
+RE_EN_ARTICLE = re.compile(r"^(?:Article|Art\.?)\s+(\d+(?:\.\d+)*)\s*[:.\-–]?\s*(.*)$", re.IGNORECASE)
+RE_EN_RULE = re.compile(r"^(?:Rule|Law)\s+(\d+(?:\.\d+)*)\s*[:.\-–]?\s*(.*)$", re.IGNORECASE)
+RE_EN_SECTION = re.compile(r"^(?:Section|SECTION)\s+(\d+(?:\.\d+)*)\s*[:.\-–]?\s*(.*)$")
+RE_WA_RULE = re.compile(r"^((?:TR|CR|SW|OW|DV|AS|WP|GR|BL|FR)\s*\d+(?:\.\d+)*|D\s+\d+(?:\.\d+)*)\b\s*[:.\-–]?\s*(.*)$")
+RE_FIE_RULE = re.compile(r"^([tom]\.\d+(?:\.\d+)*)\b\s*[:.\-–]?\s*(.*)$")
+RE_EN_NUM_HEADING = re.compile(r"^(\d+(?:\.\d+)+)\s+([A-Z][A-Za-z0-9\s,&/\-()]{2,70})$")
+RE_EN_REF_BODY = re.compile(
+    r"^(?:of\b|in\b|to\b|and\b|or\b|is\b|are\b|shall\b|may\b|must\b|was\b|were\b|has\b|have\b|will\b|would\b|should\b|does\b|do\b|above\b|below\b|under\b|applies\b|apply\b|sets\b|provides\b|states\b|requires\b|,)",
+    re.IGNORECASE,
+)
 RE_KO_RULE = re.compile(r"^(규칙\s*[A-Z]?\s*\.?\s*\d+(?:\.\d+)?)\s*(?:\(([^)]+)\)|[:.\-–]?\s*(.*))$")
 RE_NUM_PAREN_TITLE = re.compile(r"^(\d+\s*\.\s*\d+)\s*\(([^)]{1,30})\)\s*$")
 
@@ -728,7 +747,7 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
     if m_en_art and len(s) <= 120:
         num = f"Article {m_en_art.group(1)}"
         title = m_en_art.group(2).strip()
-        if not re.match(r"^(?:of|in|to|and|or|is|are|shall|may|was|were)\b", title, re.IGNORECASE):
+        if not RE_EN_REF_BODY.match(title):
             return ("article", num, title[:80])
 
     m_en_rule = RE_EN_RULE.match(s)
@@ -736,14 +755,14 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
         prefix = "Law" if s[:3].lower() == "law" else "Rule"
         num = f"{prefix} {m_en_rule.group(1)}"
         title = m_en_rule.group(2).strip()
-        if not re.match(r"^(?:of|in|to|and|or|is|are|shall|may|was|were)\b", title, re.IGNORECASE):
+        if not RE_EN_REF_BODY.match(title):
             return ("article", num, title[:80])
 
     m_en_sec = RE_EN_SECTION.match(s)
     if m_en_sec and len(s) <= 120:
         num = f"Section {m_en_sec.group(1)}"
         title = m_en_sec.group(2).strip()
-        if not re.match(r"^(?:of|in|to|and|or|is|are|shall|may|was|were)\b", title, re.IGNORECASE):
+        if not RE_EN_REF_BODY.match(title):
             return ("article", num, title[:80])
 
     m_wa = RE_WA_RULE.match(s)
@@ -751,7 +770,9 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
         num = re.sub(r"\s+", " ", m_wa.group(1)).strip()
         if re.match(r"^(?:TR|CR)\s+\d+", num):
             num = num.replace(" ", "")
-        return ("article", num, m_wa.group(2).strip()[:80])
+        title = m_wa.group(2).strip()
+        if not RE_EN_REF_BODY.match(title):
+            return ("article", num, title[:80])
 
     m_fie = RE_FIE_RULE.match(s)
     if m_fie and len(s) <= 180:
@@ -910,6 +931,7 @@ def parse_single_file(filepath: Path, parsed_json_dir: Path = PARSED_JSON_DIR) -
     table_chunk_count = sum(1 for c in chunks if c.has_table)
 
     result: dict[str, Any] = {
+        "parser_version": PARSER_VERSION,
         "org_name": org_name,
         "doc_type": doc_type,
         "effective_date": effective_date,
@@ -968,8 +990,10 @@ def parse_all_raw_docs(
         out_path = parsed_json_dir / f"{f.stem}.json"
         if not force and out_path.exists() and out_path.stat().st_mtime >= f.stat().st_mtime:
             try:
-                results.append(json.loads(out_path.read_text(encoding="utf-8")))
-                continue
+                cached = json.loads(out_path.read_text(encoding="utf-8"))
+                if cached.get("parser_version") == PARSER_VERSION:
+                    results.append(cached)
+                    continue
             except Exception:
                 pass
         to_parse.append((f, parsed_json_dir))

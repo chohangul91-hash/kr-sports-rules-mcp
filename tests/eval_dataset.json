@@ -95,5 +95,45 @@
     },
     "expect_error": true,
     "expected_evidence": ["[INVALID_INPUT]", "최대 6개"]
+  },
+  {
+    "id": "chain_07_kpc_search_to_exact",
+    "category": "kpc_para_chain",
+    "question": "대한장애인체육회 국가대표 선발 관련 조항을 찾아서 전문을 보여줘",
+    "initial_tool": "search_regulations",
+    "initial_args": {"query": "국가대표", "org_name": "장애인체육회"},
+    "expect_chain": true,
+    "expected_next_tool": "get_exact_article",
+    "expected_evidence": ["대한장애인체육회", "<data>"]
+  },
+  {
+    "id": "chain_08_ipc_cross_lingual",
+    "category": "para_if_cross_lingual",
+    "question": "IPC 등급분류 규정에서 핵심 조항을 찾아줘",
+    "initial_tool": "search_regulations",
+    "initial_args": {"query": "등급분류", "org_name": "ipc"},
+    "expect_chain": true,
+    "expected_next_tool": "get_exact_article",
+    "expected_evidence": ["국제패럴림픽위원회(IPC)", "classification", "<data>"]
+  },
+  {
+    "id": "chain_09_para_if_boccia",
+    "category": "para_if_cross_lingual",
+    "question": "세계보치아연맹 보치아 규칙을 찾아서 원문을 확인해줘",
+    "initial_tool": "search_regulations",
+    "initial_args": {"query": "보치아", "org_name": "worldboccia"},
+    "expect_chain": true,
+    "expected_next_tool": "get_exact_article",
+    "expected_evidence": ["세계보치아연맹(WorldBoccia)", "boccia", "<data>"]
+  },
+  {
+    "id": "chain_10_compare_ksoc_kpc",
+    "category": "multi_org_compare",
+    "question": "대한체육회와 대한장애인체육회의 국가대표 규정을 비교해줘",
+    "initial_tool": "compare_provisions",
+    "initial_args": {"topic": "국가대표", "org_list": ["체육회", "장애인체육회"]},
+    "expect_chain": true,
+    "expected_next_tool": "get_exact_article",
+    "expected_evidence": ["## 대한체육회", "## 대한장애인체육회"]
   }
 ]

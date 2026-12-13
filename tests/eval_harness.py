@@ -23,16 +23,46 @@ from src import mcp_server
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DATASET = BASE_DIR / "tests" / "eval_dataset.json"
 
-HINT_CALL_PARSE_RE = re.compile(r">>> 다음:\s*([a-zA-Z_][a-zA-Z0-9_]*)\(([^)]*)\)")
+HINT_CALL_START_RE = re.compile(r">>> 다음:\s*([a-zA-Z_][a-zA-Z0-9_]*)\(")
+
+
+def _extract_balanced_args(text: str, start_idx: int) -> str | None:
+    """따옴표 내부 괄호를 무시하고 여는 괄호 직후부터 대응되는 닫는 괄호 직전까지 추출합니다."""
+    depth = 1
+    in_quote: str | None = None
+    escape = False
+    for idx in range(start_idx, len(text)):
+        ch = text[idx]
+        if escape:
+            escape = False
+            continue
+        if in_quote:
+            if ch == "\\":
+                escape = True
+            elif ch == in_quote:
+                in_quote = None
+            continue
+        if ch in ("'", '"'):
+            in_quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start_idx:idx]
+    return None
 
 
 def parse_first_hint_call(text: str) -> tuple[str, dict[str, Any]] | None:
     """도구 출력의 `>>> 다음: tool_name(k="v", ...)` 안내를 파싱해 (도구명, 인자 dict)로 반환합니다."""
-    m = HINT_CALL_PARSE_RE.search(text)
+    m = HINT_CALL_START_RE.search(text)
     if not m:
         return None
     tool_name = m.group(1)
-    args_src = m.group(2).strip()
+    args_src = _extract_balanced_args(text, m.end())
+    if args_src is None:
+        return None
+    args_src = args_src.strip()
     if not args_src:
         return tool_name, {}
     try:

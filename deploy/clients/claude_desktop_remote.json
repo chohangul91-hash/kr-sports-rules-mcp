@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "sports-rules-mcp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://YOUR_DEPLOYED_DOMAIN/mcp",
+        "--header",
+        "Authorization: Bearer YOUR_MCP_AUTH_TOKEN"
+      ]
+    }
+  }
+}

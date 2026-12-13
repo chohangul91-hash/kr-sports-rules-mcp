@@ -1,0 +1,40 @@
+"""수집 -> 파싱 -> DB 재구축 일괄 실행 스크립트."""
+
+from __future__ import annotations
+
+import json
+import logging
+
+from src.crawler import run_crawler
+from src.db_builder import build_database
+from src.parser import parse_all_raw_docs
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+    logger = logging.getLogger("run_all")
+
+    logger.info("1/3. 규정 파일 수집 시작")
+    crawl_results = run_crawler()
+    for r in crawl_results:
+        logger.info("  [%s] %s | %s (%d bytes)", r.status, r.org_name, r.filename, r.size_bytes)
+
+    logger.info("2/3. 규정 문서 파싱 시작")
+    parsed_results = parse_all_raw_docs()
+    for p in parsed_results:
+        logger.info(
+            "  %s -> 조항 %d, 별표 %d, 표 청크 %d (kordoc=%s)",
+            p["source_file"],
+            p["article_count"],
+            p["annex_count"],
+            p["table_chunk_count"],
+            p["kordoc_converted"],
+        )
+
+    logger.info("3/3. SQLite(FTS5) DB 재구축 시작")
+    summary = build_database()
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

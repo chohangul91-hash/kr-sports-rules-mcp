@@ -1,0 +1,660 @@
+"""규정 문서 파서 (kordoc HWP->HWPX 변환 + HWPX XML / PDF 표·조항 청킹).
+
+- .hwp: kordoc CLI(`to-hwpx`)로 .hwpx 변환 후 XML 파싱
+- .hwpx: ZIP 내부 Contents/section*.xml 직접 파싱 (문단/표 순서 보존, 병합 셀 처리)
+- .pdf: pdfplumber 기반 텍스트+표 bbox 분리 및 y좌표 읽기 순서 결합
+- 청킹: 제O조, 제O조의O, [별표 O], 부칙 단위로 구조화하여 parsed_json/에 저장
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+import pdfplumber
+
+logger = logging.getLogger(__name__)
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+RAW_DOCS_DIR = BASE_DIR / "raw_docs"
+PARSED_JSON_DIR = BASE_DIR / "parsed_json"
+CONVERTED_HWPX_DIR = BASE_DIR / "db" / "converted_hwpx"
+
+
+@dataclass
+class ParsedChunk:
+    chunk_type: str  # "preamble" | "article" | "annex" | "addendum"
+    article_num: str
+    article_title: str
+    chapter: str
+    content: str
+    has_table: bool
+
+
+def _find_node_and_kordoc_cli() -> tuple[str, str]:
+    """Node 실행 파일과 kordoc CLI(dist/cli.js) 경로를 탐색합니다."""
+    home = Path.home()
+    node = (
+        os.environ.get("KORDOC_NODE")
+        or shutil.which("node")
+        or (str(home / ".local" / "node" / "bin" / "node") if (home / ".local" / "node" / "bin" / "node").exists() else None)
+    )
+    cli_candidates = [
+        os.environ.get("KORDOC_CLI"),
+        shutil.which("kordoc"),
+        str(home / ".local" / "kordoc-engine" / "node_modules" / "kordoc" / "dist" / "cli.js"),
+        str(BASE_DIR / "node_modules" / "kordoc" / "dist" / "cli.js"),
+    ]
+    cli = next((c for c in cli_candidates if c and Path(c).exists()), None)
+    if not node:
+        raise RuntimeError("Node 실행 파일을 찾을 수 없습니다. KORDOC_NODE 환경변수를 설정하세요.")
+    if not cli:
+        raise RuntimeError("kordoc CLI를 찾을 수 없습니다. `npm i kordoc` 후 KORDOC_CLI를 설정하세요.")
+    return node, cli
+
+
+def convert_hwp_to_hwpx(hwp_path: Path, output_hwpx: Path | None = None) -> tuple[Path, dict[str, Any]]:
+    """kordoc CLI(`to-hwpx`)를 사용해 .hwp 파일을 .hwpx로 변환합니다."""
+    node, cli = _find_node_and_kordoc_cli()
+    if output_hwpx is None:
+        CONVERTED_HWPX_DIR.mkdir(parents=True, exist_ok=True)
+        output_hwpx = CONVERTED_HWPX_DIR / f"{hwp_path.stem}.hwpx"
+    else:
+        output_hwpx.parent.mkdir(parents=True, exist_ok=True)
+
+    # kordoc to-hwpx는 대상 파일이 이미 있으면 덮어쓰지 않고 중단하므로 기존 파일 제거
+    if output_hwpx.exists():
+        output_hwpx.unlink()
+
+    cmd = [node, cli, "to-hwpx", str(hwp_path), "-o", str(output_hwpx), "--json"]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0 or not output_hwpx.exists():
+        raise RuntimeError(
+            f"kordoc to-hwpx 변환 실패 ({hwp_path.name}): rc={proc.returncode}, stderr={proc.stderr.strip()}"
+        )
+
+    meta: dict[str, Any] = {}
+    try:
+        meta = json.loads(proc.stdout.strip())
+    except json.JSONDecodeError:
+        meta = {"raw_stdout": proc.stdout.strip()}
+    return output_hwpx, meta
+
+
+def _local_tag(tag: str) -> str:
+    return tag.split("}", 1)[-1] if "}" in tag else tag
+
+
+def _clean_cell_text(text: str) -> str:
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.split("\n")]
+    lines = [ln for ln in lines if ln]
+    joined = "<br>".join(lines)
+    return joined.replace("|", "\\|")
+
+
+def rows_to_markdown_table(rows: list[list[str]]) -> str:
+    """2차원 문자열 배열을 깨지지 않는 GFM Markdown 표로 변환합니다."""
+    if not rows:
+        return ""
+    # 완전히 빈 행 제거
+    non_empty = [r for r in rows if any(c.strip() for c in r)]
+    if not non_empty:
+        return ""
+    max_cols = max(len(r) for r in non_empty)
+    if max_cols == 0:
+        return ""
+
+    norm_rows: list[list[str]] = []
+    for r in non_empty:
+        padded = [_clean_cell_text(c) for c in r] + [""] * (max_cols - len(r))
+        norm_rows.append(padded)
+
+    header = norm_rows[0]
+    sep = ["---"] * max_cols
+    body = norm_rows[1:]
+
+    md_lines = [
+        "| " + " | ".join(header) + " |",
+        "| " + " | ".join(sep) + " |",
+    ]
+    for row in body:
+        md_lines.append("| " + " | ".join(row) + " |")
+    return "\n".join(md_lines)
+
+
+def _extract_text_from_cell(tc_elem: ET.Element) -> str:
+    """표 셀(<hp:tc>) 내부의 문단 텍스트를 추출합니다(중첩 표 포함)."""
+    parts: list[str] = []
+    for elem in tc_elem.iter():
+        if _local_tag(elem.tag) == "p":
+            p_texts = [t.text for t in elem.iter() if _local_tag(t.tag) == "t" and t.text]
+            line = "".join(p_texts).strip()
+            if line:
+                parts.append(line)
+    # 중복 중첩 문단 제거 (상위 p와 하위 p가 동시에 iter되는 경우 방지)
+    # subList 직계 p만 다시 수집
+    direct_parts: list[str] = []
+    for child in tc_elem:
+        if _local_tag(child.tag) == "subList":
+            for p in child:
+                if _local_tag(p.tag) == "p":
+                    p_texts = [t.text for t in p.iter() if _local_tag(t.tag) == "t" and t.text]
+                    line = "".join(p_texts).strip()
+                    if line:
+                        direct_parts.append(line)
+    return "\n".join(direct_parts if direct_parts else parts)
+
+
+def _extract_table_from_hwpx_elem(tbl_elem: ET.Element) -> tuple[str, bool]:
+    """HWPX <hp:tbl> 요소를 Markdown 표(또는 1x1 박스 텍스트)로 변환합니다."""
+    grid: dict[tuple[int, int], str] = {}
+    max_row = 0
+    max_col = 0
+
+    tr_elems = [c for c in tbl_elem if _local_tag(c.tag) == "tr"]
+    for r_idx, tr in enumerate(tr_elems):
+        c_cursor = 0
+        for tc in tr:
+            if _local_tag(tc.tag) != "tc":
+                continue
+            col_addr = None
+            row_addr = None
+            col_span = 1
+            row_span = 1
+            for child in tc:
+                lt = _local_tag(child.tag)
+                if lt == "cellAddr":
+                    col_addr = int(child.attrib.get("colAddr", c_cursor))
+                    row_addr = int(child.attrib.get("rowAddr", r_idx))
+                elif lt == "cellSpan":
+                    col_span = max(1, int(child.attrib.get("colSpan", 1)))
+                    row_span = max(1, int(child.attrib.get("rowSpan", 1)))
+
+            r0 = row_addr if row_addr is not None else r_idx
+            c0 = col_addr if col_addr is not None else c_cursor
+            while (r0, c0) in grid:
+                c0 += 1
+
+            cell_text = _extract_text_from_cell(tc)
+            for dr in range(row_span):
+                for dc in range(col_span):
+                    # 병합 셀은 시작 셀에만 값을 넣고 나머지는 빈 문자열(단, 1행 헤더 구분용)
+                    grid[(r0 + dr, c0 + dc)] = cell_text if (dr == 0 and dc == 0) else ""
+                    max_row = max(max_row, r0 + dr + 1)
+                    max_col = max(max_col, c0 + dc + 1)
+            c_cursor = c0 + col_span
+
+    if max_row == 0 or max_col == 0:
+        return "", False
+
+    # 1x1 레이아웃 박스는 표 대신 일반 텍스트로 반환
+    if max_row == 1 and max_col == 1:
+        return grid.get((0, 0), "").strip(), False
+
+    matrix = [[grid.get((r, c), "") for c in range(max_col)] for r in range(max_row)]
+    return rows_to_markdown_table(matrix), True
+
+
+def _is_single_column_layout_table(tbl_elem: ET.Element) -> bool:
+    """모든 행이 1열(단일 셀)인 외곽 레이아웃/테두리 표인지 판별합니다."""
+    tr_elems = [c for c in tbl_elem if _local_tag(c.tag) == "tr"]
+    if not tr_elems:
+        return True
+    for tr in tr_elems:
+        tcs = [tc for tc in tr if _local_tag(tc.tag) == "tc"]
+        if len(tcs) > 1:
+            return False
+    return True
+
+
+def _walk_hwpx_paragraph(p_elem: ET.Element, blocks: list[tuple[str, bool]]) -> None:
+    """문단(<hp:p>) 내부의 텍스트와 내장 표(<hp:tbl>)를 순서대로 추출합니다.
+
+    1열짜리 외곽 레이아웃 표는 본문/중첩 표를 감싸는 컨테이너이므로
+    셀 내부의 <hp:p>를 재귀적으로 펼쳐 조항 및 중첩 표를 온전히 보존합니다.
+    """
+    buf: list[str] = []
+
+    def flush_buf() -> None:
+        text = "".join(buf).strip()
+        if text:
+            blocks.append((text, False))
+        buf.clear()
+
+    def walk(node: ET.Element) -> None:
+        lt = _local_tag(node.tag)
+        if lt == "tbl":
+            flush_buf()
+            if _is_single_column_layout_table(node):
+                for tr in node:
+                    if _local_tag(tr.tag) != "tr":
+                        continue
+                    for tc in tr:
+                        if _local_tag(tc.tag) != "tc":
+                            continue
+                        for sub in tc:
+                            if _local_tag(sub.tag) == "subList":
+                                for sub_p in sub:
+                                    if _local_tag(sub_p.tag) == "p":
+                                        _walk_hwpx_paragraph(sub_p, blocks)
+            else:
+                tbl_text, is_tbl = _extract_table_from_hwpx_elem(node)
+                if tbl_text:
+                    blocks.append((tbl_text, is_tbl))
+            return
+        if lt == "t":
+            if node.text:
+                buf.append(node.text)
+            return
+        if lt in ("lineBreak", "tab"):
+            buf.append("\n" if lt == "lineBreak" else " ")
+            return
+        for child in node:
+            walk(child)
+
+    walk(p_elem)
+    flush_buf()
+
+
+def extract_blocks_from_hwpx(hwpx_path: Path) -> list[tuple[str, bool]]:
+    """HWPX 파일에서 (텍스트/마크다운표, is_table) 블록 목록을 순서대로 추출합니다."""
+    blocks: list[tuple[str, bool]] = []
+    with zipfile.ZipFile(hwpx_path, "r") as zf:
+        section_files = sorted(
+            [n for n in zf.namelist() if re.match(r"Contents/section\d+\.xml$", n)],
+            key=lambda s: int(re.search(r"(\d+)", s).group(1)),
+        )
+        for sec in section_files:
+            root = ET.fromstring(zf.read(sec))
+            for child in root:
+                if _local_tag(child.tag) == "p":
+                    _walk_hwpx_paragraph(child, blocks)
+    return blocks
+
+
+_FULLWIDTH_TRANS = str.maketrans(
+    "０１２３４５６７８９（）［］【】＜＞：",
+    "0123456789()[][]<>:",
+)
+
+
+def _normalize_line_chars(text: str) -> str:
+    """널 바이트 제거 및 전각 숫자·괄호를 반각으로 정규화합니다."""
+    return text.replace("\x00", " ").translate(_FULLWIDTH_TRANS)
+
+
+def _extract_blocks_via_textutil(filepath: Path) -> list[tuple[str, bool]]:
+    """macOS textutil을 이용해 .hwp 확장자로 위장된 MS Word(.doc) 등에서 텍스트를 추출합니다."""
+    if not shutil.which("textutil"):
+        raise RuntimeError("textutil을 사용할 수 없습니다.")
+    proc = subprocess.run(
+        ["textutil", "-convert", "txt", "-stdout", str(filepath)],
+        capture_output=True,
+        timeout=60,
+    )
+    if proc.returncode != 0 or not proc.stdout.strip():
+        raise RuntimeError(f"textutil 변환 실패 ({filepath.name}): rc={proc.returncode}")
+    text = _normalize_line_chars(proc.stdout.decode("utf-8", errors="replace"))
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    return [(ln, False) for ln in lines]
+
+
+def _extract_blocks_via_pdfkit(pdf_path: Path) -> list[tuple[str, bool]]:
+    """pdfplumber/pdfminer가 폰트 딕셔너리 오류 등으로 실패할 때 macOS PDFKit 바이너리로 폴백합니다."""
+    helper = BASE_DIR / "scripts" / "pdf_vision_extract"
+    if not helper.exists():
+        raise RuntimeError(f"PDFKit 폴백 바이너리가 없습니다: {helper}")
+    proc = subprocess.run([str(helper), str(pdf_path)], capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0 or not proc.stdout.strip():
+        raise RuntimeError(f"PDFKit 추출 실패 ({pdf_path.name}): rc={proc.returncode}, {proc.stderr.strip()}")
+    lines = [_normalize_line_chars(ln).strip() for ln in proc.stdout.splitlines()]
+    return [(ln, False) for ln in lines if ln and not re.fullmatch(r"[-–—\s]*\d+[-–—\s]*", ln)]
+
+
+def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
+    """PDF 파일에서 표와 일반 텍스트를 시각적 (y, x) 읽기 순서대로 추출합니다."""
+    blocks: list[tuple[str, bool]] = []
+    try:
+        with pdfplumber.open(pdf_path) as pdf:
+            for page in pdf.pages:
+                page_items: list[tuple[float, str, bool]] = []
+                try:
+                    tables = page.find_tables() or []
+                except Exception:
+                    tables = []
+                table_bboxes = [t.bbox for t in tables]
+
+                for tbl in tables:
+                    try:
+                        raw_rows = tbl.extract() or []
+                    except Exception:
+                        continue
+                    clean_rows = [[_normalize_line_chars((c or "").strip()) for c in row] for row in raw_rows]
+                    if len(clean_rows) == 1 and len(clean_rows[0]) == 1:
+                        if clean_rows[0][0]:
+                            page_items.append((tbl.bbox[1], clean_rows[0][0], False))
+                    else:
+                        md = rows_to_markdown_table(clean_rows)
+                        if md:
+                            page_items.append((tbl.bbox[1], md, True))
+
+                def not_inside_tables(obj: dict[str, Any]) -> bool:
+                    if "x0" not in obj or "top" not in obj:
+                        return True
+                    cx = (obj["x0"] + obj.get("x1", obj["x0"])) / 2.0
+                    cy = (obj["top"] + obj.get("bottom", obj["top"])) / 2.0
+                    for x0, top, x1, bottom in table_bboxes:
+                        if x0 - 1 <= cx <= x1 + 1 and top - 1 <= cy <= bottom + 1:
+                            return False
+                    return True
+
+                try:
+                    filtered_page = page.filter(not_inside_tables) if table_bboxes else page
+                    # use_text_flow=False로 시각적 (top, x0) 순서를 유지하여 한컴 PDF 숫자 꼬임('제 조 목적 1') 방지
+                    words = filtered_page.extract_words(use_text_flow=False, keep_blank_chars=False) or []
+                except Exception:
+                    fallback_txt = _normalize_line_chars(page.extract_text() or "")
+                    for idx, ln in enumerate(fallback_txt.splitlines()):
+                        ln = ln.strip()
+                        if ln:
+                            page_items.append((float(idx), ln, False))
+                    words = []
+
+                # 같은 y라인(tolerance 4pt) 단위로 묶고 x0 기준 좌->우 정렬
+                lines: list[tuple[float, list[tuple[float, str]]]] = []
+                for w in sorted(words, key=lambda item: (round(float(item["top"]) / 4.0), float(item["x0"]))):
+                    top = float(w["top"])
+                    x0 = float(w["x0"])
+                    text = _normalize_line_chars(w["text"])
+                    if lines and abs(lines[-1][0] - top) <= 4.0:
+                        lines[-1][1].append((x0, text))
+                    else:
+                        lines.append((top, [(x0, text)]))
+
+                for top, token_pairs in lines:
+                    token_pairs.sort(key=lambda p: p[0])
+                    line_str = " ".join(tok for _, tok in token_pairs).strip()
+                    if re.fullmatch(r"[-–—\s]*\d+[-–—\s]*", line_str):
+                        continue
+                    if line_str:
+                        page_items.append((top, line_str, False))
+
+                page_items.sort(key=lambda item: item[0])
+                for _, text, is_tbl in page_items:
+                    blocks.append((text, is_tbl))
+    except Exception:
+        return _extract_blocks_via_pdfkit(pdf_path)
+    return blocks
+
+
+# 조항/별표/장/부칙 정규식
+RE_CHAPTER = re.compile(r"^제\s*\d+\s*장(?:\s+.*)?$")
+RE_ARTICLE = re.compile(
+    r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?)(?:\s*(?:\(([^)]+)\)|\[([^\]]+)\]|<([^>]+)>|:\s*([^①②③\n]{1,30})))?(.*)$"
+)
+# 본문 참조 오탐 방지: 제O조 뒤에 조사/어미가 바로 붙으면 조항 헤더가 아님
+RE_ARTICLE_REF_SUFFIX = re.compile(
+    r"^(?:에|의|를|을|과|와|은|는|이|가|로|으로|부터|까지|항|호|목|내지|및|또는|규정|~|-|,|\.)"
+)
+RE_TOC_LINE = re.compile(r"(?:\.{3,}|…{2,}|·{3,})\s*\d+\s*$")
+RE_ANNEX_BRACKET = re.compile(r"^[\[【<〈]\s*(별\s*표\s*\d*(?:\s*의\s*\d+)?)\s*[\]】>〉]\s*(.*)$")
+RE_ANNEX_PLAIN = re.compile(r"^(별\s*표\s*\d+(?:\s*의\s*\d+)?)\s*[:：\-]?\s*(.*)$")
+RE_ADDENDUM = re.compile(r"^부\s*칙(?:\s*[<(（].*[>)）])?$")
+
+
+def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
+    """한 줄이 새 청크(article/annex/addendum)의 시작인지 판별합니다.
+
+    Returns:
+        (chunk_type, article_num, article_title) 또는 None
+    """
+    s = _normalize_line_chars(line).strip()
+    if not s or len(s) > 300:
+        return None
+    if RE_TOC_LINE.search(s):
+        return None
+
+    # 1. 별표 (대괄호/꺾쇠 포함 우선)
+    m_ab = RE_ANNEX_BRACKET.match(s)
+    if m_ab:
+        num = re.sub(r"\s+", " ", m_ab.group(1)).strip()
+        title = m_ab.group(2).strip()
+        if not re.match(r"^(?:과|와|에|을|를|은|는|이|가|의)", title):
+            return ("annex", f"[{num}]", title)
+
+    m_ap = RE_ANNEX_PLAIN.match(s)
+    if m_ap and len(s) <= 60:
+        num = re.sub(r"\s+", " ", m_ap.group(1)).strip()
+        title = m_ap.group(2).strip()
+        if not re.match(r"^(?:과|와|에|을|를|은|는|이|가|의)", title):
+            return ("annex", f"[{num}]", title)
+
+    # 2. 부칙
+    if RE_ADDENDUM.match(s):
+        return ("addendum", "부칙", s)
+
+    # 3. 제O조 / 제O조의O (괄호·대괄호·콜론·무괄호 제목 모두 지원)
+    m_art = RE_ARTICLE.match(s)
+    if m_art:
+        raw_num = re.sub(r"\s+", "", m_art.group(1))
+        title = (m_art.group(2) or m_art.group(3) or m_art.group(4) or m_art.group(5) or "").strip()
+        rest = (m_art.group(6) or "").strip()
+        if title:
+            return ("article", raw_num, title)
+        after_num = s[len(m_art.group(1)):]
+        if after_num and not after_num[0].isspace():
+            if RE_ARTICLE_REF_SUFFIX.match(after_num):
+                return None
+        if not rest:
+            return ("article", raw_num, "")
+        if not RE_ARTICLE_REF_SUFFIX.match(rest):
+            m_inline = re.match(r"^([가-힣A-Za-z0-9·]{2,15})\s+(?:①|②|1\.|이\s|본\s|대한|위원회|협회|연맹)", rest)
+            if m_inline:
+                return ("article", raw_num, m_inline.group(1))
+            return ("article", raw_num, "")
+    return None
+
+
+def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]:
+    """추출된 텍스트/표 블록을 조항(제O조) 및 별표([별표 O]) 단위로 청킹합니다."""
+    chunks: list[ParsedChunk] = []
+    current_chapter = ""
+    cur_type = "preamble"
+    cur_num = "전문"
+    cur_title = ""
+    cur_lines: list[str] = []
+    cur_has_table = False
+    in_annex_or_addendum = False
+
+    def flush() -> None:
+        nonlocal cur_lines, cur_has_table
+        text = "\n".join(cur_lines).strip()
+        if text:
+            chunks.append(
+                ParsedChunk(
+                    chunk_type=cur_type,
+                    article_num=cur_num,
+                    article_title=cur_title,
+                    chapter=current_chapter,
+                    content=text,
+                    has_table=cur_has_table,
+                )
+            )
+        cur_lines = []
+        cur_has_table = False
+
+    for block_text, is_table in blocks:
+        if is_table:
+            cur_lines.append("\n" + block_text + "\n")
+            cur_has_table = True
+            continue
+
+        # 일반 텍스트 블록은 줄 단위로 검사
+        for raw_line in block_text.split("\n"):
+            line = raw_line.strip()
+            if not line:
+                continue
+
+            if RE_CHAPTER.match(line):
+                current_chapter = line
+                continue
+
+            header = _detect_chunk_header(line)
+            if header:
+                new_type, new_num, new_title = header
+                # 부칙 안의 '제1조(시행일)'은 부칙 하위 조항으로 구분
+                if in_annex_or_addendum and cur_type == "addendum" and new_type == "article":
+                    cur_lines.append(line)
+                    continue
+                flush()
+                cur_type = new_type
+                cur_num = new_num
+                cur_title = new_title
+                if new_type in ("annex", "addendum"):
+                    in_annex_or_addendum = True
+                else:
+                    in_annex_or_addendum = False
+                cur_lines.append(line)
+            else:
+                cur_lines.append(line)
+
+    flush()
+    return chunks
+
+
+def parse_filename_metadata(filepath: Path) -> tuple[str, str, str]:
+    """정규화 파일명(단체명_규정명_시행일.확장자)에서 메타데이터를 추출합니다."""
+    parts = filepath.stem.split("_")
+    if len(parts) >= 3 and re.fullmatch(r"\d{8}", parts[-1]):
+        org_name = parts[0]
+        effective_date = parts[-1]
+        doc_type = "_".join(parts[1:-1])
+        return org_name, doc_type, effective_date
+    return parts[0] if parts else "미상", filepath.stem, "00000000"
+
+
+def parse_single_file(filepath: Path, parsed_json_dir: Path = PARSED_JSON_DIR) -> dict[str, Any]:
+    """단일 규정 파일(.hwp/.hwpx/.pdf)을 파싱하고 JSON으로 저장합니다."""
+    ext = filepath.suffix.lower()
+    org_name, doc_type, effective_date = parse_filename_metadata(filepath)
+    kordoc_converted = False
+    kordoc_meta: dict[str, Any] = {}
+
+    if ext == ".hwp":
+        try:
+            hwpx_path, kordoc_meta = convert_hwp_to_hwpx(filepath)
+            kordoc_converted = True
+            blocks = extract_blocks_from_hwpx(hwpx_path)
+        except Exception as kordoc_exc:
+            # .hwp 확장자로 업로드된 MS Word(.doc) 등 OLE2 문서 폴백
+            blocks = _extract_blocks_via_textutil(filepath)
+            kordoc_converted = False
+            kordoc_meta = {"fallback": "textutil", "kordoc_error": str(kordoc_exc)}
+    elif ext == ".hwpx":
+        blocks = extract_blocks_from_hwpx(filepath)
+    elif ext == ".pdf":
+        blocks = extract_blocks_from_pdf(filepath)
+    else:
+        raise ValueError(f"지원하지 않는 파일 형식입니다: {ext}")
+
+    chunks = chunk_regulation_blocks(blocks)
+    article_count = sum(1 for c in chunks if c.chunk_type == "article")
+    annex_count = sum(1 for c in chunks if c.chunk_type == "annex")
+    table_chunk_count = sum(1 for c in chunks if c.has_table)
+
+    result: dict[str, Any] = {
+        "org_name": org_name,
+        "doc_type": doc_type,
+        "effective_date": effective_date,
+        "source_file": filepath.name,
+        "file_format": ext,
+        "kordoc_converted": kordoc_converted,
+        "kordoc_meta": kordoc_meta,
+        "total_chunks": len(chunks),
+        "article_count": article_count,
+        "annex_count": annex_count,
+        "table_chunk_count": table_chunk_count,
+        "chunks": [asdict(c) for c in chunks],
+    }
+
+    parsed_json_dir.mkdir(parents=True, exist_ok=True)
+    out_path = parsed_json_dir / f"{filepath.stem}.json"
+    out_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    logger.info(
+        "파싱 완료: %s -> 조항 %d, 별표 %d, 표 포함 청크 %d (kordoc=%s)",
+        filepath.name,
+        article_count,
+        annex_count,
+        table_chunk_count,
+        kordoc_converted,
+    )
+    return result
+
+
+def _parse_worker(args: tuple[Path, Path]) -> dict[str, Any]:
+    f, parsed_json_dir = args
+    try:
+        return parse_single_file(f, parsed_json_dir)
+    except Exception as exc:
+        logger.error("파싱 실패 (%s): %s", f.name, exc)
+        return {
+            "source_file": f.name,
+            "error": str(exc),
+            "article_count": 0,
+            "annex_count": 0,
+            "table_chunk_count": 0,
+            "kordoc_converted": False,
+        }
+
+
+def parse_all_raw_docs(
+    raw_docs_dir: Path = RAW_DOCS_DIR,
+    parsed_json_dir: Path = PARSED_JSON_DIR,
+    force: bool = False,
+    max_workers: int = 6,
+) -> list[dict[str, Any]]:
+    results: list[dict[str, Any]] = []
+    supported = {".hwp", ".hwpx", ".pdf"}
+    files = sorted(p for p in raw_docs_dir.iterdir() if p.is_file() and p.suffix.lower() in supported)
+    to_parse: list[tuple[Path, Path]] = []
+    for f in files:
+        out_path = parsed_json_dir / f"{f.stem}.json"
+        if not force and out_path.exists() and out_path.stat().st_mtime >= f.stat().st_mtime:
+            try:
+                results.append(json.loads(out_path.read_text(encoding="utf-8")))
+                continue
+            except Exception:
+                pass
+        to_parse.append((f, parsed_json_dir))
+
+    if to_parse:
+        if max_workers > 1 and len(to_parse) > 4:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
+                for res in pool.map(_parse_worker, to_parse):
+                    results.append(res)
+        else:
+            for item in to_parse:
+                results.append(_parse_worker(item))
+    return results
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    res = parse_all_raw_docs()
+    for r in res:
+        print(
+            f"{r['source_file']} | articles={r['article_count']} | annexes={r['annex_count']} "
+            f"| tables={r['table_chunk_count']} | kordoc={r['kordoc_converted']}"
+        )

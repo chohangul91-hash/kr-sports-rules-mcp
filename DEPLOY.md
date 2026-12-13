@@ -1,0 +1,44 @@
+# sports-rules-mcp 원격 서버 연동 및 배포 가이드
+
+국내 64개 체육 종목단체(대한체육회 포함) 공식 규정집을 SQLite FTS5 DB로 제공하는 원격 MCP 서버(`streamable-http` / `sse` / `stdio`)입니다.
+
+## 적재 현황
+- 대상 단체: 64개 (대한체육회 + 회원종목단체 63곳)
+- 적재 규정: 1,755건 (최신 규정 1,686건)
+- 총 청크: 50,389개 (조항 42,218개 · 별표 1,191개 · 표 포함 청크 2,247개)
+
+## 1. 로컬 HTTP 서버 실행 및 헬스체크
+
+```bash
+chmod +x deploy/run_local_server.sh
+./deploy/run_local_server.sh
+```
+
+- MCP 엔드포인트: `http://localhost:8000/mcp` (`streamable-http`)
+- 헬스체크: `GET http://localhost:8000/health`
+- 선택적 Bearer 인증: `MCP_AUTH_TOKEN` 환경변수 설정 시 `/health`를 제외한 모든 요청에 `Authorization: Bearer <토큰>` 헤더 필요
+
+## 2. 클라이언트 연동 설정 파일
+
+- `deploy/clients/claude_desktop_stdio.json`: 로컬 macOS 앱 `stdio` 방식 연결용
+- `deploy/clients/claude_desktop_remote.json`: 원격 HTTPS 배포 서버 연결용(`mcp-remote` 브리지)
+- `deploy/clients/ide_http.json`: Streamable HTTP를 직접 지원하는 IDE/클라이언트 연결용
+
+## 3. 클라우드 배포 옵션
+
+- **Docker / VPS**: `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `requirements-server.txt` 준비 완료 (`docker compose up -d --build`)
+- **Fly.io**: `fly.toml` (도쿄 `nrt` 리전, `/health` 헬스체크, 512MB RAM)
+- **Render**: `render.yaml` (Docker 블루프린트, `/health` 헬스체크)
+- **Google Cloud Run**: `Dockerfile` 기반 배포 (`PORT` 환경변수 및 `MCP_STATELESS_HTTP=true` 자동 지원)
+
+> `db/sports_rules.db` 용량이 약 99MB이므로 Git 저장소에 포함할 경우 Git LFS(`git lfs track "db/sports_rules.db"`) 또는 외부 스토리지(S3/GCS/R2) 연동 구성을 권장합니다.
+
+## 4. 검증 및 자동 동기화
+
+```bash
+.venv/bin/python gates/project_gate.py
+.venv/bin/pytest -v
+.venv/bin/python -m tests.eval_harness
+```
+
+매주 월요일 06:00 KST 자동 동기화는 `.github/workflows/sync_regulations.yml`에 구성되어 있습니다.

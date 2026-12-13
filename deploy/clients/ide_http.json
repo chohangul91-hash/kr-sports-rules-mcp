@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "sports-rules-mcp": {
+      "url": "http://localhost:8000/mcp"
+    }
+  }
+}

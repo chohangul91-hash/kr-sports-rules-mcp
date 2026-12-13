@@ -1,0 +1,791 @@
+{
+  "sources": [
+    {
+      "org_name": "대한체육회",
+      "adapter": "sports_or_kr",
+      "url": "https://www.sports.or.kr/sports/bbs/BMSR00022/list.do?menuNo=200224",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "국가대표 선발"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한검도회",
+      "adapter": "kumdo_org",
+      "url": "https://www.kumdo.org/sh_page/kumdo_rule.php",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "심사 규정",
+        "정관"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한펜싱협회",
+      "adapter": "generic_direct",
+      "url": "https://fencing.sports.or.kr/intro/rule",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "국가대표"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한빙상경기연맹",
+      "adapter": "generic_direct",
+      "url": "https://skating.or.kr/%ec%97%b0%eb%a7%b9-%ea%b7%9c%ec%a0%95/",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "국가대표"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한사격연맹",
+      "adapter": "generic_direct",
+      "url": "https://www.shooting.or.kr/intro/rule.asp",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "심판위원회"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한카누연맹",
+      "adapter": "generic_direct",
+      "url": "https://www.canoe.or.kr/scan1/item104.html",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "국가대표"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한우슈협회",
+      "adapter": "generic_direct",
+      "url": "https://wushu.sports.or.kr/regulations",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "경기력향상"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한수영연맹",
+      "adapter": "generic_direct",
+      "url": "https://www.korswim.co.kr/66",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "경기인등록",
+        "심판자격"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한볼링협회",
+      "adapter": "generic_direct",
+      "url": "https://www.bowling.or.kr/41",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "국가대표",
+        "인권보호"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한당구연맹",
+      "adapter": "generic_direct",
+      "url": "https://www.k-billiards.or.kr/posts/rules",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "경기인등록"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한궁도협회",
+      "adapter": "generic_direct",
+      "url": "http://kungdo.or.kr/bbs/board.php?bo_table=rule",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한근대5종연맹",
+      "adapter": "generic_direct",
+      "url": "http://www.pentathlon.or.kr/rule_league.do",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한민국농구협회",
+      "adapter": "generic_direct",
+      "url": "https://www.koreabasketball.or.kr/about/rule_list.php",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "국가대표",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한바둑협회",
+      "adapter": "generic_direct",
+      "url": "https://www.kbaduk.or.kr/bbs/read/basic/regulation/",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한승마협회",
+      "adapter": "generic_direct",
+      "url": "https://www.koreaequestrian.com/관련규정",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한크라쉬연맹",
+      "adapter": "generic_direct",
+      "url": "http://koreakurash.kr/sub.php?code=10",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한게이트볼협회",
+      "adapter": "gateball_org",
+      "url": "http://www.gateball.or.kr/index.php/Introduce/Rules",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한골프협회",
+      "adapter": "generic_direct",
+      "url": "https://www.kgagolf.or.kr/web/about/rule",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규칙",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한민국댄스스포츠연맹",
+      "adapter": "board_detail",
+      "url": "http://www.kfd.or.kr/bbs/board.php?bo_table=rule",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한배구협회",
+      "adapter": "kva_org",
+      "url": "https://www.kva.or.kr/user/usr11Board/usrBoard.do?p_idNm=artOfAss",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한보디빌딩협회",
+      "adapter": "imweb_board",
+      "url": "https://bodybuilding.or.kr/rule",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한봅슬레이스켈레톤경기연맹",
+      "adapter": "board_detail",
+      "url": "http://www.kbsf.co.kr/bbs/board.php?bo_table=rule_1",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한사이클연맹",
+      "adapter": "board_detail",
+      "url": "https://cycling.or.kr/data/rules/",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한산악연맹",
+      "adapter": "board_detail",
+      "url": "https://kaf.or.kr/rules",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한세팍타크로협회",
+      "adapter": "board_detail",
+      "url": "http://sepaktakraw.sports.or.kr/bbs/board.php?bo_table=rules2",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한스키스노보드협회",
+      "adapter": "mangboard_org",
+      "url": "http://ski.sports.or.kr/%ea%b4%80%eb%a0%a8%ea%b7%9c%ec%a0%95/",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한아이스하키협회",
+      "adapter": "board_detail",
+      "url": "https://kiha.or.kr/?page_id=5927",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한야구소프트볼협회",
+      "adapter": "generic_direct",
+      "url": "http://www.korea-baseball.com/board/post_list?board_idx=10",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한에어로빅힙합협회",
+      "adapter": "board_detail",
+      "url": "http://www.aerobic.or.kr/Board/CommonBoard/List.aspx?bid=Board_Rule",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한요트협회",
+      "adapter": "sports_portal_filedownload",
+      "url": "https://www.ksaf.org/about/rules/",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한조정협회",
+      "adapter": "sports_portal_filedownload",
+      "url": "https://rowing.sports.or.kr/about/rules/",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한주짓수회",
+      "adapter": "board_detail",
+      "url": "https://jjak.or.kr/boards/rules",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한철인3종협회",
+      "adapter": "board_detail",
+      "url": "https://triathlon.or.kr/about/rules/",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한패러글라이딩협회",
+      "adapter": "board_detail",
+      "url": "https://www.kpga.or.kr:443/content?p_code=about&m_code=rule&tp_code=board",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한그라운드골프협회",
+      "adapter": "board_detail",
+      "url": "https://kgga7330.or.kr/about/rules",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한레슬링협회",
+      "adapter": "generic_direct",
+      "url": "https://www.kor-wrestling.or.kr/intro/rule/index.php",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한민국줄넘기협회",
+      "adapter": "board_detail",
+      "url": "http://www.skiprope.co.kr/bbs/board.php?bo_table=rule",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 2,
+      "enabled": false,
+      "note": "회원 로그인 필요(다운로드 권한 제한)"
+    },
+    {
+      "org_name": "대한핸드볼협회",
+      "adapter": "board_detail",
+      "url": "https://khf.handballkorea.com/khf/regulations.php",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한유도회",
+      "adapter": "judo_org",
+      "url": "http://judo.sports.or.kr/Info/Regulation/list.asp",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한육상연맹",
+      "adapter": "board_detail",
+      "url": "https://www.kaaf.or.kr/ver1/01_about/agreement.asp",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한복싱협회",
+      "adapter": "board_detail",
+      "url": "http://boxing.sports.or.kr/board/boardList.asp?gubun=i_rule",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한역도연맹",
+      "adapter": "board_detail",
+      "url": "http://www.weightlifting.or.kr/2015/board/list.php?boardName=regulation",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한체조협회",
+      "adapter": "generic_direct",
+      "url": "http://www.gymnastics.or.kr/about/rules.html",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한수중·핀수영협회",
+      "adapter": "kua_api",
+      "url": "https://kua.or.kr/about/regulations",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한파크골프협회",
+      "adapter": "parkgolf_api",
+      "url": "https://kpga7330.com/association/regulations",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한축구협회",
+      "adapter": "board_detail",
+      "url": "https://www.kfa.or.kr/kfa/data_room.php?act=rule",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한수상스키·웨이크스포츠협회",
+      "adapter": "board_detail",
+      "url": "http://www.waterskinet.org/board/board.php?db=rule1",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한스쿼시연맹",
+      "adapter": "board_detail",
+      "url": "http://www.koreasquash.or.kr/federation07.asp",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한소프트테니스협회",
+      "adapter": "board_detail",
+      "url": "https://softtennis.or.kr/theme/websre13/page/sub3_4d.php",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한롤러스포츠연맹",
+      "adapter": "roller_api",
+      "url": "https://koreaskate.or.kr/resources/regulations/",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한국학기공협회",
+      "adapter": "board_detail",
+      "url": "http://www.sportskigong.org/g5/bbs/board.php?bo_table=aixjzd53gj",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한바이애슬론연맹",
+      "adapter": "board_detail",
+      "url": "https://www.korbia.or.kr/default/info/02.php?top=2&sub=1&com_board_id=2",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한씨름협회",
+      "adapter": "board_detail",
+      "url": "http://ssireum.sports.or.kr/gnb/sub/rule.php",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한요가회",
+      "adapter": "yoga_api",
+      "url": "http://www.kyoga.or.kr/kya/regulations",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한럭비협회",
+      "adapter": "board_detail",
+      "url": "http://rugby.or.kr/Board/Reference",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "한국이스포츠협회",
+      "adapter": "esports_org",
+      "url": "https://www.e-sports.or.kr/news/data",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한민국족구협회",
+      "adapter": "appcom_community",
+      "url": "https://jokgu.or.kr/community/3/list.do",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한탁구협회",
+      "adapter": "appcom_community",
+      "url": "https://www.koreatta.or.kr/community/7/list.do",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한테니스협회",
+      "adapter": "tennis_org",
+      "url": "https://www.kortennis.or.kr/intro/regulations.do",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한하키협회",
+      "adapter": "board_detail",
+      "url": "https://hockey.or.kr/about_07",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한민국합기도총협회",
+      "adapter": "board_detail",
+      "url": "https://www.hapkido7330.com/ko/intro/sub10.html",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한택견회",
+      "url": "https://koreataekkyon.com/rules.html",
+      "adapter": "taekkyon_api",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "인사규정",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한배드민턴협회",
+      "url": "http://koreabadminton.org/Info/constitution_all.asp",
+      "adapter": "badminton_org",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "국가대표",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한양궁협회",
+      "url": "http://www.archery.or.kr",
+      "adapter": "archery_api",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "경기규정",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한컬링연맹",
+      "url": "http://koreacurling.org/list.html?category=8",
+      "adapter": "curling_api",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "국가대표",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    }
+  ]
+}

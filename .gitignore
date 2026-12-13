@@ -1,0 +1,11 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+raw_docs/
+parsed_json/
+db/converted_hwpx/
+db/sports_rules.db
+scripts/pdf_vision_extract
+.DS_Store

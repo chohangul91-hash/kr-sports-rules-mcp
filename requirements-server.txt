@@ -1,0 +1,4 @@
+# 원격 MCP 서버 실행 전용 경량 의존성 (크롤러/파서/Playwright 제외)
+mcp>=2.0.0
+uvicorn>=0.30.0
+starlette>=0.40.0

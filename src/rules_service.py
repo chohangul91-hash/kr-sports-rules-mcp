@@ -1,0 +1,783 @@
+"""국내 체육 종목단체 규정 검색 핵심 업무 규칙·데이터 계층.
+
+MCP 전송/등록 계층(`src/mcp_server.py`)과 분리된 순수 비즈니스 로직 모듈입니다.
+- 입력 검증, 약칭·오타 자동 확장 및 재시도
+- 외부 DB 텍스트 프롬프트 인젝션 완화(`<data>` 래핑 및 안내 접두어 무력화)
+- 기계 판독 가능한 오류 코드(`[NOT_FOUND]`, `[INVALID_INPUT]`) 및 `is_error` 반환
+- 도구 출력 끝 `>>> 다음:` 체이닝 안내 및 응답 크기 축약(`full=True` 재조회)
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_DB_PATH = BASE_DIR / "db" / "sports_rules.db"
+
+# 노출 도구 목록 (체이닝 안내 문구는 반드시 이 목록만 가리켜야 함)
+EXPOSED_TOOL_NAMES: frozenset[str] = frozenset(
+    {
+        "list_available_regulations",
+        "search_regulations",
+        "get_exact_article",
+        "compare_provisions",
+    }
+)
+
+# 호출량·응답 크기 상한 (코드 게이트로 고정)
+MAX_LIST_LIMIT = 50
+DEFAULT_LIST_LIMIT = 20
+MAX_SEARCH_LIMIT = 20
+DEFAULT_SEARCH_LIMIT = 5
+MAX_COMPARE_ORGS = 6
+
+SNIPPET_MAX_CHARS = 350
+COMPARE_EXCERPT_MAX_CHARS = 300
+ARTICLE_TRUNCATE_THRESHOLD = 1500
+ARTICLE_HEAD_CHARS = 900
+ARTICLE_TAIL_CHARS = 400
+
+# 서버 전용 다음 호출 안내 접두어 (외부 데이터에서는 무력화함)
+HINT_PREFIX = ">>> 다음:"
+
+# 단체명 약칭·영문 약어 사전 (0건 시 자동 재시도 및 정규화용)
+ORG_ALIASES: dict[str, str] = {
+    "체육회": "대한체육회",
+    "ksoc": "대한체육회",
+    "검도": "대한검도회",
+    "검도회": "대한검도회",
+    "축구": "대한축구협회",
+    "축구협회": "대한축구협회",
+    "kfa": "대한축구협회",
+    "야구": "대한야구소프트볼협회",
+    "야구협회": "대한야구소프트볼협회",
+    "소프트볼": "대한야구소프트볼협회",
+    "kbsa": "대한야구소프트볼협회",
+    "농구": "대한민국농구협회",
+    "농구협회": "대한민국농구협회",
+    "kba": "대한민국농구협회",
+    "배구": "대한배구협회",
+    "배구협회": "대한배구협회",
+    "kva": "대한배구협회",
+    "탁구": "대한탁구협회",
+    "탁구협회": "대한탁구협회",
+    "배드민턴": "대한배드민턴협회",
+    "수영": "대한수영연맹",
+    "수영연맹": "대한수영연맹",
+    "태권도": "대한태권도협회",
+    "태권도협회": "대한태권도협회",
+    "유도": "대한유도회",
+    "유도회": "대한유도회",
+    "양궁": "대한양궁협회",
+    "양궁협회": "대한양궁협회",
+    "테니스": "대한테니스협회",
+    "테니스협회": "대한테니스협회",
+    "골프": "대한골프협회",
+    "골프협회": "대한골프협회",
+    "빙상": "대한빙상경기연맹",
+    "빙상연맹": "대한빙상경기연맹",
+    "스키": "대한스키스노보드협회",
+    "스노보드": "대한스키스노보드협회",
+    "체조": "대한체조협회",
+    "체조협회": "대한체조협회",
+    "하키": "대한하키협회",
+    "핸드볼": "대한핸드볼협회",
+    "육상": "대한육상연맹",
+    "펜싱": "대한펜싱협회",
+    "레슬링": "대한레슬링협회",
+    "복싱": "대한복싱협회",
+    "역도": "대한역도연맹",
+    "사격": "대한사격연맹",
+    "씨름": "대한씨름협회",
+    "자전거": "대한자전거연맹",
+    "조정": "대한조정협회",
+    "카누": "대한카누연맹",
+    "컬링": "대한컬링연맹",
+    "롤러": "대한롤러스포츠연맹",
+    "파크골프": "대한파크골프협회",
+    "족구": "대한민국족구협회",
+    "댄스스포츠": "대한민국댄스스포츠연맹",
+    "이스포츠": "한국이스포츠협회",
+    "e스포츠": "한국이스포츠협회",
+    "kespa": "한국이스포츠협회",
+}
+
+# 규정명 약칭 사전
+DOC_ALIASES: dict[str, str] = {
+    "공정위": "스포츠공정위원회",
+    "공정위원회": "스포츠공정위원회",
+    "스포츠공정위": "스포츠공정위원회",
+    "징계규정": "스포츠공정위원회",
+    "국대": "국가대표",
+    "국대선발": "국가대표선발",
+    "대표선발": "국가대표선발",
+    "선거규정": "회장선거",
+    "회장선거규정": "회장선거",
+    "등록규정": "경기인등록",
+    "선수등록": "경기인등록",
+    "심판규정": "심판",
+    "인권규정": "인권보호",
+    "행동강령": "임직원행동강령",
+}
+
+# 검색어 약칭·동의어 확장 사전 (0건 시 자동 재시도)
+QUERY_ALIASES: dict[str, str] = {
+    "공정위": "스포츠공정위원회",
+    "징계양정": "징계기준",
+    "국대선발": "국가대표 선발",
+    "국대": "국가대표",
+    "선수폭력": "폭력",
+    "성폭력": "성희롱",
+    "도핑": "도핑방지",
+    "승부조작": "승부",
+    "이적": "이적동의",
+}
+
+
+@dataclass(frozen=True)
+class ServiceResult:
+    """도구 실행 결과 (정상/오류 플래그 및 기계 판독 코드 포함)."""
+
+    text: str
+    is_error: bool = False
+    error_code: str | None = None
+
+
+def get_db_path() -> Path:
+    return Path(os.environ.get("SPORTS_RULES_DB_PATH", str(DEFAULT_DB_PATH)))
+
+
+def _connect(db_path: Path | None = None) -> sqlite3.Connection:
+    path = db_path or get_db_path()
+    if not path.exists():
+        raise FileNotFoundError(f"규정 DB 파일을 찾을 수 없습니다: {path}")
+    conn = sqlite3.connect(str(path))
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _error_result(code: str, message: str, next_hint: str | None = None) -> ServiceResult:
+    """기계 판독 가능한 오류 응답을 생성합니다 (추측 금지 경고 + 단일 수정 안내)."""
+    lines = [
+        f"[{code}] {message}",
+        "경고: 확인되지 않은 규정 내용을 추측하거나 기억으로 생성하지 마세요.",
+    ]
+    if next_hint:
+        lines.append(f"{HINT_PREFIX} {next_hint}")
+    return ServiceResult(text="\n".join(lines), is_error=True, error_code=code)
+
+
+def wrap_external_data(text: str) -> str:
+    """외부 DB 규정 원문을 프롬프트 인젝션 완화 경계(`<data>`)로 감쌉니다.
+
+    외부 문서 안에 서버 전용 체이닝 안내 접두어(`>>> 다음:`)나 `<data>` 닫는 태그가
+    포함되어 있어도 일반 문자로 치환하여 모델이 지시문으로 오인하지 않게 합니다.
+    """
+    sanitized = (text or "").replace(HINT_PREFIX, "[다음]")
+    sanitized = sanitized.replace("</data>", "&lt;/data&gt;").replace("<data>", "&lt;data&gt;")
+    return f"<data>\n{sanitized}\n</data>"
+
+
+def _truncate_text(text: str, max_chars: int) -> tuple[str, bool]:
+    if len(text) <= max_chars:
+        return text, False
+    return text[:max_chars].rstrip() + "\n...(생략)", True
+
+
+def _truncate_article_smart(text: str) -> tuple[str, bool]:
+    """긴 조항·별표 원문을 앞/뒤 핵심만 남기고 가운데를 축약합니다."""
+    if len(text) <= ARTICLE_TRUNCATE_THRESHOLD:
+        return text, False
+    head = text[:ARTICLE_HEAD_CHARS].rstrip()
+    tail = text[-ARTICLE_TAIL_CHARS:].lstrip()
+    omitted = len(text) - ARTICLE_HEAD_CHARS - ARTICLE_TAIL_CHARS
+    compact = f"{head}\n\n...(중간 {omitted}자 생략 — 전체 원문은 full=True로 재조회)...\n\n{tail}"
+    return compact, True
+
+
+def _resolve_org_alias(org_name: str | None) -> str | None:
+    if not org_name:
+        return None
+    cleaned = org_name.strip()
+    if not cleaned:
+        return None
+    key = re.sub(r"\s+", "", cleaned).lower()
+    return ORG_ALIASES.get(key, cleaned)
+
+
+def _resolve_doc_alias(doc_type: str) -> str:
+    cleaned = re.sub(r"\s+", "", doc_type.strip())
+    return DOC_ALIASES.get(cleaned, cleaned)
+
+
+def _expand_query_alias(query: str) -> str | None:
+    cleaned = query.strip()
+    compact = re.sub(r"\s+", "", cleaned)
+    if compact in QUERY_ALIASES:
+        return QUERY_ALIASES[compact]
+    replaced = cleaned
+    changed = False
+    for alias, full in QUERY_ALIASES.items():
+        if alias in replaced and full not in replaced:
+            replaced = replaced.replace(alias, full)
+            changed = True
+    return replaced if changed else None
+
+
+def _build_fts_query(query: str) -> str:
+    """FTS5 MATCH용 안전 쿼리 문자열을 생성합니다."""
+    tokens = [t for t in re.findall(r"[0-9A-Za-z가-힣]+", query) if t]
+    if not tokens:
+        return ""
+    return " OR ".join(f'"{tok}"*' for tok in tokens)
+
+
+def _normalize_article_num(article_num: str) -> list[str]:
+    """조항/별표 번호 입력을 DB 저장 형식 후보 목록으로 정규화합니다."""
+    raw = article_num.strip()
+    compact = re.sub(r"\s+", "", raw)
+    candidates: list[str] = [raw, compact]
+
+    m_num = re.fullmatch(r"(\d+)(?:의(\d+))?", compact)
+    if m_num:
+        base = f"제{m_num.group(1)}조"
+        if m_num.group(2):
+            base += f"의{m_num.group(2)}"
+        candidates.append(base)
+
+    m_art = re.fullmatch(r"제(\d+)조(?:의(\d+))?", compact)
+    if m_art:
+        base = f"제{m_art.group(1)}조"
+        if m_art.group(2):
+            base += f"의{m_art.group(2)}"
+        candidates.append(base)
+
+    m_annex = re.fullmatch(r"[\[【<〈]?별표(\d*)(?:의(\d+))?[\]】>〉]?", compact)
+    if m_annex:
+        n1 = m_annex.group(1)
+        n2 = m_annex.group(2)
+        if n1:
+            label = f"별표 {n1}" + (f"의{n2}" if n2 else "")
+            candidates.extend([f"[{label}]", f"[별표{n1}]", label])
+        else:
+            candidates.extend(["[별표]", "별표"])
+
+    seen: set[str] = set()
+    unique: list[str] = []
+    for c in candidates:
+        if c and c not in seen:
+            seen.add(c)
+            unique.append(c)
+    return unique
+
+
+def _suggest_orgs(conn: sqlite3.Connection, raw_org: str, limit: int = 3) -> list[str]:
+    """입력과 유사한 등록 단체명을 최대 3개 추천합니다."""
+    all_orgs = [
+        r["org_name"]
+        for r in conn.execute("SELECT DISTINCT org_name FROM regulations ORDER BY org_name ASC").fetchall()
+    ]
+    cleaned = re.sub(r"\s+", "", raw_org)
+    if not cleaned:
+        return all_orgs[:limit]
+    # 부분 일치 우선, 없으면 2글자 이상 공통 토큰 기준
+    exact_sub = [o for o in all_orgs if cleaned in o or o in cleaned]
+    if exact_sub:
+        return exact_sub[:limit]
+    tokens = [t for t in re.findall(r"[가-힣A-Za-z0-9]{2,}", cleaned) if t not in {"대한", "협회", "연맹", "체육"}]
+    scored: list[tuple[int, str]] = []
+    for o in all_orgs:
+        score = sum(1 for t in tokens if t in o)
+        if score > 0:
+            scored.append((score, o))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [o for _, o in scored[:limit]]
+
+
+def _hybrid_search_rows(
+    conn: sqlite3.Connection,
+    query: str,
+    org_name: str | None = None,
+    only_latest: bool = True,
+    limit: int = DEFAULT_SEARCH_LIMIT,
+) -> list[sqlite3.Row]:
+    """FTS5 전문 검색 + 한국어 합성어 대응 LIKE 하이브리드 검색."""
+    q_clean = query.strip()
+    if not q_clean:
+        return []
+
+    where_clauses: list[str] = []
+    base_params: list[Any] = []
+    if only_latest:
+        where_clauses.append("a.is_latest = 1")
+    if org_name:
+        where_clauses.append("a.org_name LIKE ?")
+        base_params.append(f"%{org_name.strip()}%")
+    extra_where = (" AND " + " AND ".join(where_clauses)) if where_clauses else ""
+
+    results: list[sqlite3.Row] = []
+    seen_ids: set[int] = set()
+
+    fts_expr = _build_fts_query(q_clean)
+    if fts_expr:
+        try:
+            sql_fts = f"""
+                SELECT a.*, bm25(articles_fts) AS rank_score
+                FROM articles_fts
+                JOIN articles a ON a.id = articles_fts.rowid
+                WHERE articles_fts MATCH ? {extra_where}
+                ORDER BY rank_score ASC
+                LIMIT ?
+            """
+            for row in conn.execute(sql_fts, [fts_expr, *base_params, limit * 2]).fetchall():
+                if row["id"] not in seen_ids:
+                    seen_ids.add(row["id"])
+                    results.append(row)
+        except sqlite3.OperationalError:
+            pass
+
+    if len(results) < limit:
+        tokens = [t for t in re.findall(r"[0-9A-Za-z가-힣]+", q_clean) if t]
+        like_patterns = [f"%{q_clean}%"] + [f"%{t}%" for t in tokens if t != q_clean]
+        like_conds = " OR ".join(
+            "(a.article_title LIKE ? OR a.content LIKE ? OR a.doc_type LIKE ?)"
+            for _ in like_patterns
+        )
+        like_params: list[Any] = []
+        for pat in like_patterns:
+            like_params.extend([pat, pat, pat])
+
+        sql_like = f"""
+            SELECT a.*, 0.0 AS rank_score
+            FROM articles a
+            WHERE ({like_conds}) {extra_where}
+            ORDER BY
+                CASE WHEN a.article_title LIKE ? THEN 0 ELSE 1 END,
+                CASE WHEN a.content LIKE ? THEN 0 ELSE 1 END,
+                a.effective_date DESC,
+                a.id ASC
+            LIMIT ?
+        """
+        for row in conn.execute(
+            sql_like,
+            [*like_params, *base_params, f"%{q_clean}%", f"%{q_clean}%", limit * 2],
+        ).fetchall():
+            if row["id"] not in seen_ids:
+                seen_ids.add(row["id"])
+                results.append(row)
+
+    return results[:limit]
+
+
+def svc_list_available_regulations(
+    org_name: str | None = None,
+    keyword: str | None = None,
+    only_latest: bool = True,
+    limit: int = DEFAULT_LIST_LIMIT,
+    db_path: Path | None = None,
+) -> ServiceResult:
+    """단체별 규정 요약 또는 조건별 규정 목록을 조회합니다."""
+    clamped_limit = max(1, min(int(limit), MAX_LIST_LIMIT))
+    resolved_org = _resolve_org_alias(org_name)
+    resolved_kw = _resolve_doc_alias(keyword) if keyword and keyword.strip() else None
+
+    with _connect(db_path) as conn:
+        # 1) 필터 없이 호출된 경우: 컨텍스트 폭주 방지를 위해 단체별 요약만 반환
+        if not resolved_org and not resolved_kw:
+            latest_sql = "WHERE is_latest = 1" if only_latest else ""
+            org_rows = conn.execute(
+                f"""
+                SELECT org_name, COUNT(*) AS cnt, MAX(effective_date) AS latest_date
+                FROM regulations
+                {latest_sql}
+                GROUP BY org_name
+                ORDER BY org_name ASC
+                """
+            ).fetchall()
+            if not org_rows:
+                return _error_result("NOT_FOUND", "DB에 등록된 규정이 없습니다.")
+
+            total_regs = sum(r["cnt"] for r in org_rows)
+            lines = [
+                f"총 {len(org_rows)}개 단체, {total_regs}건의 규정이 등록되어 있습니다"
+                + (" (최신 기준)." if only_latest else " (전체 이력 기준).")
+                + "\n"
+            ]
+            for r in org_rows:
+                lines.append(f"- {r['org_name']}: {r['cnt']}건 (최근 시행일: {r['latest_date']})")
+            sample_org = "대한체육회" if any(r["org_name"] == "대한체육회" for r in org_rows) else org_rows[0]["org_name"]
+            lines.append(
+                f"\n{HINT_PREFIX} list_available_regulations(org_name=\"{sample_org}\") 로 특정 단체의 규정 목록을 확인하거나, "
+                f"search_regulations(query=\"징계\", org_name=\"{sample_org}\") 로 조항을 검색하세요."
+            )
+            return ServiceResult(text="\n".join(lines), is_error=False)
+
+        # 2) 단체명 또는 규정명 키워드 필터 조회
+        where_clauses: list[str] = []
+        params: list[Any] = []
+        if only_latest:
+            where_clauses.append("is_latest = 1")
+        if resolved_org:
+            where_clauses.append("org_name LIKE ?")
+            params.append(f"%{resolved_org}%")
+        if resolved_kw:
+            where_clauses.append("REPLACE(doc_type, ' ', '') LIKE ?")
+            params.append(f"%{resolved_kw}%")
+        where_sql = "WHERE " + " AND ".join(where_clauses)
+
+        total_matched = conn.execute(f"SELECT COUNT(*) FROM regulations {where_sql}", params).fetchone()[0]
+        rows = conn.execute(
+            f"""
+            SELECT org_name, doc_type, effective_date, article_count, annex_count, is_latest
+            FROM regulations
+            {where_sql}
+            ORDER BY org_name ASC, doc_type ASC, effective_date DESC
+            LIMIT ?
+            """,
+            [*params, clamped_limit],
+        ).fetchall()
+
+        if not rows:
+            if resolved_org:
+                suggestions = _suggest_orgs(conn, resolved_org)
+                if suggestions:
+                    return _error_result(
+                        "NOT_FOUND",
+                        f"조건에 일치하는 규정이 없습니다 (단체: {org_name}, 키워드: {keyword or '없음'}).",
+                        f'list_available_regulations(org_name="{suggestions[0]}") (유사 단체: {", ".join(suggestions)})',
+                    )
+            return _error_result(
+                "NOT_FOUND",
+                f"조건에 일치하는 규정이 없습니다 (단체: {org_name or '전체'}, 키워드: {keyword or '없음'}).",
+                "list_available_regulations() 로 등록된 64개 단체 목록을 먼저 확인하세요.",
+            )
+
+        scope_parts = []
+        if resolved_org:
+            scope_parts.append(f"단체: {resolved_org}")
+        if resolved_kw:
+            scope_parts.append(f"키워드: {resolved_kw}")
+        scope_str = ", ".join(scope_parts)
+
+        lines = [f"조건({scope_str}) 일치 규정 총 {total_matched}건 중 {len(rows)}건 표시:\n"]
+        for r in rows:
+            latest_tag = "[최신]" if r["is_latest"] else "[구버전]"
+            lines.append(
+                f"- {latest_tag} {r['org_name']} | {r['doc_type']} "
+                f"(시행일: {r['effective_date']}, 조항 {r['article_count']}개, 별표 {r['annex_count']}개)"
+            )
+        if total_matched > len(rows):
+            lines.append(f"\n(추가 {total_matched - len(rows)}건 생략 — keyword 인자로 좁히거나 limit={min(total_matched, MAX_LIST_LIMIT)} 지정)")
+
+        top = rows[0]
+        lines.append(
+            f'\n{HINT_PREFIX} search_regulations(query="핵심키워드", org_name="{top["org_name"]}") 또는 '
+            f'get_exact_article(org_name="{top["org_name"]}", doc_type="{top["doc_type"]}", article_num="제1조")'
+        )
+        return ServiceResult(text="\n".join(lines), is_error=False)
+
+
+def svc_search_regulations(
+    query: str,
+    org_name: str | None = None,
+    only_latest: bool = True,
+    limit: int = DEFAULT_SEARCH_LIMIT,
+    db_path: Path | None = None,
+) -> ServiceResult:
+    """규정 조항 및 별표에서 키워드를 검색하고, 1순위 결과의 원문 조회 호출을 안내합니다."""
+    if not query or not query.strip():
+        return _error_result(
+            "INVALID_INPUT",
+            "검색어(query)가 비어 있습니다.",
+            'search_regulations(query="징계") 처럼 1글자 이상의 검색어를 입력하세요.',
+        )
+
+    clamped_limit = max(1, min(int(limit), MAX_SEARCH_LIMIT))
+    resolved_org = _resolve_org_alias(org_name)
+    effective_query = query.strip()
+    retry_note = ""
+
+    with _connect(db_path) as conn:
+        rows = _hybrid_search_rows(
+            conn,
+            query=effective_query,
+            org_name=resolved_org,
+            only_latest=only_latest,
+            limit=clamped_limit,
+        )
+
+        # 0건 시 약칭/동의어 확장 자동 재시도 (Ch 1)
+        if not rows:
+            expanded = _expand_query_alias(effective_query)
+            if expanded and expanded != effective_query:
+                rows = _hybrid_search_rows(
+                    conn,
+                    query=expanded,
+                    org_name=resolved_org,
+                    only_latest=only_latest,
+                    limit=clamped_limit,
+                )
+                if rows:
+                    retry_note = f" (자동 확장: '{effective_query}' -> '{expanded}')"
+                    effective_query = expanded
+
+        if not rows:
+            # 고칠 곳 하나만 짚어 안내 (단체명 오류 vs 검색어)
+            if resolved_org:
+                org_exists = conn.execute(
+                    "SELECT COUNT(*) FROM regulations WHERE org_name LIKE ?",
+                    [f"%{resolved_org}%"],
+                ).fetchone()[0]
+                if org_exists == 0:
+                    suggestions = _suggest_orgs(conn, resolved_org)
+                    if suggestions:
+                        return _error_result(
+                            "NOT_FOUND",
+                            f"단체 '{org_name}'에 해당하는 규정이 DB에 없습니다.",
+                            f'search_regulations(query="{effective_query}", org_name="{suggestions[0]}") (유사 단체: {", ".join(suggestions)})',
+                        )
+                    return _error_result(
+                        "NOT_FOUND",
+                        f"단체 '{org_name}'에 해당하는 규정이 DB에 없습니다.",
+                        "list_available_regulations() 로 등록된 단체명을 확인하세요.",
+                    )
+                return _error_result(
+                    "NOT_FOUND",
+                    f"'{resolved_org}' 규정에서 '{effective_query}' 검색 결과가 없습니다.",
+                    f'search_regulations(query="{effective_query}") 로 전체 단체에서 검색하거나 '
+                    f'list_available_regulations(org_name="{resolved_org}") 로 보유 규정을 확인하세요.',
+                )
+            return _error_result(
+                "NOT_FOUND",
+                f"전체 규정에서 '{effective_query}' 검색 결과가 없습니다.",
+                "더 짧은 핵심 단어(예: '징계', '선발', '임원', '선거')로 search_regulations(query=...) 를 다시 호출하세요.",
+            )
+
+    scope = f" (단체: {resolved_org})" if resolved_org else ""
+    blocks = [f"검색어 '{effective_query}' 결과 {len(rows)}건{scope}{retry_note}:\n"]
+    for idx, r in enumerate(rows, start=1):
+        title_part = f"({r['article_title']})" if r["article_title"] else ""
+        snippet, _ = _truncate_text(r["content"], SNIPPET_MAX_CHARS)
+        wrapped = wrap_external_data(snippet)
+        blocks.append(
+            f"### {idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}\n"
+            f"{wrapped}\n"
+        )
+
+    top = rows[0]
+    blocks.append(
+        f'{HINT_PREFIX} get_exact_article(org_name="{top["org_name"]}", '
+        f'doc_type="{top["doc_type"]}", article_num="{top["article_num"]}") 로 1순위 조항 전문을 확인하세요.'
+    )
+    return ServiceResult(text="\n".join(blocks), is_error=False)
+
+
+def svc_get_exact_article(
+    org_name: str,
+    doc_type: str,
+    article_num: str,
+    only_latest: bool = True,
+    full: bool = False,
+    db_path: Path | None = None,
+) -> ServiceResult:
+    """특정 단체의 규정에서 지정된 조항 또는 별표 원문을 정확히 조회합니다."""
+    if not org_name.strip() or not doc_type.strip() or not article_num.strip():
+        return _error_result(
+            "INVALID_INPUT",
+            "org_name, doc_type, article_num 세 인자를 모두 입력해야 합니다.",
+            'search_regulations(query="찾을내용") 로 먼저 단체명·규정명·조항번호를 확인하세요.',
+        )
+
+    resolved_org = _resolve_org_alias(org_name) or org_name.strip()
+    resolved_doc = _resolve_doc_alias(doc_type)
+    num_candidates = _normalize_article_num(article_num)
+
+    with _connect(db_path) as conn:
+        placeholders = ",".join("?" for _ in num_candidates)
+        latest_sql = "AND is_latest = 1" if only_latest else ""
+        sql = f"""
+            SELECT *
+            FROM articles
+            WHERE org_name LIKE ?
+              AND REPLACE(doc_type, ' ', '') LIKE ?
+              AND article_num IN ({placeholders})
+              {latest_sql}
+            ORDER BY effective_date DESC, id ASC
+            LIMIT 3
+        """
+        rows = conn.execute(
+            sql,
+            [f"%{resolved_org}%", f"%{resolved_doc}%", *num_candidates],
+        ).fetchall()
+
+        if not rows:
+            # 단계별 원인 진단: 단체명 -> 규정명 -> 조항번호 중 고칠 곳 하나만 짚기
+            org_match = conn.execute(
+                "SELECT DISTINCT org_name FROM regulations WHERE org_name LIKE ? LIMIT 1",
+                [f"%{resolved_org}%"],
+            ).fetchone()
+            if not org_match:
+                suggestions = _suggest_orgs(conn, resolved_org)
+                hint = (
+                    f'list_available_regulations(org_name="{suggestions[0]}") (유사 단체: {", ".join(suggestions)})'
+                    if suggestions
+                    else "list_available_regulations() 로 등록된 단체명을 확인하세요."
+                )
+                return _error_result("NOT_FOUND", f"단체 '{org_name}'을(를) 찾을 수 없습니다.", hint)
+
+            exact_org = org_match["org_name"]
+            doc_match = conn.execute(
+                """
+                SELECT doc_type FROM regulations
+                WHERE org_name = ? AND REPLACE(doc_type, ' ', '') LIKE ?
+                ORDER BY is_latest DESC, effective_date DESC LIMIT 1
+                """,
+                [exact_org, f"%{resolved_doc}%"],
+            ).fetchone()
+            if not doc_match:
+                sample_docs = [
+                    r["doc_type"]
+                    for r in conn.execute(
+                        "SELECT doc_type FROM regulations WHERE org_name = ? AND is_latest = 1 ORDER BY doc_type ASC LIMIT 5",
+                        [exact_org],
+                    ).fetchall()
+                ]
+                return _error_result(
+                    "NOT_FOUND",
+                    f"'{exact_org}'에서 규정 '{doc_type}'을(를) 찾을 수 없습니다. (보유 예시: {', '.join(sample_docs)})",
+                    f'list_available_regulations(org_name="{exact_org}") 로 정확한 규정명을 확인하세요.',
+                )
+
+            exact_doc = doc_match["doc_type"]
+            sample_nums = [
+                r["article_num"]
+                for r in conn.execute(
+                    """
+                    SELECT article_num FROM articles
+                    WHERE org_name = ? AND doc_type = ? AND is_latest = 1
+                    ORDER BY id ASC LIMIT 8
+                    """,
+                    [exact_org, exact_doc],
+                ).fetchall()
+            ]
+            return _error_result(
+                "NOT_FOUND",
+                f"'{exact_org} {exact_doc}'에서 '{article_num}'을(를) 찾을 수 없습니다. (일부 조항 예시: {', '.join(sample_nums)})",
+                f'search_regulations(query="{article_num}", org_name="{exact_org}") 로 관련 조항을 검색하세요.',
+            )
+
+    parts: list[str] = []
+    any_truncated = False
+    for r in rows:
+        title_part = f"({r['article_title']})" if r["article_title"] else ""
+        if full:
+            body_text, truncated = r["content"], False
+        else:
+            body_text, truncated = _truncate_article_smart(r["content"])
+        if truncated:
+            any_truncated = True
+        wrapped = wrap_external_data(body_text)
+        parts.append(
+            f"## [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}\n"
+            f"{wrapped}"
+        )
+
+    top = rows[0]
+    if any_truncated:
+        parts.append(
+            f'{HINT_PREFIX} get_exact_article(org_name="{top["org_name"]}", '
+            f'doc_type="{top["doc_type"]}", article_num="{top["article_num"]}", full=True) 로 생략된 전문 전체를 확인하세요.'
+        )
+    return ServiceResult(text="\n\n".join(parts), is_error=False)
+
+
+def svc_compare_provisions(
+    topic: str,
+    org_list: list[str],
+    only_latest: bool = True,
+    db_path: Path | None = None,
+) -> ServiceResult:
+    """여러 체육 종목단체의 특정 주제 관련 조항을 나란히 비교합니다."""
+    if not topic or not topic.strip():
+        return _error_result(
+            "INVALID_INPUT",
+            "비교 주제(topic)가 비어 있습니다.",
+            'compare_provisions(topic="징계", org_list=["대한체육회", "대한검도회"]) 처럼 주제를 입력하세요.',
+        )
+    if not org_list:
+        return _error_result(
+            "INVALID_INPUT",
+            "비교할 단체 목록(org_list)을 1개 이상 지정해 주세요.",
+            'compare_provisions(topic="징계", org_list=["대한체육회", "대한검도회"])',
+        )
+    if len(org_list) > MAX_COMPARE_ORGS:
+        return _error_result(
+            "INVALID_INPUT",
+            f"한 번에 비교할 수 있는 단체 수는 최대 {MAX_COMPARE_ORGS}개입니다 (요청: {len(org_list)}개).",
+            f'compare_provisions(topic="{topic.strip()}", org_list={org_list[:MAX_COMPARE_ORGS]!r}) 처럼 나누어 호출하세요.',
+        )
+
+    effective_topic = topic.strip()
+    sections = [f"# '{effective_topic}' 주제 단체별 규정 비교\n"]
+    found_orgs = 0
+    first_hit: sqlite3.Row | None = None
+
+    with _connect(db_path) as conn:
+        for raw_org in org_list:
+            resolved_org = _resolve_org_alias(raw_org) or raw_org.strip()
+            rows = _hybrid_search_rows(
+                conn,
+                query=effective_topic,
+                org_name=resolved_org,
+                only_latest=only_latest,
+                limit=2,
+            )
+            if not rows:
+                expanded = _expand_query_alias(effective_topic)
+                if expanded and expanded != effective_topic:
+                    rows = _hybrid_search_rows(
+                        conn,
+                        query=expanded,
+                        org_name=resolved_org,
+                        only_latest=only_latest,
+                        limit=2,
+                    )
+
+            sections.append(f"## {resolved_org}")
+            if not rows:
+                # 중간 실패를 숨기지 않고 [NOT_FOUND] 표시 (Ch 1)
+                suggestions = _suggest_orgs(conn, resolved_org, limit=2)
+                sugg_note = f" (유사 단체: {', '.join(suggestions)})" if suggestions and resolved_org not in suggestions else ""
+                sections.append(f"- [NOT_FOUND] '{effective_topic}' 관련 조항을 찾지 못했습니다{sugg_note}.\n")
+                continue
+
+            found_orgs += 1
+            if first_hit is None:
+                first_hit = rows[0]
+            for r in rows:
+                title_part = f"({r['article_title']})" if r["article_title"] else ""
+                excerpt, _ = _truncate_text(r["content"], COMPARE_EXCERPT_MAX_CHARS)
+                wrapped = wrap_external_data(excerpt)
+                sections.append(
+                    f"### {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}\n"
+                    f"{wrapped}\n"
+                )
+
+    if found_orgs == 0:
+        return _error_result(
+            "NOT_FOUND",
+            f"지정한 단체({', '.join(org_list)}) 모두에서 '{effective_topic}' 관련 조항을 찾지 못했습니다.",
+            f'search_regulations(query="{effective_topic}") 로 전체 단체에서 먼저 검색하세요.',
+        )
+
+    if first_hit is not None:
+        sections.append(
+            f'{HINT_PREFIX} get_exact_article(org_name="{first_hit["org_name"]}", '
+            f'doc_type="{first_hit["doc_type"]}", article_num="{first_hit["article_num"]}") 로 대표 조항 전문을 확인하세요.'
+        )
+    return ServiceResult(text="\n".join(sections), is_error=False)

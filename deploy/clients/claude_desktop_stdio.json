@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "sports-rules-mcp": {
+      "command": "/ABSOLUTE/PATH/TO/sports-rules-mcp/.venv/bin/python",
+      "args": ["-m", "src.mcp_server"],
+      "cwd": "/ABSOLUTE/PATH/TO/sports-rules-mcp",
+      "env": {
+        "MCP_TRANSPORT": "stdio",
+        "SPORTS_RULES_DB_PATH": "/ABSOLUTE/PATH/TO/sports-rules-mcp/db/sports_rules.db"
+      }
+    }
+  }
+}

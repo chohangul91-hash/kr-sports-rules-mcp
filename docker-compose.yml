@@ -1,0 +1,17 @@
+services:
+  sports-rules-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sports-rules-mcp
+    restart: unless-stopped
+    ports:
+      - "${MCP_PORT:-8000}:8000"
+    environment:
+      MCP_TRANSPORT: ${MCP_TRANSPORT:-streamable-http}
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8000
+      MCP_STATELESS_HTTP: ${MCP_STATELESS_HTTP:-true}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:-}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-*}
+      SPORTS_RULES_DB_PATH: /app/db/sports_rules.db

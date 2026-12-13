@@ -1,0 +1,1132 @@
+{
+  "discovered_at": "2026-12-12T23:33:16",
+  "source_url": "https://on.sports.or.kr/stat/statorg.do",
+  "total_organizations": 67,
+  "status_summary": {
+    "error:ConnectError": 2,
+    "ok": 37,
+    "no_rules_link_in_static_html": 25,
+    "http_404": 1,
+    "error:ConnectTimeout": 1,
+    "http_403": 1
+  },
+  "pattern_summary": {
+    "gnuboard_direct": 5,
+    "board_list_needs_detail": 18,
+    "js_or_empty_or_inline_text": 4,
+    "static_file_direct": 7,
+    "other_direct_download": 2,
+    "egov_direct": 1
+  },
+  "organizations": [
+    {
+      "org_name": "대한가라테연맹",
+      "homepage_url": "http://www.koreakarate.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "error:ConnectError",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한검도회",
+      "homepage_url": "http://www.kumdo.org",
+      "rules_url": "https://www.kumdo.org/sh_page/kumdo_rule.php",
+      "rules_candidates": [
+        [
+          "정관·규정",
+          "https://www.kumdo.org/sh_page/kumdo_rule.php"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "gnuboard_direct",
+      "dl_count": 62,
+      "sample_dl": "https://www.kumdo.org/bbs/download.php?bo_table=kumdo_rule&wr_id=58&no=0",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한게이트볼협회",
+      "homepage_url": "http://www.gateball.or.kr",
+      "rules_url": "http://www.gateball.or.kr/index.php/Introduce/Rules",
+      "rules_candidates": [
+        [
+          "관련규정",
+          "http://www.gateball.or.kr/index.php/Introduce/Rules"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한골프협회",
+      "homepage_url": "http://www.kgagolf.or.kr",
+      "rules_url": "http://www.kgagolf.or.kr/web/golfRule/rule",
+      "rules_candidates": [
+        [
+          "골프규칙",
+          "http://www.kgagolf.or.kr/web/golfRule/rule"
+        ],
+        [
+          "골프규칙소식",
+          "http://www.kgagolf.or.kr/web/golfRule/news"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한국학기공협회",
+      "homepage_url": "http://www.sportskigong.org",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한궁도협회",
+      "homepage_url": "http://kungdo.or.kr",
+      "rules_url": "http://kungdo.or.kr/bbs/board.php?bo_table=rule",
+      "rules_candidates": [
+        [
+          "정관 및 제규정",
+          "http://kungdo.or.kr/bbs/board.php?bo_table=rule"
+        ],
+        [
+          "시설규정",
+          "http://kungdo.or.kr/?mcd=2050"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "gnuboard_direct",
+      "dl_count": 15,
+      "sample_dl": "/bbs/download.php?bo_table=rule&wr_id=17&no=0&dn=1",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한그라운드골프협회",
+      "homepage_url": "http://kgga7330.or.kr",
+      "rules_url": "https://kgga7330.or.kr/about/rules",
+      "rules_candidates": [
+        [
+          "정관·제규정",
+          "https://kgga7330.or.kr/about/rules"
+        ],
+        [
+          "경기 방법·규칙",
+          "https://kgga7330.or.kr/groundgolf/rules"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "js_or_empty_or_inline_text",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "playwright_required",
+      "enabled": false
+    },
+    {
+      "org_name": "대한근대5종연맹",
+      "homepage_url": "http://www.pentathlon.or.kr/",
+      "rules_url": "http://www.pentathlon.or.kr/rule_game.do",
+      "rules_candidates": [
+        [
+          "관련규정",
+          "http://www.pentathlon.or.kr/rule_game.do"
+        ],
+        [
+          "연맹규정",
+          "http://www.pentathlon.or.kr/rule_league.do"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "static_file_direct",
+      "dl_count": 2,
+      "sample_dl": "/upload/rule/근대5종 규정_2026.hwp",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한민국농구협회",
+      "homepage_url": "http://www.koreabasketball.or.kr",
+      "rules_url": "https://www.koreabasketball.or.kr/basketball/game_rule.php",
+      "rules_candidates": [
+        [
+          "경기규칙",
+          "https://www.koreabasketball.or.kr/basketball/game_rule.php"
+        ],
+        [
+          "정관/제규정",
+          "https://www.koreabasketball.or.kr/about/rule_list.php"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "static_file_direct",
+      "dl_count": 3,
+      "sample_dl": "/static/2026_FIBA_game_rule.pdf",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한당구연맹",
+      "homepage_url": "http://www.kbfsports.or.kr/",
+      "rules_url": "https://www.k-billiards.or.kr/posts/rules",
+      "rules_candidates": [
+        [
+          "정관/규정",
+          "https://www.k-billiards.or.kr/posts/rules"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "static_file_direct",
+      "dl_count": 24,
+      "sample_dl": "/download/8383?uk=aZOrx9Qa51wjUZH3b5Pv&fp=post%2F2026%2F10%2F29%2FYT4BcRAI1jTzq8aBesh3.pdf",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한민국댄스스포츠연맹",
+      "homepage_url": "http://www.kfd.or.kr",
+      "rules_url": "http://www.kfd.or.kr/bbs/board.php?bo_table=rule",
+      "rules_candidates": [
+        [
+          "관련규정",
+          "http://www.kfd.or.kr/bbs/board.php?bo_table=rule"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한럭비협회",
+      "homepage_url": "http://rugby.or.kr/index.aspx",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "http_404",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한레슬링협회",
+      "homepage_url": "http://www.kor-wrestling.or.kr",
+      "rules_url": "https://www.kor-wrestling.or.kr/intro/bylaws/index.php",
+      "rules_candidates": [
+        [
+          "정관",
+          "https://www.kor-wrestling.or.kr/intro/bylaws/index.php"
+        ],
+        [
+          "규정",
+          "https://www.kor-wrestling.or.kr/intro/rule/index.php"
+        ],
+        [
+          "경기규정",
+          "https://www.kor-wrestling.or.kr/wrestling/gamerule/index.php"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "js_or_empty_or_inline_text",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "playwright_required",
+      "enabled": false
+    },
+    {
+      "org_name": "대한롤러스포츠연맹",
+      "homepage_url": "https://www.koreaskate.or.kr/",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한루지경기연맹",
+      "homepage_url": "http://luge.sports.or.kr/contents/main.do",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "error:ConnectTimeout",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한바둑협회",
+      "homepage_url": "http://www.kbaduk.or.kr",
+      "rules_url": "https://www.kbaduk.or.kr/bbs/read/basic/regulation/",
+      "rules_candidates": [
+        [
+          "정관/규정",
+          "https://www.kbaduk.or.kr/bbs/read/basic/regulation/"
+        ],
+        [
+          "랭킹규정",
+          "https://www.kbaduk.or.kr/tidings/rule/"
+        ],
+        [
+          "한국바둑규칙",
+          "https://www.kbaduk.or.kr/baduk/rule/"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "other_direct_download",
+      "dl_count": 13,
+      "sample_dl": "https://www.kbaduk.or.kr/download/all/regulation/7/",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한바이애슬론연맹",
+      "homepage_url": "http://www.korbia.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한배구협회",
+      "homepage_url": "http://www.kva.or.kr",
+      "rules_url": "https://www.kva.or.kr/user/usr11Board/usrBoard.do?p_idNm=artOfAss",
+      "rules_candidates": [
+        [
+          "정관/제규정",
+          "https://www.kva.or.kr/user/usr11Board/usrBoard.do?p_idNm=artOfAss"
+        ],
+        [
+          "경기규칙",
+          "https://www.kva.or.kr/user/template.do?fileNm=vlb2_1"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한배드민턴협회",
+      "homepage_url": "http://bka.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한보디빌딩협회",
+      "homepage_url": "https://bodybuilding.or.kr/",
+      "rules_url": "https://bodybuilding.or.kr/rule",
+      "rules_candidates": [
+        [
+          "협회규정",
+          "https://bodybuilding.or.kr/rule"
+        ],
+        [
+          "규정포즈",
+          "https://bodybuilding.or.kr/pose"
+        ],
+        [
+          "일반규정",
+          "https://bodybuilding.or.kr/81"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한복싱협회",
+      "homepage_url": "http://boxing.sports.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한볼링협회",
+      "homepage_url": "http://www.bowling.or.kr",
+      "rules_url": "https://www.bowling.or.kr/41",
+      "rules_candidates": [
+        [
+          "협회규정",
+          "https://www.bowling.or.kr/41"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "gnuboard_direct",
+      "dl_count": 10,
+      "sample_dl": "https://www.bowling.or.kr/bbs/download.php?bo_table=41&wr_id=8&no=0",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한봅슬레이스켈레톤경기연맹",
+      "homepage_url": "http://www.kbsf.co.kr/",
+      "rules_url": "http://www.kbsf.co.kr/bbs/board.php?bo_table=rule_1",
+      "rules_candidates": [
+        [
+          "연맹규정",
+          "http://www.kbsf.co.kr/bbs/board.php?bo_table=rule_1"
+        ],
+        [
+          "경기규정",
+          "http://www.kbsf.co.kr/bbs/board.php?bo_table=game_rule_1"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한빙상경기연맹",
+      "homepage_url": "http://www.skating.or.kr",
+      "rules_url": "https://skating.or.kr/%ec%97%b0%eb%a7%b9-%ea%b7%9c%ec%a0%95/",
+      "rules_candidates": [
+        [
+          "연맹 규정",
+          "https://skating.or.kr/%ec%97%b0%eb%a7%b9-%ea%b7%9c%ec%a0%95/"
+        ],
+        [
+          "ISU 규정",
+          "https://skating.or.kr/faq/"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "static_file_direct",
+      "dl_count": 15,
+      "sample_dl": "/wp-content/uploads/2023/11/대한빙상경기연맹-정관23.-4.-27.-개정-1.pdf",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한사격연맹",
+      "homepage_url": "http://www.shooting.or.kr",
+      "rules_url": "https://www.shooting.or.kr/intro/rule.asp",
+      "rules_candidates": [
+        [
+          "관련규정",
+          "https://www.shooting.or.kr/intro/rule.asp"
+        ],
+        [
+          "사격규정",
+          "https://www.shooting.or.kr/shoot/rule.asp"
+        ],
+        [
+          "제107회 전국체육대회 장비검사 규정 적용 안내",
+          "https://www.shooting.or.kr/board/notice/board_content.asp?idx=35726&b_type=BOARD1"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "static_file_direct",
+      "dl_count": 22,
+      "sample_dl": "/include/download.asp?path=3&file=101 정관(7).hwp",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한사이클연맹",
+      "homepage_url": "https://cycling.or.kr/",
+      "rules_url": "https://cycling.or.kr/data/rules/",
+      "rules_candidates": [
+        [
+          "정관·제규정자료실",
+          "https://cycling.or.kr/data/rules/"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한산악연맹",
+      "homepage_url": "http://www.kaf.or.kr",
+      "rules_url": "https://kaf.or.kr/rules",
+      "rules_candidates": [
+        [
+          "정관 · 규정",
+          "https://kaf.or.kr/rules"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한세팍타크로협회",
+      "homepage_url": "http://sepaktakraw.sports.or.kr",
+      "rules_url": "http://sepaktakraw.sports.or.kr/bbs/board.php?bo_table=rules1",
+      "rules_candidates": [
+        [
+          "경기규칙",
+          "http://sepaktakraw.sports.or.kr/bbs/board.php?bo_table=rules1"
+        ],
+        [
+          "규정",
+          "http://sepaktakraw.sports.or.kr/bbs/board.php?bo_table=rules2"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한수상스키·웨이크스포츠협회",
+      "homepage_url": "http://www.waterskinet.org/",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한수영연맹",
+      "homepage_url": "https://www.korswim.co.kr/",
+      "rules_url": "https://www.korswim.co.kr/66",
+      "rules_candidates": [
+        [
+          "관련규정",
+          "https://www.korswim.co.kr/66"
+        ],
+        [
+          "대한수영연맹 공인제도 관련 규정 및 …",
+          "https://www.korswim.co.kr/44/23"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "gnuboard_direct",
+      "dl_count": 12,
+      "sample_dl": "https://www.korswim.co.kr/bbs/download.php?bo_table=66&wr_id=39&no=0",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한수중·핀수영협회",
+      "homepage_url": "http://www.kua.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한스쿼시연맹",
+      "homepage_url": "http://www.koreasquash.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한스키스노보드협회",
+      "homepage_url": "http://ski.sports.or.kr",
+      "rules_url": "http://ski.sports.or.kr/%ea%b4%80%eb%a0%a8%ea%b7%9c%ec%a0%95/",
+      "rules_candidates": [
+        [
+          "관련규정",
+          "http://ski.sports.or.kr/%ea%b4%80%eb%a0%a8%ea%b7%9c%ec%a0%95/"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한승마협회",
+      "homepage_url": "http://www.koreaequestrian.com",
+      "rules_url": "https://www.koreaequestrian.com/관련규정",
+      "rules_candidates": [
+        [
+          "관련규정",
+          "https://www.koreaequestrian.com/관련규정"
+        ],
+        [
+          "협회규정",
+          "https://www.koreaequestrian.com/협회규정"
+        ],
+        [
+          "경기규정",
+          "https://www.koreaequestrian.com/경기규정"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "static_file_direct",
+      "dl_count": 1,
+      "sample_dl": "https://57add736-8de5-45d6-adf4-864190d368ef.filesusr.com/ugd/388eb3_da153e5b954942f2bcb6e1149bddf3c5.hwp?dn=%EB%8C%80%E",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한씨름협회",
+      "homepage_url": "http://ssireum.sports.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한아이스하키협회",
+      "homepage_url": "http://www.kiha.or.kr",
+      "rules_url": "https://kiha.or.kr/?page_id=5927",
+      "rules_candidates": [
+        [
+          "규정/규약",
+          "https://kiha.or.kr/?page_id=5927"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한야구소프트볼협회",
+      "homepage_url": "http://www.korea-baseball.com/",
+      "rules_url": "http://www.korea-baseball.com/board/post_list?board_idx=10",
+      "rules_candidates": [
+        [
+          "규정규칙",
+          "http://www.korea-baseball.com/board/post_list?board_idx=10"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한양궁협회",
+      "homepage_url": "http://www.archery.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한에어로빅힙합협회",
+      "homepage_url": "http://www.aerobic.or.kr",
+      "rules_url": "http://www.aerobic.or.kr/Board/CommonBoard/List.aspx?bid=Board_Rule",
+      "rules_candidates": [
+        [
+          "규정 및 정관",
+          "http://www.aerobic.or.kr/Board/CommonBoard/List.aspx?bid=Board_Rule"
+        ],
+        [
+          "경기·심판 규정",
+          "http://www.aerobic.or.kr/Board/CommonBoard/List.aspx?bid=Board_Rule_aerobic"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한역도연맹(사)",
+      "homepage_url": "http://www.weightlifting.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한요트협회",
+      "homepage_url": "https://www.ksaf.org/",
+      "rules_url": "https://www.ksaf.org/about/rules/",
+      "rules_candidates": [
+        [
+          "정관·규정",
+          "https://www.ksaf.org/about/rules/"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한우슈협회",
+      "homepage_url": "http://wushu.sports.or.kr/",
+      "rules_url": "https://wushu.sports.or.kr/regulations",
+      "rules_candidates": [
+        [
+          "정관 및 규정",
+          "https://wushu.sports.or.kr/regulations"
+        ],
+        [
+          "경기규칙",
+          "https://wushu.sports.or.kr/rules"
+        ],
+        [
+          "우슈산타 경기규칙",
+          "https://wushu.sports.or.kr/wushurules"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "other_direct_download",
+      "dl_count": 36,
+      "sample_dl": "/download.cm?tk=YToyOntpOjA7czoxMzoiYzJkNWNkY2E3YTRmNyI7aToxO3M6MjI6ImYyMDI2MTIwMzQ1NDk4YThmNWY1MDkiO30=",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한유도회",
+      "homepage_url": "http://judo.sports.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한육상연맹",
+      "homepage_url": "http://www.kaaf.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한소프트테니스협회",
+      "homepage_url": "https://softtennis.or.kr/",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한조정협회",
+      "homepage_url": "https://rowing.sports.or.kr/",
+      "rules_url": "https://rowing.sports.or.kr/about/rules/",
+      "rules_candidates": [
+        [
+          "정관/제규정",
+          "https://rowing.sports.or.kr/about/rules/"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한민국족구협회",
+      "homepage_url": "http://www.jokgu.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한주짓수회",
+      "homepage_url": "https://jjak.or.kr",
+      "rules_url": "https://jjak.or.kr/boards/rules",
+      "rules_candidates": [
+        [
+          "규정 및 공시",
+          "https://jjak.or.kr/boards/rules"
+        ],
+        [
+          "경기규칙",
+          "https://jjak.or.kr/boards/game-rules"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한민국줄넘기협회",
+      "homepage_url": "http://www.skiprope.co.kr",
+      "rules_url": "http://www.skiprope.co.kr/index.php?menu=krsa&sub=3",
+      "rules_candidates": [
+        [
+          "관련규정",
+          "http://www.skiprope.co.kr/index.php?menu=krsa&sub=3"
+        ],
+        [
+          "종목 및 경기규칙",
+          "http://www.skiprope.co.kr/index.php?menu=skiprop&sub=2"
+        ],
+        [
+          "지도자 자격규정",
+          "http://www.skiprope.co.kr/index.php?menu=license&sub=1"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "js_or_empty_or_inline_text",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "playwright_required",
+      "enabled": false
+    },
+    {
+      "org_name": "대한철인3종협회",
+      "homepage_url": "http://www.triathlon.or.kr",
+      "rules_url": "https://triathlon.or.kr/player/game_rules/",
+      "rules_candidates": [
+        [
+          "경기규칙",
+          "https://triathlon.or.kr/player/game_rules/"
+        ],
+        [
+          "정관 및 규정",
+          "https://triathlon.or.kr/about/rules/"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한체조협회",
+      "homepage_url": "http://www.gymnastics.or.kr/main/",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "http_403",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한축구협회",
+      "homepage_url": "http://www.kfa.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한카누연맹",
+      "homepage_url": "http://www.canoe.or.kr",
+      "rules_url": "https://www.canoe.or.kr/scan1/item104.html",
+      "rules_candidates": [
+        [
+          "정관/규정",
+          "https://www.canoe.or.kr/scan1/item104.html"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "static_file_direct",
+      "dl_count": 18,
+      "sample_dl": "../upload_file/1. 대한카누연맹 정관.pdf",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한컬링연맹",
+      "homepage_url": "http://koreacurling.org/",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한탁구협회",
+      "homepage_url": "https://www.koreatta.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한택견회",
+      "homepage_url": "https://koreataekkyon.com/",
+      "rules_url": "https://koreataekkyon.com/rules.html",
+      "rules_candidates": [
+        [
+          "경기·심판 규칙 ›",
+          "https://koreataekkyon.com/rules.html"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "js_or_empty_or_inline_text",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "playwright_required",
+      "enabled": false
+    },
+    {
+      "org_name": "대한테니스협회",
+      "homepage_url": "http://www.kortennis.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한파크골프협회",
+      "homepage_url": "http://kpga7330.com/",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한패러글라이딩협회",
+      "homepage_url": "https://www.kpga.or.kr/",
+      "rules_url": "https://www.kpga.or.kr:443/content?p_code=about&m_code=rule&tp_code=board",
+      "rules_candidates": [
+        [
+          "관련규정",
+          "https://www.kpga.or.kr:443/content?p_code=about&m_code=rule&tp_code=board"
+        ],
+        [
+          "경기규칙",
+          "https://www.kpga.or.kr:443/content?p_code=event&m_code=rule_event&tp_code=board"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "board_list_needs_detail",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "board_detail",
+      "enabled": false
+    },
+    {
+      "org_name": "대한펜싱협회",
+      "homepage_url": "http://fencing.sports.or.kr/",
+      "rules_url": "https://fencing.sports.or.kr/intro/rule",
+      "rules_candidates": [
+        [
+          "제 규정",
+          "https://fencing.sports.or.kr/intro/rule"
+        ],
+        [
+          "펜싱규칙",
+          "https://fencing.sports.or.kr/board/list?code=info&sub=rule"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "egov_direct",
+      "dl_count": 12,
+      "sample_dl": "/atch/fileDown?atchFileId=FILE0000000000003820&fileSn=1",
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한하키협회",
+      "homepage_url": "http://www.koreahockey.co.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한민국합기도총협회",
+      "homepage_url": "http://www.hapkido7330.com",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한핸드볼협회",
+      "homepage_url": "http://www.handballkorea.com",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한서핑협회",
+      "homepage_url": "https://www.koreasurfing.org/",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한요가회",
+      "homepage_url": "http://kyoga@or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "error:ConnectError",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "한국이스포츠협회",
+      "homepage_url": "http://www.e-sports.or.kr",
+      "rules_url": null,
+      "rules_candidates": [],
+      "status": "no_rules_link_in_static_html",
+      "pattern": "unknown",
+      "dl_count": 0,
+      "sample_dl": null,
+      "adapter": "generic_direct",
+      "enabled": false
+    },
+    {
+      "org_name": "대한크라쉬연맹",
+      "homepage_url": "http://koreakurash.kr",
+      "rules_url": "http://koreakurash.kr/sub.php?code=10",
+      "rules_candidates": [
+        [
+          "각종규정",
+          "http://koreakurash.kr/sub.php?code=10"
+        ],
+        [
+          "경기규칙",
+          "http://koreakurash.kr/sub.php?code=15"
+        ]
+      ],
+      "status": "ok",
+      "pattern": "gnuboard_direct",
+      "dl_count": 15,
+      "sample_dl": "/admode/module/board/include/download.php?no=177&postno=20&bid=rule",
+      "adapter": "generic_direct",
+      "enabled": false
+    }
+  ]
+}

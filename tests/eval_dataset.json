@@ -1,0 +1,99 @@
+[
+  {
+    "id": "chain_01_list_to_org",
+    "category": "multi_step_chain",
+    "question": "등록된 단체 목록을 확인하고 대한체육회 규정을 조회해줘",
+    "initial_tool": "list_available_regulations",
+    "initial_args": {},
+    "expect_chain": true,
+    "expected_next_tool": "list_available_regulations",
+    "expected_evidence": ["대한체육회", "건의 규정"]
+  },
+  {
+    "id": "chain_02_search_to_exact",
+    "category": "multi_step_chain",
+    "question": "대한검도회 징계 관련 조항을 찾아서 전문을 보여줘",
+    "initial_tool": "search_regulations",
+    "initial_args": {"query": "징계", "org_name": "검도회"},
+    "expect_chain": true,
+    "expected_next_tool": "get_exact_article",
+    "expected_evidence": ["대한검도회", "<data>"]
+  },
+  {
+    "id": "chain_03_alias_org_and_doc",
+    "category": "alias_recovery",
+    "question": "체육회 공정위 제28조 원문 알려줘",
+    "initial_tool": "get_exact_article",
+    "initial_args": {"org_name": "체육회", "doc_type": "공정위", "article_num": "28"},
+    "expect_chain": false,
+    "expected_evidence": ["대한체육회", "스포츠공정위원회규정", "제28조"]
+  },
+  {
+    "id": "chain_04_alias_query_retry",
+    "category": "alias_recovery",
+    "question": "축구협회 징계양정 관련 규정 찾아줘",
+    "initial_tool": "search_regulations",
+    "initial_args": {"query": "징계양정", "org_name": "축구협회"},
+    "expect_chain": true,
+    "expected_next_tool": "get_exact_article",
+    "expected_evidence": ["대한축구협회", "<data>"]
+  },
+  {
+    "id": "chain_05_annex_table",
+    "category": "exact_annex",
+    "question": "대한검도회 스포츠공정위원회규정 별표 2 보여줘",
+    "initial_tool": "get_exact_article",
+    "initial_args": {"org_name": "대한검도회", "doc_type": "스포츠공정위원회규정", "article_num": "별표 2"},
+    "expect_chain": false,
+    "expected_evidence": ["[별표 2]", "| 징계 대상 |"]
+  },
+  {
+    "id": "chain_06_compare_with_alias",
+    "category": "multi_org_compare",
+    "question": "체육회와 검도회의 징계 규정을 비교해줘",
+    "initial_tool": "compare_provisions",
+    "initial_args": {"topic": "징계", "org_list": ["체육회", "검도회"]},
+    "expect_chain": true,
+    "expected_next_tool": "get_exact_article",
+    "expected_evidence": ["## 대한체육회", "## 대한검도회"]
+  },
+  {
+    "id": "neg_01_missing_article",
+    "category": "not_found_guard",
+    "question": "대한검도회 스포츠공정위원회규정 제999조 알려줘",
+    "initial_tool": "get_exact_article",
+    "initial_args": {"org_name": "대한검도회", "doc_type": "스포츠공정위원회규정", "article_num": "제999조"},
+    "expect_error": true,
+    "expected_evidence": ["[NOT_FOUND]", "추측하거나 기억으로 생성하지 마세요", ">>> 다음:"]
+  },
+  {
+    "id": "neg_02_missing_org",
+    "category": "not_found_guard",
+    "question": "대한우주축구협회 규정 찾아줘",
+    "initial_tool": "search_regulations",
+    "initial_args": {"query": "징계", "org_name": "대한우주축구협회"},
+    "expect_error": true,
+    "expected_evidence": ["[NOT_FOUND]", "추측하거나 기억으로 생성하지 마세요", ">>> 다음:"]
+  },
+  {
+    "id": "neg_03_empty_query",
+    "category": "invalid_input_guard",
+    "question": "빈 검색어 호출",
+    "initial_tool": "search_regulations",
+    "initial_args": {"query": "   "},
+    "expect_error": true,
+    "expected_evidence": ["[INVALID_INPUT]", ">>> 다음:"]
+  },
+  {
+    "id": "neg_04_compare_limit_exceeded",
+    "category": "invalid_input_guard",
+    "question": "7개 단체 동시 비교 상한 초과",
+    "initial_tool": "compare_provisions",
+    "initial_args": {
+      "topic": "징계",
+      "org_list": ["대한체육회", "대한검도회", "대한축구협회", "대한야구소프트볼협회", "대한배구협회", "대한탁구협회", "대한유도회"]
+    },
+    "expect_error": true,
+    "expected_evidence": ["[INVALID_INPUT]", "최대 6개"]
+  }
+]

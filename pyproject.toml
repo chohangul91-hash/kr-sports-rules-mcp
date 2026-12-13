@@ -1,0 +1,17 @@
+[project]
+name = "sports-rules-mcp"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+  "mcp",
+  "pdfplumber",
+  "httpx",
+  "beautifulsoup4",
+  "playwright",
+  "pytest",
+  "kordoc",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

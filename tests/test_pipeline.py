@@ -259,7 +259,7 @@ def test_prompt_injection_sanitization_and_smart_truncation() -> None:
     conn.row_factory = sqlite3.Row
     long_row = conn.execute(
         """
-        SELECT org_name, doc_type, article_num, LENGTH(content) AS clen
+        SELECT org_name, doc_type, article_num, evidence_id, LENGTH(content) AS clen
         FROM articles
         WHERE is_latest = 1 AND LENGTH(content) > ?
         ORDER BY clen DESC LIMIT 1
@@ -269,8 +269,8 @@ def test_prompt_injection_sanitization_and_smart_truncation() -> None:
     conn.close()
     assert long_row is not None
 
-    short_res = get_exact_article(long_row["org_name"], long_row["doc_type"], long_row["article_num"], full=False)
-    full_res = get_exact_article(long_row["org_name"], long_row["doc_type"], long_row["article_num"], full=True)
+    short_res = get_exact_article(evidence_id=long_row["evidence_id"], full=False)
+    full_res = get_exact_article(evidence_id=long_row["evidence_id"], full=True)
     assert short_res.is_error is False and full_res.is_error is False
     short_text, full_text = _text(short_res), _text(full_res)
     assert "full=True" in short_text
@@ -360,14 +360,14 @@ def test_exact_article_regression_no_false_doc_match_and_full_cap(tmp_path: Path
     conn = sqlite3.connect(str(DB_PATH))
     fw_cnt = conn.execute("SELECT COUNT(*) FROM articles WHERE article_num GLOB '*[０-９]*'").fetchone()[0]
     longest = conn.execute(
-        "SELECT org_name, doc_type, article_num FROM articles WHERE is_latest = 1 ORDER BY LENGTH(content) DESC LIMIT 1"
+        "SELECT org_name, doc_type, article_num, evidence_id FROM articles WHERE is_latest = 1 ORDER BY LENGTH(content) DESC LIMIT 1"
     ).fetchone()
     conn.close()
     assert fw_cnt == 0, f"DB에 전각 숫자 조항번호가 {fw_cnt}건 남아 있습니다."
 
     # 4) full=True 호출 시에도 MAX_FULL_ARTICLE_CHARS 상한이 적용되어야 함
     assert longest is not None
-    full_res = get_exact_article(longest[0], longest[1], longest[2], full=True)
+    full_res = get_exact_article(evidence_id=longest[3], full=True)
     assert full_res.is_error is False
     assert len(_text(full_res)) <= MAX_FULL_ARTICLE_CHARS + 500
 

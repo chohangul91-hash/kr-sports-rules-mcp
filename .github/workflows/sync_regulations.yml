@@ -101,9 +101,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           NOTES="자동 갱신 기준: $(date -u +'%Y-%m-%d %H:%M UTC') | 단체 ${NEW_ORGS_COUNT}개 · 최신 규정 ${NEW_LATEST_COUNT}건 · 청크 ${NEW_CHUNKS_COUNT}개"
-          # 덮어쓰기 전에 직전 DB를 같은 릴리즈에 백업 (되돌릴 때 사용)
+          # 덮어쓰기 전에 직전 DB와 체크섬을 같은 릴리즈에 백업 (되돌릴 때 사용)
           cp /tmp/prev_db/sports_rules.db.gz /tmp/prev_db/sports_rules.previous.db.gz
-          gh release upload db-latest /tmp/prev_db/sports_rules.previous.db.gz --clobber
+          sha256sum /tmp/prev_db/sports_rules.previous.db.gz > /tmp/prev_db/sports_rules.previous.db.gz.sha256
+          gh release upload db-latest /tmp/prev_db/sports_rules.previous.db.gz /tmp/prev_db/sports_rules.previous.db.gz.sha256 --clobber
           gh release upload db-latest db/sports_rules.db.gz db/sports_rules.db.gz.sha256 --clobber
           gh release edit db-latest --notes "$NOTES"
 

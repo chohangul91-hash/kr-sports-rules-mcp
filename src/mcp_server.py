@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import collections
 import gzip
+import hashlib
 import hmac
 import logging
 import os
@@ -19,7 +20,9 @@ import shutil
 import sqlite3
 import sys
 import time
+import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -107,8 +110,16 @@ def _to_call_tool_result(
 _HEALTH_DB_CACHE: dict[str, Any] = {"key": None, "stats": None}
 
 
-def _read_db_stats(db_path: Path) -> dict[str, int]:
-    """DB 메타 통계를 읽기 전용으로 조회하고 파일 mtime/size 기준으로 캐시합니다."""
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _read_db_stats(db_path: Path) -> dict[str, Any]:
+    """DB 메타 통계·버전·FTS5 동작을 읽기 전용으로 조회하고 mtime/size 기준으로 캐시합니다."""
     st = db_path.stat()
     cache_key = (str(db_path), st.st_mtime_ns, st.st_size)
     if _HEALTH_DB_CACHE["key"] == cache_key and _HEALTH_DB_CACHE["stats"] is not None:
@@ -119,13 +130,20 @@ def _read_db_stats(db_path: Path) -> dict[str, int]:
         latest = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
         orgs = conn.execute("SELECT COUNT(DISTINCT org_name) FROM regulations WHERE is_latest = 1").fetchone()[0]
         articles = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+        # FTS5 인덱스 실제 조회 점검
+        conn.execute("SELECT rowid FROM articles_fts WHERE articles_fts MATCH '\"정관\"' LIMIT 1").fetchall()
     finally:
         conn.close()
-    stats = {
+    db_version = _sha256_file(db_path)[:12]
+    db_built_at = datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    stats: dict[str, Any] = {
         "orgs": orgs,
         "regulations": regs,
         "latest_regulations": latest,
         "chunks": articles,
+        "db_version": db_version,
+        "db_built_at": db_built_at,
+        "fts_ok": True,
     }
     _HEALTH_DB_CACHE["key"] = cache_key
     _HEALTH_DB_CACHE["stats"] = stats
@@ -141,7 +159,7 @@ def _get_health_payload() -> tuple[dict[str, Any], int]:
                 "status": "degraded",
                 "server": "sports-rules-mcp",
                 "db_exists": False,
-                "error": "SQLite DB file not found",
+                "error": "database_not_found",
             },
             503,
         )
@@ -156,18 +174,18 @@ def _get_health_payload() -> tuple[dict[str, Any], int]:
                 "telemetry": {
                     **_TELEMETRY_TOTAL,
                     "by_tool": dict(_TELEMETRY_BY_TOOL),
-                    "top_not_found_orgs": dict(_NOT_FOUND_ORGS.most_common(5)),
                 },
             },
             200,
         )
-    except Exception as exc:
+    except Exception:
+        logger.exception("Health check failed for %s", db_path)
         return (
             {
                 "status": "error",
                 "server": "sports-rules-mcp",
                 "db_exists": True,
-                "error": str(exc),
+                "error": "database_unavailable",
             },
             503,
         )
@@ -323,8 +341,54 @@ DEFAULT_DB_DOWNLOAD_URL = "https://github.com/chohangul91-hash/kr-sports-rules-m
 SQLITE_MAGIC = b"SQLite format 3\x00"
 
 
-def _decompress_and_validate_sqlite(gz_path: Path, db_path: Path) -> None:
-    """gzip 압축 SQLite DB를 임시 파일에 해제하고 SQLite 헤더를 검증한 뒤 원자적으로 교체합니다."""
+def _parse_sha256_text(text: str) -> str:
+    token = (text or "").strip().split()[0].lower() if (text or "").strip() else ""
+    if len(token) == 64 and all(c in "0123456789abcdef" for c in token):
+        return token
+    raise ValueError("유효한 SHA-256 체크섬 형식이 아닙니다.")
+
+
+def _verify_gz_sha256(gz_path: Path, expected_sha256: str | None) -> None:
+    if not expected_sha256:
+        return
+    actual = _sha256_file(gz_path)
+    if not hmac.compare_digest(actual, expected_sha256.lower()):
+        raise ValueError(f"DB 압축 파일 SHA-256 체크섬 불일치 (기대={expected_sha256[:12]}, 실제={actual[:12]})")
+
+
+def _validate_sqlite_db(tmp_path: Path, min_regulations: int | None = None) -> None:
+    """임시 SQLite DB의 무결성·스키마·FTS5·최소 규정 수를 교체 전 검증합니다."""
+    if min_regulations is None:
+        min_regulations = max(1, int(os.environ.get("SPORTS_RULES_MIN_REGS", "1")))
+    conn = sqlite3.connect(f"file:{tmp_path}?mode=ro", uri=True)
+    try:
+        qc = conn.execute("PRAGMA quick_check").fetchone()
+        if not qc or str(qc[0]).lower() != "ok":
+            raise ValueError(f"SQLite 무결성 검사 실패: {qc}")
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')")}
+        missing_tables = {"regulations", "articles", "articles_fts"} - tables
+        if missing_tables:
+            raise ValueError(f"필수 DB 테이블이 누락되었습니다: {sorted(missing_tables)}")
+        reg_cols = {r[1] for r in conn.execute("PRAGMA table_info(regulations)")}
+        art_cols = {r[1] for r in conn.execute("PRAGMA table_info(articles)")}
+        if not {"id", "org_name", "doc_type", "effective_date", "is_latest"}.issubset(reg_cols):
+            raise ValueError("regulations 테이블 스키마가 유효하지 않습니다.")
+        if not {"id", "regulation_id", "org_name", "doc_type", "article_num", "content", "is_latest"}.issubset(art_cols):
+            raise ValueError("articles 테이블 스키마가 유효하지 않습니다.")
+        latest_cnt = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
+        if latest_cnt < min_regulations:
+            raise ValueError(f"최소 규정 수({min_regulations}) 미달입니다: {latest_cnt}건")
+        art_sample = conn.execute("SELECT id FROM articles LIMIT 1").fetchone()
+        if art_sample is None:
+            raise ValueError("articles 테이블이 비어 있습니다.")
+        conn.execute("SELECT rowid FROM articles_fts WHERE articles_fts MATCH '\"정관\"' LIMIT 1").fetchall()
+    finally:
+        conn.close()
+
+
+def _decompress_and_validate_sqlite(gz_path: Path, db_path: Path, expected_sha256: str | None = None) -> None:
+    """gzip 압축 SQLite DB를 임시 파일에 해제하고 SHA-256·헤더·스키마·FTS를 검증한 뒤 원자적으로 교체합니다."""
+    _verify_gz_sha256(gz_path, expected_sha256)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = db_path.with_suffix(db_path.suffix + ".tmp")
     try:
@@ -334,11 +398,27 @@ def _decompress_and_validate_sqlite(gz_path: Path, db_path: Path) -> None:
                 raise ValueError("유효한 SQLite DB 파일이 아닙니다 (헤더 불일치).")
             dst_f.write(header)
             shutil.copyfileobj(src_f, dst_f)
+        _validate_sqlite_db(tmp_path)
         tmp_path.replace(db_path)
     except Exception:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
         raise
+
+
+def _fetch_remote_sha256(db_url: str) -> str | None:
+    env_sha = os.environ.get("SPORTS_RULES_DB_SHA256", "").strip()
+    if env_sha:
+        return _parse_sha256_text(env_sha)
+    sha_url = db_url + ".sha256"
+    try:
+        req = urllib.request.Request(sha_url, headers={"User-Agent": "sports-rules-mcp/0.6.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return _parse_sha256_text(resp.read().decode("utf-8", errors="replace"))
+    except (urllib.error.URLError, OSError):
+        if _env_bool("SPORTS_RULES_DB_REQUIRE_SHA256", False):
+            raise ValueError(f"SHA-256 체크섬 파일을 가져올 수 없습니다: {sha_url}")
+        return None
 
 
 def _ensure_db_ready(force_download: bool = False) -> Path:
@@ -349,7 +429,13 @@ def _ensure_db_ready(force_download: bool = False) -> Path:
 
     gz_path = db_path.with_suffix(db_path.suffix + ".gz")
     if gz_path.exists() and not force_download:
-        _decompress_and_validate_sqlite(gz_path, db_path)
+        local_sha_path = Path(str(gz_path) + ".sha256")
+        expected_sha = os.environ.get("SPORTS_RULES_DB_SHA256", "").strip() or None
+        if expected_sha:
+            expected_sha = _parse_sha256_text(expected_sha)
+        elif local_sha_path.exists():
+            expected_sha = _parse_sha256_text(local_sha_path.read_text(encoding="utf-8"))
+        _decompress_and_validate_sqlite(gz_path, db_path, expected_sha256=expected_sha)
         return db_path
 
     db_url = os.environ.get("SPORTS_RULES_DB_URL", DEFAULT_DB_DOWNLOAD_URL).strip()
@@ -360,10 +446,11 @@ def _ensure_db_ready(force_download: bool = False) -> Path:
     tmp_gz = db_path.with_suffix(db_path.suffix + ".gz.tmp")
     logger.info("규정 DB를 다운로드합니다: %s -> %s", db_url, db_path)
     try:
-        req = urllib.request.Request(db_url, headers={"User-Agent": "sports-rules-mcp/0.5.0"})
+        expected_sha = _fetch_remote_sha256(db_url)
+        req = urllib.request.Request(db_url, headers={"User-Agent": "sports-rules-mcp/0.6.0"})
         with urllib.request.urlopen(req, timeout=180) as resp, open(tmp_gz, "wb") as out_f:
             shutil.copyfileobj(resp, out_f)
-        _decompress_and_validate_sqlite(tmp_gz, db_path)
+        _decompress_and_validate_sqlite(tmp_gz, db_path, expected_sha256=expected_sha)
     finally:
         if tmp_gz.exists():
             tmp_gz.unlink(missing_ok=True)

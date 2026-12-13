@@ -565,12 +565,32 @@ def test_ensure_db_ready_local_gz_and_remote_url(tmp_path: Path, monkeypatch) ->
     import pytest
     from src.mcp_server import _ensure_db_ready
 
-    # 유효한 최소 SQLite DB 생성 후 gzip 압축
+    # 유효한 최소 스키마 SQLite DB 생성 후 gzip 압축
+    seed_parsed = tmp_path / "seed_parsed"
+    seed_parsed.mkdir()
+    seed_doc = {
+        "org_name": "대한체육회",
+        "doc_type": "정관",
+        "effective_date": "20260101",
+        "source_file": "대한체육회_정관_20260101.hwp",
+        "file_format": ".hwp",
+        "kordoc_converted": True,
+        "article_count": 1,
+        "annex_count": 0,
+        "chunks": [
+            {
+                "chunk_type": "article",
+                "article_num": "제1조",
+                "article_title": "목적",
+                "chapter": "제1장",
+                "content": "제1조(목적) 이 정관은 대한체육회의 조직과 운영을 정한다.",
+                "has_table": False,
+            }
+        ],
+    }
+    (seed_parsed / "seed.json").write_text(json.dumps(seed_doc, ensure_ascii=False), encoding="utf-8")
     src_db = tmp_path / "seed.db"
-    conn = sqlite3.connect(str(src_db))
-    conn.execute("CREATE TABLE t (x INTEGER);")
-    conn.commit()
-    conn.close()
+    build_database(parsed_json_dir=seed_parsed, db_path=src_db)
 
     remote_gz = tmp_path / "remote_sports_rules.db.gz"
     with open(src_db, "rb") as f_in, gzip.open(remote_gz, "wb") as f_out:

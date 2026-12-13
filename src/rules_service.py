@@ -9,6 +9,7 @@ MCP 전송/등록 계층(`src/mcp_server.py`)과 분리된 순수 비즈니스 �
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sqlite3
@@ -42,6 +43,8 @@ ARTICLE_TRUNCATE_THRESHOLD = 1500
 ARTICLE_HEAD_CHARS = 900
 ARTICLE_TAIL_CHARS = 400
 MAX_FULL_ARTICLE_CHARS = 30000
+MAX_AMBIGUOUS_CANDIDATES = 20
+MULTI_RETURN_MAX_CHARS = 6000
 
 _FULLWIDTH_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
 _FALSE_JEONGGWAN_RE = re.compile(r"(?<![검조공지산인판확측행])정관(?!리)")
@@ -452,10 +455,88 @@ def _extract_keyword_snippet(text: str, query: str, max_chars: int) -> tuple[str
     return f"{prefix}{text[start:end].strip()}{suffix}", True
 
 
-def _truncate_article_smart(text: str) -> tuple[str, bool]:
-    """긴 조항·별표 원문을 앞/뒤 핵심만 남기고 가운데를 축약합니다."""
+def _has_evidence_id_column(conn: sqlite3.Connection) -> bool:
+    """구버전 DB 호환을 위해 articles 테이블에 evidence_id 열 존재 여부를 확인합니다."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(articles)").fetchall()}
+    return "evidence_id" in cols
+
+
+def _row_evidence_id(row: sqlite3.Row) -> str:
+    """sqlite3.Row에서 evidence_id를 안전하게 꺼냅니다 (구버전 DB면 빈 문자열)."""
+    if "evidence_id" in row.keys():
+        return str(row["evidence_id"] or "")
+    return ""
+
+
+def _q(val: str) -> str:
+    """안내 호출 문자열의 인자를 안전한 Python/JSON 문자열 리터럴로 직렬화합니다."""
+    return json.dumps(val, ensure_ascii=False)
+
+
+def _build_exact_hint_call(
+    row: sqlite3.Row,
+    around: str | None = None,
+    full: bool = False,
+    only_latest: bool = True,
+) -> str:
+    """get_exact_article 후속 호출 문자열을 생성합니다 (evidence_id 우선)."""
+    ev_id = _row_evidence_id(row)
+    around_clean = around.strip()[:60] if around and around.strip() else ""
+    parts: list[str] = []
+    if ev_id:
+        parts.append(f"evidence_id={_q(ev_id)}")
+    else:
+        parts.append(f"org_name={_q(row['org_name'])}")
+        parts.append(f"doc_type={_q(row['doc_type'])}")
+        parts.append(f"article_num={_q(row['article_num'])}")
+        if not only_latest:
+            parts.append("only_latest=False")
+    if full:
+        parts.append("full=True")
+    if around_clean:
+        parts.append(f"around={_q(around_clean)}")
+    return f"get_exact_article({', '.join(parts)})"
+
+
+def _find_around_pos(text: str, around: str | None) -> int:
+    """본문에서 around 문구(없으면 가장 긴 2자 이상 토큰)의 시작 위치를 찾습니다."""
+    if not around or not around.strip():
+        return -1
+    low_text = text.lower()
+    q_clean = around.strip().lower()
+    pos = low_text.find(q_clean)
+    if pos != -1:
+        return pos
+    tokens = sorted(
+        [t.lower() for t in re.findall(r"[0-9A-Za-z가-힣]{2,}", around)],
+        key=len,
+        reverse=True,
+    )
+    for tok in tokens:
+        idx = low_text.find(tok)
+        if idx != -1:
+            return idx
+    return -1
+
+
+def _truncate_article_smart(text: str, around: str | None = None) -> tuple[str, bool]:
+    """긴 조항·별표 원문을 축약합니다. around가 중간 구간에 있으면 해당 구간을 중심으로 발췌합니다."""
     if len(text) <= ARTICLE_TRUNCATE_THRESHOLD:
         return text, False
+    pos = _find_around_pos(text, around)
+    if pos >= ARTICLE_HEAD_CHARS - 100:
+        window_len = ARTICLE_HEAD_CHARS + ARTICLE_TAIL_CHARS
+        start = max(0, pos - 300)
+        end = min(len(text), start + window_len)
+        if end - start < window_len:
+            start = max(0, end - window_len)
+        prefix = f"...(앞 {start:,}자 생략)...\n\n" if start > 0 else ""
+        suffix = (
+            f"\n\n...(뒤 {len(text) - end:,}자 생략 — 전체 원문은 full=True로 재조회)..."
+            if end < len(text)
+            else ""
+        )
+        return f"{prefix}{text[start:end].strip()}{suffix}", True
     head = text[:ARTICLE_HEAD_CHARS].rstrip()
     tail = text[-ARTICLE_TAIL_CHARS:].lstrip()
     omitted = len(text) - ARTICLE_HEAD_CHARS - ARTICLE_TAIL_CHARS
@@ -556,6 +637,12 @@ def _normalize_article_num(article_num: str) -> list[str]:
         else:
             candidates.extend(["[별표]", "별표"])
 
+    m_en = re.fullmatch(r"(law|article|rule|section)\s*(\d+(?:\.\d+)*)", raw, re.IGNORECASE)
+    if m_en:
+        kw = m_en.group(1).capitalize()
+        num = m_en.group(2)
+        candidates.extend([f"{kw} {num}", f"{kw}{num}", f"{kw.lower()} {num}"])
+
     seen: set[str] = set()
     unique: list[str] = []
     for c in candidates:
@@ -611,6 +698,40 @@ def _normalize_category(category: str | None) -> str | None:
     return mapping.get(raw, raw)
 
 
+def _resolve_exact_org(
+    conn: sqlite3.Connection,
+    raw_org: str,
+) -> tuple[str, str | list[str]]:
+    """비교·조회 전 단체를 확정합니다: 약칭 -> 정식 이름 완전 일치 -> 부분 일치(2곳 이상 모호)."""
+    cleaned = raw_org.strip()
+    key = re.sub(r"\s+", "", cleaned).lower()
+    alias_target = ORG_ALIASES.get(key)
+    if alias_target:
+        row = conn.execute(
+            "SELECT DISTINCT org_name FROM regulations WHERE org_name = ? LIMIT 1",
+            [alias_target],
+        ).fetchone()
+        if row:
+            return "exact", row["org_name"]
+
+    exact_row = conn.execute(
+        "SELECT DISTINCT org_name FROM regulations WHERE org_name = ? LIMIT 1",
+        [cleaned],
+    ).fetchone()
+    if exact_row:
+        return "exact", exact_row["org_name"]
+
+    sub_rows = conn.execute(
+        "SELECT DISTINCT org_name FROM regulations WHERE org_name LIKE ? ORDER BY org_name ASC",
+        [f"%{cleaned}%"],
+    ).fetchall()
+    if len(sub_rows) == 1:
+        return "exact", sub_rows[0]["org_name"]
+    if len(sub_rows) >= 2:
+        return "ambiguous", [r["org_name"] for r in sub_rows]
+    return "not_found", _suggest_orgs(conn, cleaned, limit=3)
+
+
 def _hybrid_search_rows(
     conn: sqlite3.Connection,
     query: str,
@@ -618,6 +739,7 @@ def _hybrid_search_rows(
     category: str | None = None,
     only_latest: bool = True,
     limit: int = DEFAULT_SEARCH_LIMIT,
+    exact_org: bool = False,
 ) -> list[sqlite3.Row]:
     """FTS5 전문 검색 + 한국어 합성어 대응 LIKE 하이브리드 검색."""
     q_clean = query.strip()
@@ -629,8 +751,12 @@ def _hybrid_search_rows(
     if only_latest:
         where_clauses.append("a.is_latest = 1")
     if org_name:
-        where_clauses.append("a.org_name LIKE ?")
-        base_params.append(f"%{org_name.strip()}%")
+        if exact_org:
+            where_clauses.append("a.org_name = ?")
+            base_params.append(org_name.strip())
+        else:
+            where_clauses.append("a.org_name LIKE ?")
+            base_params.append(f"%{org_name.strip()}%")
     if category:
         where_clauses.append("a.category = ?")
         base_params.append(category)
@@ -962,20 +1088,20 @@ def svc_search_regulations(
     blocks = [f"검색어 '{effective_query}' 결과 {len(rows)}건{scope}{retry_note}:\n"]
     for idx, r in enumerate(rows, start=1):
         title_part = f"({r['article_title']})" if r["article_title"] else ""
+        ev_id = _row_evidence_id(r)
+        ev_part = f" [evidence_id: {ev_id}]" if ev_id else ""
         snippet, _ = _extract_keyword_snippet(r["content"], effective_query, SNIPPET_MAX_CHARS)
         wrapped = wrap_external_data(snippet)
         legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
         warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
         blocks.append(
-            f"### {idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}\n"
+            f"### {idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
             f"{warn_line}{wrapped}\n"
         )
 
     top = rows[0]
-    blocks.append(
-        f'{HINT_PREFIX} get_exact_article(org_name="{top["org_name"]}", '
-        f'doc_type="{top["doc_type"]}", article_num="{top["article_num"]}") 로 1순위 조항 전문을 확인하세요.'
-    )
+    next_call = _build_exact_hint_call(top, around=effective_query[:60], only_latest=only_latest)
+    blocks.append(f"{HINT_PREFIX} {next_call} 로 1순위 조항 전문을 확인하세요.")
     return ServiceResult(text="\n".join(blocks), is_error=False)
 
 
@@ -996,10 +1122,26 @@ def _match_doc_type_tier(norm_query: str, norm_doc: str) -> int | None:
     return None
 
 
-def _cap_full_article(text: str) -> str:
-    """full=True 요청 시에도 응답 크기 상한(MAX_FULL_ARTICLE_CHARS)을 적용합니다."""
+def _cap_full_article(text: str, around: str | None = None) -> str:
+    """full=True 요청 시 응답 크기 상한(MAX_FULL_ARTICLE_CHARS)을 적용합니다.
+
+    around가 주어지고 상한 밖에 위치하면 해당 일치 구간을 포함하는 창을 우선 반환합니다.
+    """
     if len(text) <= MAX_FULL_ARTICLE_CHARS:
         return text
+    pos = _find_around_pos(text, around)
+    if pos >= MAX_FULL_ARTICLE_CHARS - 500:
+        start = max(0, pos - 3000)
+        end = min(len(text), start + MAX_FULL_ARTICLE_CHARS)
+        if end - start < MAX_FULL_ARTICLE_CHARS:
+            start = max(0, end - MAX_FULL_ARTICLE_CHARS)
+        prefix = f"...(앞 {start:,}자 생략 — '{around.strip()}' 일치 구간 우선 표시)...\n\n" if start > 0 else ""
+        suffix = (
+            f"\n\n...(이하 {len(text) - end:,}자 생략 — 응답 크기 상한 {MAX_FULL_ARTICLE_CHARS:,}자 적용)"
+            if end < len(text)
+            else ""
+        )
+        return f"{prefix}{text[start:end].strip()}{suffix}"
     omitted = len(text) - MAX_FULL_ARTICLE_CHARS
     return (
         text[:MAX_FULL_ARTICLE_CHARS].rstrip()
@@ -1007,27 +1149,175 @@ def _cap_full_article(text: str) -> str:
     )
 
 
-def svc_get_exact_article(
-    org_name: str,
-    doc_type: str,
-    article_num: str,
-    only_latest: bool = True,
-    full: bool = False,
-    db_path: Path | None = None,
+def _format_exact_article_rows(
+    rows: list[sqlite3.Row],
+    full: bool,
+    around: str | None,
+    only_latest: bool,
+    multi_header: str | None = None,
 ) -> ServiceResult:
-    """특정 단체의 규정에서 지정된 조항 또는 별표 원문을 정확히 조회합니다."""
-    if not org_name.strip() or not doc_type.strip() or not article_num.strip():
-        return _error_result(
-            "INVALID_INPUT",
-            "org_name, doc_type, article_num 세 인자를 모두 입력해야 합니다.",
-            'search_regulations(query="찾을내용") 로 먼저 단체명·규정명·조항번호를 확인하세요.',
+    """확정된 1~3건의 조항 행을 출력 문자열로 조립합니다."""
+    parts: list[str] = []
+    if multi_header:
+        parts.append(multi_header)
+    any_truncated = False
+    for r in rows:
+        title_part = f"({r['article_title']})" if r["article_title"] else ""
+        ev_id = _row_evidence_id(r)
+        ev_part = f" [evidence_id: {ev_id}]" if ev_id else ""
+        if full:
+            body_text, truncated = _cap_full_article(r["content"], around=around), False
+        else:
+            body_text, truncated = _truncate_article_smart(r["content"], around=around)
+        if truncated:
+            any_truncated = True
+        wrapped = wrap_external_data(body_text)
+        legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
+        warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
+        parts.append(
+            f"## [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
+            f"{warn_line}{wrapped}"
         )
 
-    resolved_org = _resolve_org_alias(org_name) or org_name.strip()
-    resolved_doc = _resolve_doc_alias(doc_type)
-    num_candidates = _normalize_article_num(article_num)
+    top = rows[0]
+    if any_truncated:
+        next_call = _build_exact_hint_call(
+            top,
+            around=around,
+            full=True,
+            only_latest=only_latest,
+        )
+        parts.append(f"{HINT_PREFIX} {next_call} 로 생략된 전문 전체를 확인하세요.")
+    return ServiceResult(text="\n\n".join(parts), is_error=False)
+
+
+def _format_ambiguous_candidates(
+    rows: list[sqlite3.Row],
+    org_label: str,
+    doc_label: str,
+    article_num: str,
+) -> ServiceResult:
+    """여러 조항/판본이 일치할 때 [AMBIGUOUS]와 후보 목록(최대 20건)을 반환합니다."""
+    total = len(rows)
+    shown = rows[:MAX_AMBIGUOUS_CANDIDATES]
+    lines = [
+        f"[AMBIGUOUS] '{org_label} {doc_label}'에서 '{article_num}'에 해당하는 후보가 총 {total}건입니다"
+        + (f" (상위 {len(shown)}건 표시)." if total > len(shown) else "."),
+        "원하는 항목의 evidence_id를 지정해 다시 조회하세요.",
+        "",
+    ]
+    for idx, r in enumerate(shown, start=1):
+        ev_id = _row_evidence_id(r)
+        title_part = f"({r['article_title']})" if r["article_title"] else ""
+        preview_raw = re.sub(r"\s+", " ", (r["content"] or "").strip())
+        preview_clean = preview_raw.replace(HINT_PREFIX, "[다음]")[:80]
+        if len(preview_raw) > 80:
+            preview_clean += "..."
+        ev_str = f"evidence_id={ev_id}" if ev_id else f"id={r['id']}"
+        lines.append(
+            f"{idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) "
+            f"- {r['article_num']}{title_part} | {ev_str} | {preview_clean}"
+        )
+
+    first = shown[0]
+    first_call = _build_exact_hint_call(first, only_latest=False)
+    lines.append("")
+    lines.append(f"{HINT_PREFIX} {first_call} 처럼 원하는 후보의 evidence_id로 조회하세요.")
+    return ServiceResult(text="\n".join(lines), is_error=True, error_code="AMBIGUOUS")
+
+
+def svc_get_exact_article(
+    org_name: str | None = None,
+    doc_type: str | None = None,
+    article_num: str | None = None,
+    only_latest: bool = True,
+    full: bool = False,
+    evidence_id: str | None = None,
+    around: str | None = None,
+    db_path: Path | None = None,
+) -> ServiceResult:
+    """특정 단체의 규정에서 지정된 조항 또는 별표 원문을 정확히 조회합니다.
+
+    evidence_id가 주어지면 해당 판본·위치를 우선 조회하며, 함께 전달한 org_name/doc_type/article_num과
+    불일치하면 오류를 반환합니다.
+    """
+    ev_clean = evidence_id.strip() if evidence_id and evidence_id.strip() else ""
+    org_clean = org_name.strip() if org_name and org_name.strip() else ""
+    doc_clean = doc_type.strip() if doc_type and doc_type.strip() else ""
+    num_clean = article_num.strip() if article_num and article_num.strip() else ""
+
+    if not ev_clean and (not org_clean or not doc_clean or not num_clean):
+        return _error_result(
+            "INVALID_INPUT",
+            "evidence_id를 지정하거나 org_name, doc_type, article_num 세 인자를 모두 입력해야 합니다.",
+            'search_regulations(query="찾을내용") 로 먼저 단체명·규정명·조항번호 또는 evidence_id를 확인하세요.',
+        )
 
     with _connect(db_path) as conn:
+        has_ev_col = _has_evidence_id_column(conn)
+
+        # 경로 A: evidence_id 직접 조회
+        if ev_clean:
+            if not has_ev_col:
+                if not (org_clean and doc_clean and num_clean):
+                    return _error_result(
+                        "STALE_REFERENCE",
+                        f"현재 DB에는 evidence_id('{ev_clean}') 색인이 없습니다. 다시 검색해 주세요.",
+                        'search_regulations(query="핵심키워드") 로 최신 근거를 다시 찾으세요.',
+                    )
+            else:
+                row = conn.execute(
+                    "SELECT * FROM articles WHERE evidence_id = ? LIMIT 1",
+                    [ev_clean],
+                ).fetchone()
+                if row is None:
+                    q_hint = num_clean or doc_clean or "핵심키워드"
+                    if org_clean:
+                        retry = f"search_regulations(query={_q(q_hint)}, org_name={_q(org_clean)})"
+                    else:
+                        retry = f"search_regulations(query={_q(q_hint)})"
+                    return _error_result(
+                        "STALE_REFERENCE",
+                        f"evidence_id '{ev_clean}'에 해당하는 조항을 현재 DB에서 찾을 수 없습니다(자료 갱신으로 변경·삭제되었을 수 있습니다).",
+                        f"{retry} 로 다시 검색해 최신 evidence_id를 확인하세요.",
+                    )
+
+                # 함께 전달된 org_name / doc_type / article_num 일치 여부 검증
+                mismatches: list[str] = []
+                if org_clean:
+                    resolved_org_chk = _resolve_org_alias(org_clean) or org_clean
+                    if resolved_org_chk != row["org_name"] and resolved_org_chk not in row["org_name"]:
+                        mismatches.append(f"org_name(요청={org_clean}, 실제={row['org_name']})")
+                if doc_clean:
+                    resolved_doc_chk = _resolve_doc_alias(doc_clean)
+                    norm_actual_doc = re.sub(r"\s+", "", row["doc_type"])
+                    if _match_doc_type_tier(resolved_doc_chk, norm_actual_doc) is None:
+                        mismatches.append(f"doc_type(요청={doc_clean}, 실제={row['doc_type']})")
+                if num_clean:
+                    norm_cands_lower = {c.lower() for c in _normalize_article_num(num_clean)}
+                    if row["article_num"].lower() not in norm_cands_lower:
+                        mismatches.append(f"article_num(요청={num_clean}, 실제={row['article_num']})")
+                if mismatches:
+                    ev_call = _build_exact_hint_call(row, around=around, full=full, only_latest=False)
+                    return _error_result(
+                        "INVALID_INPUT",
+                        f"evidence_id '{ev_clean}'의 실제 조항 정보와 함께 입력한 인자가 일치하지 않습니다: {', '.join(mismatches)}.",
+                        f"{ev_call} 로 evidence_id만 지정해 조회하세요.",
+                    )
+
+                return _format_exact_article_rows(
+                    [row],
+                    full=full,
+                    around=around,
+                    only_latest=bool(row["is_latest"]),
+                )
+
+        # 경로 B: 단체·규정·조항번호 조회
+        resolved_org = _resolve_org_alias(org_clean) or org_clean
+        resolved_doc = _resolve_doc_alias(doc_clean)
+        num_candidates = _normalize_article_num(num_clean)
+        num_candidates_lower = list(dict.fromkeys(c.lower() for c in num_candidates))
+
         # 1) 단체 먼저 확정 (완전 일치 우선, 없으면 부분 일치)
         org_rows = conn.execute(
             "SELECT DISTINCT org_name FROM regulations WHERE org_name = ?",
@@ -1039,7 +1329,7 @@ def svc_get_exact_article(
                 [f"%{resolved_org}%"],
             ).fetchall()
         if not org_rows:
-            unavail = _unavailable_org_error(org_name)
+            unavail = _unavailable_org_error(org_clean)
             if unavail:
                 return unavail
             suggestions = _suggest_orgs(conn, resolved_org)
@@ -1048,7 +1338,7 @@ def svc_get_exact_article(
                 if suggestions
                 else "list_available_regulations() 로 등록된 단체명을 확인하세요."
             )
-            return _error_result("NOT_FOUND", f"단체 '{org_name}'을(를) 찾을 수 없습니다.", hint)
+            return _error_result("NOT_FOUND", f"단체 '{org_clean}'을(를) 찾을 수 없습니다.", hint)
 
         matched_orgs = [r["org_name"] for r in org_rows]
         org_ph = ",".join("?" for _ in matched_orgs)
@@ -1083,7 +1373,7 @@ def svc_get_exact_article(
             ]
             return _error_result(
                 "NOT_FOUND",
-                f"'{exact_org}'에서 규정 '{doc_type}'을(를) 찾을 수 없습니다. (보유 예시: {', '.join(sample_docs)})",
+                f"'{exact_org}'에서 규정 '{doc_clean}'을(를) 찾을 수 없습니다. (보유 예시: {', '.join(sample_docs)})",
                 f'list_available_regulations(org_name="{exact_org}") 로 정확한 규정명을 확인하세요.',
             )
 
@@ -1091,19 +1381,18 @@ def svc_get_exact_article(
         best_regs = [reg for t, reg in scored_regs if t == best_tier]
         reg_ids = [reg["id"] for reg in best_regs]
 
-        # 3) 확정된 규정 내에서만 조항 번호 조회 (다른 규정으로 오탐 폴백 차단)
+        # 3) 확정된 규정 내에서 전체 일치 조항 조회 (LIMIT 3 제거, 영문 대소문자 무관)
         reg_ph = ",".join("?" for _ in reg_ids)
-        num_ph = ",".join("?" for _ in num_candidates)
+        num_ph = ",".join("?" for _ in num_candidates_lower)
         rows = conn.execute(
             f"""
             SELECT *
             FROM articles
             WHERE regulation_id IN ({reg_ph})
-              AND article_num IN ({num_ph})
+              AND LOWER(article_num) IN ({num_ph})
             ORDER BY effective_date DESC, id ASC
-            LIMIT 3
             """,
-            [*reg_ids, *num_candidates],
+            [*reg_ids, *num_candidates_lower],
         ).fetchall()
 
         if not rows:
@@ -1117,35 +1406,28 @@ def svc_get_exact_article(
             ]
             return _error_result(
                 "NOT_FOUND",
-                f"'{primary_reg['org_name']} {primary_reg['doc_type']}'에서 '{article_num}'을(를) 찾을 수 없습니다. (일부 조항 예시: {', '.join(sample_nums)})",
-                f'search_regulations(query="{article_num}", org_name="{primary_reg["org_name"]}") 로 관련 조항을 검색하세요.',
+                f"'{primary_reg['org_name']} {primary_reg['doc_type']}'에서 '{num_clean}'을(를) 찾을 수 없습니다. (일부 조항 예시: {', '.join(sample_nums)})",
+                f'search_regulations(query="{num_clean}", org_name="{primary_reg["org_name"]}") 로 관련 조항을 검색하세요.',
             )
 
-    parts: list[str] = []
-    any_truncated = False
-    for r in rows:
-        title_part = f"({r['article_title']})" if r["article_title"] else ""
-        if full:
-            body_text, truncated = _cap_full_article(r["content"]), False
-        else:
-            body_text, truncated = _truncate_article_smart(r["content"])
-        if truncated:
-            any_truncated = True
-        wrapped = wrap_external_data(body_text)
-        legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
-        warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
-        parts.append(
-            f"## [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}\n"
-            f"{warn_line}{wrapped}"
+    # 1건이면 그대로 본문 반환
+    if len(rows) == 1:
+        return _format_exact_article_rows(rows, full=full, around=around, only_latest=only_latest)
+
+    # 복수 건: 서로 다른 판본이면 건수와 무관하게 후보 목록 반환
+    distinct_regs = {r["regulation_id"] for r in rows}
+    total_chars = sum(len(r["content"] or "") for r in rows)
+    if len(distinct_regs) == 1 and len(rows) <= 3 and total_chars <= MULTI_RETURN_MAX_CHARS:
+        return _format_exact_article_rows(
+            rows,
+            full=full,
+            around=around,
+            only_latest=only_latest,
+            multi_header=f"같은 판본 내 '{num_clean}' 일치 항목 총 {len(rows)}건:",
         )
 
-    top = rows[0]
-    if any_truncated:
-        parts.append(
-            f'{HINT_PREFIX} get_exact_article(org_name="{top["org_name"]}", '
-            f'doc_type="{top["doc_type"]}", article_num="{top["article_num"]}", full=True) 로 생략된 전문 전체를 확인하세요.'
-        )
-    return ServiceResult(text="\n\n".join(parts), is_error=False)
+    primary = rows[0]
+    return _format_ambiguous_candidates(rows, primary["org_name"], primary["doc_type"], num_clean)
 
 
 def svc_compare_provisions(
@@ -1167,6 +1449,12 @@ def svc_compare_provisions(
             "비교할 단체 목록(org_list)을 1개 이상 지정해 주세요.",
             'compare_provisions(topic="징계", org_list=["대한체육회", "대한검도회"])',
         )
+    if any(not isinstance(o, str) or not o.strip() for o in org_list):
+        return _error_result(
+            "INVALID_INPUT",
+            "org_list에 비어 있거나 공백만 있는 단체명이 포함되어 있습니다.",
+            'compare_provisions(topic="징계", org_list=["대한체육회", "대한검도회"]) 처럼 유효한 단체명만 입력하세요.',
+        )
     if len(org_list) > MAX_COMPARE_ORGS:
         return _error_result(
             "INVALID_INPUT",
@@ -1178,16 +1466,40 @@ def svc_compare_provisions(
     sections = [f"# '{effective_topic}' 주제 단체별 규정 비교\n"]
     found_orgs = 0
     first_hit: sqlite3.Row | None = None
+    ambiguous_entries: list[tuple[str, list[str]]] = []
+    missing_entries: list[str] = []
 
     with _connect(db_path) as conn:
         for raw_org in org_list:
-            resolved_org = _resolve_org_alias(raw_org) or raw_org.strip()
+            org_input = raw_org.strip()
+            status, resolved = _resolve_exact_org(conn, org_input)
+
+            if status == "ambiguous":
+                cands = list(resolved)
+                ambiguous_entries.append((org_input, cands))
+                sections.append(f"## {org_input}")
+                sections.append(
+                    f"- [AMBIGUOUS_ORG] '{org_input}'에 해당하는 단체가 {len(cands)}곳입니다. "
+                    f"정식 명칭으로 다시 지정하세요: {', '.join(cands)}\n"
+                )
+                continue
+
+            if status == "not_found":
+                suggestions = list(resolved)
+                missing_entries.append(org_input)
+                sections.append(f"## {org_input}")
+                sugg_note = f" (유사 단체: {', '.join(suggestions)})" if suggestions else ""
+                sections.append(f"- [NOT_FOUND] 단체 '{org_input}'을(를) DB에서 찾을 수 없습니다{sugg_note}.\n")
+                continue
+
+            canonical_org = str(resolved)
             rows = _hybrid_search_rows(
                 conn,
                 query=effective_topic,
-                org_name=resolved_org,
+                org_name=canonical_org,
                 only_latest=only_latest,
                 limit=2,
+                exact_org=True,
             )
             snippet_query = effective_topic
             if not rows:
@@ -1196,9 +1508,10 @@ def svc_compare_provisions(
                     rows = _hybrid_search_rows(
                         conn,
                         query=expanded,
-                        org_name=resolved_org,
+                        org_name=canonical_org,
                         only_latest=only_latest,
                         limit=2,
+                        exact_org=True,
                     )
                     if rows:
                         snippet_query = expanded
@@ -1208,19 +1521,18 @@ def svc_compare_provisions(
                     rows = _hybrid_search_rows(
                         conn,
                         query=en_expanded,
-                        org_name=resolved_org,
+                        org_name=canonical_org,
                         only_latest=only_latest,
                         limit=2,
+                        exact_org=True,
                     )
                     if rows:
                         snippet_query = en_expanded
 
-            sections.append(f"## {resolved_org}")
+            sections.append(f"## {canonical_org}")
             if not rows:
-                # 중간 실패를 숨기지 않고 [NOT_FOUND] 표시 (Ch 1)
-                suggestions = _suggest_orgs(conn, resolved_org, limit=2)
-                sugg_note = f" (유사 단체: {', '.join(suggestions)})" if suggestions and resolved_org not in suggestions else ""
-                sections.append(f"- [NOT_FOUND] '{effective_topic}' 관련 조항을 찾지 못했습니다{sugg_note}.\n")
+                missing_entries.append(canonical_org)
+                sections.append(f"- [NOT_FOUND] '{effective_topic}' 관련 조항을 찾지 못했습니다.\n")
                 continue
 
             found_orgs += 1
@@ -1228,25 +1540,45 @@ def svc_compare_provisions(
                 first_hit = rows[0]
             for r in rows:
                 title_part = f"({r['article_title']})" if r["article_title"] else ""
+                ev_id = _row_evidence_id(r)
+                ev_part = f" [evidence_id: {ev_id}]" if ev_id else ""
                 excerpt, _ = _extract_keyword_snippet(r["content"], snippet_query, COMPARE_EXCERPT_MAX_CHARS)
                 wrapped = wrap_external_data(excerpt)
                 legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
                 warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
                 sections.append(
-                    f"### {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}\n"
+                    f"### [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
                     f"{warn_line}{wrapped}\n"
                 )
 
     if found_orgs == 0:
+        if ambiguous_entries and not missing_entries:
+            amb_summary = "; ".join(f"{k} -> {', '.join(v)}" for k, v in ambiguous_entries)
+            first_cand = ambiguous_entries[0][1][0]
+            return _error_result(
+                "AMBIGUOUS_ORG",
+                f"단체명이 모호하여 비교할 수 없습니다: {amb_summary}.",
+                f'compare_provisions(topic="{effective_topic}", org_list=["{first_cand}"]) 처럼 정식 명칭으로 다시 호출하세요.',
+            )
         return _error_result(
             "NOT_FOUND",
             f"지정한 단체({', '.join(org_list)}) 모두에서 '{effective_topic}' 관련 조항을 찾지 못했습니다.",
             f'search_regulations(query="{effective_topic}") 로 전체 단체에서 먼저 검색하세요.',
         )
 
+    if ambiguous_entries or missing_entries:
+        notes: list[str] = []
+        if ambiguous_entries:
+            notes.append("모호한 단체: " + ", ".join(k for k, _ in ambiguous_entries))
+        if missing_entries:
+            notes.append("누락/미발견 단체: " + ", ".join(missing_entries))
+        sections.append(f"※ 일부 항목 제외됨 — {' / '.join(notes)}\n")
+
     if first_hit is not None:
-        sections.append(
-            f'{HINT_PREFIX} get_exact_article(org_name="{first_hit["org_name"]}", '
-            f'doc_type="{first_hit["doc_type"]}", article_num="{first_hit["article_num"]}") 로 대표 조항 전문을 확인하세요.'
+        next_call = _build_exact_hint_call(
+            first_hit,
+            around=effective_topic[:60],
+            only_latest=only_latest,
         )
+        sections.append(f"{HINT_PREFIX} {next_call} 로 대표 조항 전문을 확인하세요.")
     return ServiceResult(text="\n".join(sections), is_error=False)

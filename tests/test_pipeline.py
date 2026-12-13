@@ -230,7 +230,7 @@ def test_mcp_advertised_schema_contract() -> None:
     # 기본값이 있는 선택 인자가 required로 잘못 광고되지 않아야 함
     assert by_name["list_available_regulations"]["inputSchema"].get("required") in (None, [])
     assert by_name["search_regulations"]["inputSchema"].get("required") == ["query"]
-    assert by_name["get_exact_article"]["inputSchema"].get("required") == ["org_name", "doc_type", "article_num"]
+    assert by_name["get_exact_article"]["inputSchema"].get("required") in (None, [])
     assert by_name["compare_provisions"]["inputSchema"].get("required") == ["topic", "org_list"]
 
     # 모든 도구에 읽기 전용 주석 및 outputSchema 제거 확인

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -168,7 +169,8 @@ CREATE TABLE articles (
     article_title TEXT NOT NULL DEFAULT '',
     chapter TEXT NOT NULL DEFAULT '',
     content TEXT NOT NULL,
-    has_table INTEGER NOT NULL DEFAULT 0
+    has_table INTEGER NOT NULL DEFAULT 0,
+    evidence_id TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX idx_regulations_org_doc ON regulations(org_name, doc_type, effective_date);
@@ -298,7 +300,7 @@ def _copy_fallback_regulation(conn: sqlite3.Connection, fb: sqlite3.Connection, 
     new_reg_id = cur.lastrowid
     for art in fb.execute("SELECT * FROM articles WHERE regulation_id = ? ORDER BY id ASC", [reg["id"]]):
         art_data = {k: art[k] for k in art.keys() if k != "id"}
-        art_data.update(regulation_id=new_reg_id, is_latest=0)
+        art_data.update(regulation_id=new_reg_id, is_latest=0, evidence_id="")
         art_data.setdefault("legacy_warning", reg_data["legacy_warning"])
         art_cols = list(art_data)
         conn.execute(
@@ -385,6 +387,69 @@ def _merge_failed_regulations_from_fallback(
     finally:
         fb.close()
     return preserved
+
+
+def compute_evidence_id(
+    org_name: str,
+    doc_type: str,
+    effective_date: str,
+    article_num: str,
+    content: str,
+    dup_seq: int = 0,
+) -> str:
+    """조항의 판본·내용 기반 결정론적 16자 evidence_id를 계산합니다.
+
+    행 번호(id)나 문서 내 순서를 포함하지 않아 앞 조항이 추가되어도 값이 유지됩니다.
+    """
+    payload = "\x1f".join(
+        [org_name, doc_type, effective_date, article_num, content, str(dup_seq)]
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def _assign_evidence_ids(conn: sqlite3.Connection) -> int:
+    """articles 전체 행에 evidence_id를 일괄 부여하고 유일성 색인을 생성합니다."""
+    rows = conn.execute(
+        """
+        SELECT id, org_name, doc_type, effective_date, article_num, content
+        FROM articles
+        ORDER BY id ASC
+        """
+    ).fetchall()
+    seen_tuple: dict[tuple[str, str, str, str, str], int] = {}
+    used_ids: set[str] = set()
+    updates: list[tuple[str, int]] = []
+
+    for row_id, org_name, doc_type, effective_date, article_num, content in rows:
+        key = (org_name, doc_type, effective_date, article_num, content)
+        dup_seq = seen_tuple.get(key, 0)
+        seen_tuple[key] = dup_seq + 1
+        ev_id = compute_evidence_id(org_name, doc_type, effective_date, article_num, content, dup_seq)
+        if ev_id in used_ids:
+            raise RuntimeError(
+                f"evidence_id 중복 감지: {ev_id} (id={row_id}, org={org_name}, doc={doc_type}, num={article_num})"
+            )
+        used_ids.add(ev_id)
+        updates.append((ev_id, row_id))
+
+    conn.execute("DROP INDEX IF EXISTS idx_articles_evidence_id;")
+    conn.executemany("UPDATE articles SET evidence_id = ? WHERE id = ?;", updates)
+    conn.execute("CREATE UNIQUE INDEX idx_articles_evidence_id ON articles(evidence_id);")
+    return len(updates)
+
+
+def backfill_evidence_ids(db_path: Path = DB_PATH) -> int:
+    """기존 DB의 원본 규정을 바꾸지 않고 evidence_id 열과 유일 색인만 채웁니다."""
+    conn = sqlite3.connect(str(db_path))
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(articles)").fetchall()}
+        if "evidence_id" not in cols:
+            conn.execute("ALTER TABLE articles ADD COLUMN evidence_id TEXT NOT NULL DEFAULT '';")
+        count = _assign_evidence_ids(conn)
+        conn.commit()
+        return count
+    finally:
+        conn.close()
 
 
 def build_database(
@@ -546,6 +611,9 @@ def build_database(
             );
             """
         )
+
+        # 모든 규정(폴백 복사 포함) 적재 완료 후 evidence_id 일괄 부여 및 유일성 검증
+        _assign_evidence_ids(conn)
 
         # FTS5 인덱스 구축
         conn.execute("INSERT INTO articles_fts(articles_fts) VALUES('rebuild');")

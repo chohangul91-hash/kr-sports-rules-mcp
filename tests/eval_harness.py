@@ -83,6 +83,83 @@ def _extract_text(call_result: Any) -> str:
     return "\n".join(parts)
 
 
+_STEP1_HEADER_RE = re.compile(
+    r"^### (?:\d+\.\s+)?\[(?P<org>[^\]]+)\]\s+(?P<doc>.+?)\s+\((?P<date>\d{8})\)\s+-\s+(?P<num>.+?)(?:\s+\[evidence_id:\s*(?P<ev>[0-9a-f]{16})\])?\s*$",
+    re.MULTILINE,
+)
+_STEP2_HEADER_RE = re.compile(
+    r"^## \[(?P<org>[^\]]+)\]\s+(?P<doc>.+?)\s+\((?P<date>\d{8})\)\s+-\s+(?P<num>.+?)(?:\s+\[evidence_id:\s*(?P<ev>[0-9a-f]{16})\])?\s*$",
+    re.MULTILINE,
+)
+_DATA_BLOCK_RE = re.compile(r"<data>\n(.*?)\n</data>", re.DOTALL)
+
+
+def _extract_first_citation_from_step1(text: str, target_ev_id: str | None = None) -> dict[str, str] | None:
+    """1단계 검색·비교 응답에서 첫 결과(또는 target_ev_id 일치 결과)의 메타와 <data> 스니펫을 추출합니다."""
+    matches = list(_STEP1_HEADER_RE.finditer(text))
+    if not matches:
+        return None
+    chosen = matches[0]
+    if target_ev_id:
+        for m in matches:
+            if m.group("ev") == target_ev_id:
+                chosen = m
+                break
+    end_pos = len(text)
+    for m in matches:
+        if m.start() > chosen.start():
+            end_pos = m.start()
+            break
+    section = text[chosen.end():end_pos]
+    dm = _DATA_BLOCK_RE.search(section)
+    snippet = dm.group(1).strip() if dm else ""
+    return {
+        "org": chosen.group("org"),
+        "doc": chosen.group("doc"),
+        "date": chosen.group("date"),
+        "evidence_id": chosen.group("ev") or "",
+        "snippet": snippet,
+    }
+
+
+def _verify_step2_citation(step1_text: str, step2_text: str, next_tool: str, next_args: dict[str, Any]) -> bool:
+    """1단계 검색·비교 결과와 2단계 get_exact_article 응답의 단체·시행일·evidence_id·본문 일치를 검증합니다."""
+    if next_tool != "get_exact_article":
+        return len(step2_text) > 20
+    step1_cit = _extract_first_citation_from_step1(step1_text, target_ev_id=next_args.get("evidence_id"))
+    if step1_cit is None:
+        return len(step2_text) > 20
+    m2 = _STEP2_HEADER_RE.search(step2_text)
+    if not m2:
+        return False
+    if m2.group("org") != step1_cit["org"]:
+        return False
+    if m2.group("date") != step1_cit["date"]:
+        return False
+    if step1_cit["evidence_id"] and m2.group("ev") != step1_cit["evidence_id"]:
+        return False
+    data2_blocks = _DATA_BLOCK_RE.findall(step2_text)
+    if not data2_blocks:
+        return False
+    body2 = "\n".join(data2_blocks)
+    # 1단계 스니펫의 생략 표지 제거 후 핵심 본문 줄이 2단계 본문에 실제로 들어있는지 확인
+    snippet_clean = step1_cit["snippet"]
+    if snippet_clean.startswith("..."):
+        snippet_clean = snippet_clean[3:]
+    if snippet_clean.endswith("...(생략)"):
+        snippet_clean = snippet_clean[:-7]
+    snippet_clean = snippet_clean.strip()
+    if snippet_clean:
+        probe = snippet_clean[:80].strip()
+        if probe and probe not in body2:
+            # 앞부분이 잘렸을 경우 가운데 40자 구간으로 재확인
+            mid_start = max(0, len(snippet_clean) // 2 - 20)
+            mid_probe = snippet_clean[mid_start : mid_start + 40].strip()
+            if not mid_probe or mid_probe not in body2:
+                return False
+    return True
+
+
 async def run_deterministic_eval(dataset_path: Path = DEFAULT_DATASET) -> dict[str, Any]:
     """MCPServer를 직접 호출해 스키마 크기, 응답 크기, 체이닝 완주율을 측정합니다."""
     tools = await mcp_server.mcp.list_tools()
@@ -125,11 +202,13 @@ async def run_deterministic_eval(dataset_path: Path = DEFAULT_DATASET) -> dict[s
                     res2 = await mcp_server.mcp.call_tool(next_tool, next_args)
                     text2 = _extract_text(res2)
                     is_err2 = bool(getattr(res2, "is_error", False))
-                    chain_ok = not is_err2 and len(text2) > 20
+                    citation_ok = (not is_err2) and _verify_step2_citation(text1, text2, next_tool, next_args)
+                    chain_ok = citation_ok
                     step2_info = {
                         "tool": next_tool,
                         "args": next_args,
                         "is_error": is_err2,
+                        "citation_ok": citation_ok,
                         "chars": len(text2),
                     }
                     if chain_ok:

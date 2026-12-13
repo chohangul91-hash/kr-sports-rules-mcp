@@ -226,13 +226,15 @@ def search_regulations(
 
 @mcp.tool(annotations=READONLY_ANNOTATIONS, structured_output=False)
 def get_exact_article(
-    org_name: str,
-    doc_type: str,
-    article_num: str,
+    org_name: str | None = None,
+    doc_type: str | None = None,
+    article_num: str | None = None,
     only_latest: bool = True,
     full: bool = False,
+    evidence_id: str | None = None,
+    around: str | None = None,
 ) -> CallToolResult:
-    """특정 단체의 규정에서 지정된 조항(예: 제23조)이나 별표(예: 별표 2) 원문을 조회합니다. 긴 조항은 full=True로 전문 조회."""
+    """지정된 조항·별표 원문을 조회합니다(evidence_id 우선, 긴 조항은 full=True·around로 확인)."""
     return _to_call_tool_result(
         svc_get_exact_article(
             org_name=org_name,
@@ -240,6 +242,8 @@ def get_exact_article(
             article_num=article_num,
             only_latest=only_latest,
             full=full,
+            evidence_id=evidence_id,
+            around=around,
         ),
         tool_name="get_exact_article",
         org_hint=org_name,

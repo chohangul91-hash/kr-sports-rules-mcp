@@ -481,3 +481,58 @@ def test_fallback_merge_date_recovery_cross_lingual_and_telemetry(tmp_path: Path
     assert "telemetry" in payload
     assert payload["telemetry"]["calls"] >= 3
 
+
+def test_kpc_html_parser_and_aliases(tmp_path: Path) -> None:
+    """대한장애인체육회 규정관리시스템 HTML 파싱(조항·별표·병합표) 및 약칭·3그룹 요약 검증."""
+    from src.parser import extract_blocks_from_html, parse_single_file
+    from src.rules_service import _resolve_org_alias, svc_list_available_regulations
+
+    sample_html = """<!DOCTYPE html>
+    <html lang="ko"><head><title>대한장애인체육회 정관</title><script>var x=1;</script></head>
+    <body>
+      <div class="law">
+        <p>제1장 총칙</p>
+        <p>제1조(목적) 이 정관은 대한장애인체육회의 조직과 운영에 관한 사항을 정한다.</p>
+        <p>제2조(사업) 체육회는 다음 각 호의 사업을 수행한다.</p>
+        <p>[별표 1] 징계양정 기준</p>
+        <table>
+          <tr><th>구분</th><th>위반행위</th><th>징계</th></tr>
+          <tr><td>선수</td><td>폭력행위</td><td>자격정지 1년 이상</td></tr>
+        </table>
+      </div>
+    </body></html>"""
+
+    html_file = tmp_path / "대한장애인체육회_정관_20260409.html"
+    html_file.write_text(sample_html, encoding="utf-8")
+
+    blocks = extract_blocks_from_html(html_file)
+    assert any("제1조(목적)" in text for text, _ in blocks)
+    assert any(is_tbl and "| 선수 | 폭력행위 | 자격정지 1년 이상 |" in text for text, is_tbl in blocks)
+
+    parsed_dir = tmp_path / "parsed_json"
+    parsed = parse_single_file(html_file, parsed_json_dir=parsed_dir)
+    assert parsed["org_name"] == "대한장애인체육회"
+    assert parsed["doc_type"] == "정관"
+    assert parsed["effective_date"] == "20260409"
+    assert parsed["article_count"] == 2
+    assert parsed["annex_count"] == 1
+    assert parsed["table_chunk_count"] == 1
+
+    # 약칭 해석 검증
+    assert _resolve_org_alias("kpc") == "대한장애인체육회"
+    assert _resolve_org_alias("장애인체육회") == "대한장애인체육회"
+    assert _resolve_org_alias("골볼") == "대한장애인골볼협회"
+    assert _resolve_org_alias("보치아") == "대한장애인보치아연맹"
+    assert _resolve_org_alias("휠체어농구") == "대한장애인농구협회"
+    assert _resolve_org_alias("좌식배구") == "대한장애인배구협회"
+    assert _resolve_org_alias("수영") == "대한수영연맹"  # 기존 비장애인 약칭 충돌 없음
+
+    # 3그룹 요약 검증
+    db_file = tmp_path / "kpc_test.db"
+    build_database(parsed_json_dir=parsed_dir, db_path=db_file)
+    res = svc_list_available_regulations(db_path=db_file)
+    assert res.is_error is False
+    assert "## 국내 장애인체육단체" in res.text
+    assert "대한장애인체육회(1)" in res.text
+
+

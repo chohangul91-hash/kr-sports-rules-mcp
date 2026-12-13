@@ -53,6 +53,54 @@ HINT_PREFIX = ">>> 다음:"
 ORG_ALIASES: dict[str, str] = {
     "체육회": "대한체육회",
     "ksoc": "대한체육회",
+    "장애인체육회": "대한장애인체육회",
+    "대한장애인": "대한장애인체육회",
+    "kpc": "대한장애인체육회",
+    "골볼": "대한장애인골볼협회",
+    "장애인골볼": "대한장애인골볼협회",
+    "보치아": "대한장애인보치아연맹",
+    "장애인보치아": "대한장애인보치아연맹",
+    "론볼": "대한장애인론볼연맹",
+    "장애인론볼": "대한장애인론볼연맹",
+    "휠체어농구": "대한장애인농구협회",
+    "장애인농구": "대한장애인농구협회",
+    "좌식배구": "대한장애인배구협회",
+    "장애인배구": "대한장애인배구협회",
+    "휠체어테니스": "대한장애인테니스협회",
+    "장애인테니스": "대한장애인테니스협회",
+    "휠체어컬링": "대한장애인컬링협회",
+    "장애인컬링": "대한장애인컬링협회",
+    "휠체어럭비": "대한장애인럭비협회",
+    "장애인럭비": "대한장애인럭비협회",
+    "휠체어펜싱": "대한장애인펜싱협회",
+    "장애인펜싱": "대한장애인펜싱협회",
+    "파라아이스하키": "대한장애인아이스하키협회",
+    "장애인아이스하키": "대한장애인아이스하키협회",
+    "장애인수영": "대한장애인수영연맹",
+    "장애인축구": "대한장애인축구협회",
+    "장애인탁구": "대한장애인탁구협회",
+    "장애인태권도": "대한장애인태권도협회",
+    "장애인육상": "대한장애인육상연맹",
+    "장애인사격": "대한장애인사격연맹",
+    "장애인양궁": "대한장애인양궁협회",
+    "장애인유도": "대한장애인유도협회",
+    "장애인배드민턴": "대한장애인배드민턴협회",
+    "장애인역도": "대한장애인역도연맹",
+    "장애인사이클": "대한장애인사이클연맹",
+    "장애인스키": "대한장애인스키협회",
+    "장애인노르딕스키": "대한장애인노르딕스키연맹",
+    "장애인골프": "대한장애인골프협회",
+    "장애인볼링": "대한장애인볼링협회",
+    "장애인당구": "대한장애인당구협회",
+    "장애인조정": "대한장애인조정연맹",
+    "장애인카누": "대한장애인카누협회",
+    "장애인요트": "대한장애인요트연맹",
+    "장애인승마": "대한장애인승마협회",
+    "장애인댄스스포츠": "대한장애인댄스스포츠연맹",
+    "장애인트라이애슬론": "대한장애인트라이애슬론연맹",
+    "농아인스포츠": "한국농아인스포츠연맹",
+    "데플림픽": "한국농아인스포츠연맹",
+    "시각장애인스포츠": "한국시각장애인스포츠연맹",
     "검도": "대한검도회",
     "검도회": "대한검도회",
     "축구": "대한축구협회",
@@ -632,17 +680,28 @@ def svc_list_available_regulations(
             if not org_rows:
                 return _error_result("NOT_FOUND", "DB에 등록된 규정이 없습니다.")
 
-            domestic = [r for r in org_rows if r["intl_cnt"] < r["cnt"]]
+            def _is_kpc_org(name: str) -> bool:
+                return name.startswith("대한장애인") or name in {"한국농아인스포츠연맹", "한국시각장애인스포츠연맹"}
+
+            domestic = [r for r in org_rows if r["intl_cnt"] < r["cnt"] and not _is_kpc_org(r["org_name"])]
+            para_orgs = [r for r in org_rows if r["intl_cnt"] < r["cnt"] and _is_kpc_org(r["org_name"])]
             intl = [r for r in org_rows if r["intl_cnt"] == r["cnt"]]
             total_regs = sum(r["cnt"] for r in org_rows)
+            group_parts = [f"국내 {len(domestic)}"]
+            if para_orgs:
+                group_parts.append(f"장애인체육 {len(para_orgs)}")
+            group_parts.append(f"국제 {len(intl)}")
             lines = [
-                f"총 {len(org_rows)}개 단체(국내 {len(domestic)}·국제 {len(intl)}), {total_regs}건의 규정이 등록되어 있습니다"
+                f"총 {len(org_rows)}개 단체({'·'.join(group_parts)}), {total_regs}건의 규정이 등록되어 있습니다"
                 + (" (최신 기준)." if only_latest else " (전체 이력 기준).")
                 + "\n"
             ]
             if domestic:
-                lines.append("## 국내 단체")
+                lines.append("## 국내 체육단체")
                 lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in domestic))
+            if para_orgs:
+                lines.append("\n## 국내 장애인체육단체")
+                lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in para_orgs))
             if intl:
                 lines.append("\n## 국제연맹(IF)")
                 lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in intl))

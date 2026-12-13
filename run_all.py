@@ -10,6 +10,7 @@ from pathlib import Path
 from src.crawler import run_crawler
 from src.db_builder import build_database
 from src.intl_crawler import crawl_international_rules
+from src.kpc_crawler import crawl_kpc_rules
 from src.parser import parse_all_raw_docs
 
 
@@ -17,10 +18,14 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     logger = logging.getLogger("run_all")
 
-    logger.info("1/3. 국내·국제연맹 규정 파일 수집 시작")
+    logger.info("1/3. 국내·장애인체육·국제연맹 규정 파일 수집 시작")
     crawl_results = run_crawler()
     for r in crawl_results:
         logger.info("  [%s] %s | %s (%d bytes)", r.status, r.org_name, r.filename, r.size_bytes)
+
+    kpc_results = crawl_kpc_rules()
+    kpc_ok = sum(1 for r in kpc_results if r.get("status") in ("downloaded", "updated", "skipped"))
+    logger.info("  [KPC] %d/%d건 수집 완료", kpc_ok, len(kpc_results))
 
     intl_results = crawl_international_rules()
     for r in intl_results:

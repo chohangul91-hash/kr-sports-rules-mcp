@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import pdfplumber
+from bs4 import BeautifulSoup, NavigableString, Tag
 
 logger = logging.getLogger(__name__)
 
@@ -409,6 +410,134 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
     return blocks
 
 
+_HTML_BLOCK_TAGS = frozenset(
+    {"p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "dt", "dd", "pre", "blockquote", "section", "article"}
+)
+
+
+def _extract_table_from_html_elem(table_tag: Tag) -> tuple[str, bool]:
+    """HTML <table> 요소를 병합 셀(colspan/rowspan)을 보존해 Markdown 표로 변환합니다."""
+    grid: dict[tuple[int, int], str] = {}
+    max_row = 0
+    max_col = 0
+
+    tr_list = table_tag.find_all("tr")
+    for r_idx, tr in enumerate(tr_list):
+        if tr.find_parent("table") is not table_tag:
+            continue
+        c_cursor = 0
+        for cell in tr.find_all(["th", "td"], recursive=False):
+            while (r_idx, c_cursor) in grid:
+                c_cursor += 1
+            try:
+                col_span = max(1, int(cell.get("colspan") or 1))
+            except (ValueError, TypeError):
+                col_span = 1
+            try:
+                row_span = max(1, int(cell.get("rowspan") or 1))
+            except (ValueError, TypeError):
+                row_span = 1
+
+            for br in cell.find_all("br"):
+                br.replace_with("\n")
+            cell_text = _normalize_line_chars(cell.get_text("", strip=False)).strip()
+            for dr in range(row_span):
+                for dc in range(col_span):
+                    grid[(r_idx + dr, c_cursor + dc)] = cell_text if (dr == 0 and dc == 0) else ""
+                    max_row = max(max_row, r_idx + dr + 1)
+                    max_col = max(max_col, c_cursor + dc + 1)
+            c_cursor += col_span
+
+    if max_row == 0 or max_col == 0:
+        return "", False
+    if max_row == 1:
+        parts = [
+            re.sub(r"[ \t]+", " ", grid.get((0, c), "")).strip()
+            for c in range(max_col)
+            if grid.get((0, c), "").strip()
+        ]
+        return " ".join(parts), False
+    if max_col == 1:
+        parts = [
+            re.sub(r"[ \t]+", " ", grid.get((r, 0), "")).strip()
+            for r in range(max_row)
+            if grid.get((r, 0), "").strip()
+        ]
+        return "\n".join(parts), False
+
+    matrix = [[grid.get((r, c), "") for c in range(max_col)] for r in range(max_row)]
+    return rows_to_markdown_table(matrix), True
+
+
+def extract_blocks_from_html(html_path: Path) -> list[tuple[str, bool]]:
+    """규정관리시스템 HTML 파일에서 문단과 표를 읽기 순서대로 추출합니다."""
+    raw_bytes = html_path.read_bytes()
+    html_text = ""
+    for enc in ("utf-8", "cp949", "euc-kr"):
+        try:
+            html_text = raw_bytes.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    if not html_text:
+        html_text = raw_bytes.decode("utf-8", errors="replace")
+
+    soup = BeautifulSoup(html_text, "html.parser")
+    for tag in soup.find_all(["script", "style", "noscript", "head", "title", "caption"]):
+        tag.decompose()
+    for tag in list(soup.find_all(True)):
+        classes = " ".join(tag.get("class") or []).lower()
+        style = (tag.get("style") or "").replace(" ", "").lower()
+        if any(k in classes for k in ("blind", "skip", "sr-only")) or "display:none" in style:
+            tag.decompose()
+
+    root = soup.body or soup
+    blocks: list[tuple[str, bool]] = []
+    inline_buf: list[str] = []
+
+    def flush_inline() -> None:
+        if not inline_buf:
+            return
+        joined = _normalize_line_chars("".join(inline_buf))
+        for raw_ln in joined.splitlines():
+            ln = re.sub(r"[ \t]+", " ", raw_ln).strip()
+            if not ln or ln.lower().startswith("oncontextmenu"):
+                continue
+            blocks.append((ln, False))
+        inline_buf.clear()
+
+    def walk(node: Any) -> None:
+        if isinstance(node, NavigableString):
+            text = str(node)
+            if text:
+                inline_buf.append(text)
+            return
+        if not isinstance(node, Tag):
+            return
+        name = (node.name or "").lower()
+        if name == "br":
+            inline_buf.append("\n")
+            return
+        if name == "table":
+            flush_inline()
+            tbl_text, is_tbl = _extract_table_from_html_elem(node)
+            if tbl_text:
+                blocks.append((tbl_text, is_tbl))
+            return
+        if name in _HTML_BLOCK_TAGS:
+            flush_inline()
+            for child in node.children:
+                walk(child)
+            flush_inline()
+            return
+        for child in node.children:
+            walk(child)
+
+    walk(root)
+    flush_inline()
+    return blocks
+
+
 # 조항/별표/장/부칙 및 국제연맹·경기규칙 정규식
 RE_CHAPTER = re.compile(
     r"^(?:제\s*\d+\s*장(?:\s+.*)?|(?:CHAPTER|PART|BOOK)\s+[0-9IVX]+(?:\b.*)?|RULE\s+(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN)\b.*)$",
@@ -651,6 +780,8 @@ def parse_single_file(filepath: Path, parsed_json_dir: Path = PARSED_JSON_DIR) -
         blocks = extract_blocks_from_hwpx(filepath)
     elif ext == ".pdf":
         blocks = extract_blocks_from_pdf(filepath)
+    elif ext in (".html", ".htm"):
+        blocks = extract_blocks_from_html(filepath)
     else:
         raise ValueError(f"지원하지 않는 파일 형식입니다: {ext}")
 
@@ -711,7 +842,7 @@ def parse_all_raw_docs(
     max_workers: int = 6,
 ) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
-    supported = {".hwp", ".hwpx", ".pdf"}
+    supported = {".hwp", ".hwpx", ".pdf", ".html", ".htm"}
     files = sorted(p for p in raw_docs_dir.iterdir() if p.is_file() and p.suffix.lower() in supported)
     to_parse: list[tuple[Path, Path]] = []
     for f in files:

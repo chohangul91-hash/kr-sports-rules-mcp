@@ -364,12 +364,59 @@ def save_ocr_cache(pdf_path: Path, text: str) -> Path:
     return cache_file
 
 
+# 표지형 조항 제목(아래 _find_title_page_headings)을 청킹 단계로 넘기는 표식: 표식 + 번호 + 구분자 + 제목
+HEADING_MARK = "\x1e"
+HEADING_SEP = "\x1f"
+RE_TITLE_PAGE_NUM = re.compile(r"^(Law|Rule|Article|Chapter)\s+(\d{1,3})$", re.IGNORECASE)
+
+
+def _large_text(page: Any, min_size: float, max_size: float = float("inf")) -> str:
+    """페이지 안에 실제로 보이는 지정 크기 글자를 읽기 순서대로 이어 붙입니다."""
+    if not any(min_size <= c["size"] < max_size for c in page.chars):
+        return ""
+    words = [
+        w
+        for w in page.extract_words(extra_attrs=["size"])
+        if min_size <= w["size"] < max_size and 0 <= (w["x0"] + w["x1"]) / 2 <= page.width
+    ]
+    words.sort(key=lambda w: (round(w["top"]), w["x0"]))
+    return _normalize_line_chars(" ".join(w["text"] for w in words)).strip()
+
+
+def _find_title_page_headings(pages: list[Any]) -> dict[int, tuple[str, str]]:
+    """조항마다 표지 페이지('Law' + 초대형 숫자)를 둔 규정집의 {페이지 순번: (번호, 제목)}을 찾습니다.
+
+    1번부터 빠짐없이 이어지는 표지가 5개 이상일 때만 적용해 다른 문서에는 영향을 주지 않습니다.
+    """
+    big = {i: text for i, page in enumerate(pages) if (text := _large_text(page, 40))}
+    numbered = {i: m for i, text in big.items() if (m := RE_TITLE_PAGE_NUM.match(text))}
+    if len(numbered) < 5 or [int(m.group(2)) for m in numbered.values()] != list(range(1, len(numbered) + 1)):
+        return {}
+    headings: dict[int, tuple[str, str]] = {}
+    texts = list(big.values())
+    for i, text in big.items():
+        if m := numbered.get(i):
+            title = _large_text(pages[i + 1], 28, 40) if i + 1 < len(pages) else ""
+            headings[i] = (f"{m.group(1).capitalize()} {m.group(2)}", title)
+        elif texts.count(text) == 1:  # 앞뒤 표지처럼 반복되는 책 제목은 제외
+            headings[i] = (text, "")
+    return headings
+
+
 def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
     """PDF 파일에서 표와 일반 텍스트를 시각적 (y, x) 읽기 순서대로 추출합니다."""
     blocks: list[tuple[str, bool]] = []
     try:
         with pdfplumber.open(pdf_path) as pdf:
-            for page in pdf.pages:
+            try:
+                headings = _find_title_page_headings(pdf.pages)
+            except Exception:  # 일부 손상 페이지 때문에 기존 추출 경로까지 막히지 않도록 함
+                headings = {}
+            for page_index, page in enumerate(pdf.pages):
+                if page_index in headings:
+                    num, title = headings[page_index]
+                    blocks.append((f"{HEADING_MARK}{num}{HEADING_SEP}{title}", False))
+                    continue
                 page_items: list[tuple[float, str, bool]] = []
                 try:
                     tables = page.find_tables() or []
@@ -405,6 +452,8 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                     filtered_page = page.filter(not_inside_tables) if table_bboxes else page
                     # use_text_flow=False로 시각적 (top, x0) 순서를 유지하여 한컴 PDF 숫자 꼬임('제 조 목적 1') 방지
                     words = filtered_page.extract_words(use_text_flow=False, keep_blank_chars=False) or []
+                    if headings:  # 펼침면 PDF에서 화면 밖에 겹쳐 있는 옆 페이지 글자 제외
+                        words = [w for w in words if 0 <= (w["x0"] + w["x1"]) / 2 <= page.width]
                 except Exception:
                     fallback_txt = _normalize_line_chars(page.extract_text() or "")
                     for idx, ln in enumerate(fallback_txt.splitlines()):
@@ -757,10 +806,23 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
         cur_lines = []
         cur_has_table = False
 
+    has_title_pages = any(text.startswith(HEADING_MARK) for text, _ in blocks)
+
     for block_text, is_table in blocks:
         if is_table:
             cur_lines.append("\n" + block_text + "\n")
             cur_has_table = True
+            continue
+
+        if has_title_pages:
+            # 조항 표지가 있는 규정집은 본문의 'Law 3 ...' 같은 참조 문장으로 나누지 않음
+            if block_text.startswith(HEADING_MARK):
+                flush()
+                cur_num, cur_title = block_text[len(HEADING_MARK):].split(HEADING_SEP, 1)
+                cur_type = "article" if RE_TITLE_PAGE_NUM.match(cur_num) else "annex"
+                cur_lines.append(f"{cur_num} – {cur_title}" if cur_title else cur_num)
+            else:
+                cur_lines.extend(ln for raw in block_text.split("\n") if (ln := raw.strip()))
             continue
 
         # 일반 텍스트 블록은 줄 단위로 검사

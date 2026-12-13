@@ -26558,6 +26558,186 @@
       "size_bytes": 628439,
       "sha256": "af090956d370be237811bb7c7141370a2f1920fd94358e18a5f8053f90a26743",
       "updated_at": "2026-12-13T20:12:57"
+    },
+    "국제패럴림픽위원회(IPC)_ClassificationCode_20250101.pdf": {
+      "org_name": "국제패럴림픽위원회(IPC)",
+      "doc_type": "ClassificationCode",
+      "effective_date": "20250101",
+      "source_url": "https://www.paralympic.org/sites/default/files/2025-02/IPC%20Classification%20Code%2001_01_2025.pdf",
+      "sha256": "7a5521777f553e9525b7392972889f682f9a1a7afdaa3565be8bd3a0404119e9",
+      "size_bytes": 902552,
+      "downloaded_at": "2026-12-13T11:32:45.804765+00:00",
+      "category": "international_rule"
+    },
+    "국제패럴림픽위원회(IPC)_CodeOfEthics_20210501.pdf": {
+      "org_name": "국제패럴림픽위원회(IPC)",
+      "doc_type": "CodeOfEthics",
+      "effective_date": "20210501",
+      "source_url": "https://www.paralympic.org/sites/default/files/2021-05/Sec%20ii%20chapter%201_1_IPC%20Code%20of%20Ethics.pdf",
+      "sha256": "6db9a95526587ee94c156da5c5f7ae429bb5d896314db494f4cbaef01fe642e7",
+      "size_bytes": 624107,
+      "downloaded_at": "2026-12-13T11:32:47.944439+00:00",
+      "category": "international_rule"
+    },
+    "세계장애인육상연맹(WorldParaAthletics)_RulesAndRegulations_20260901.pdf": {
+      "org_name": "세계장애인육상연맹(WorldParaAthletics)",
+      "doc_type": "RulesAndRegulations",
+      "effective_date": "20260901",
+      "source_url": "https://www.paralympic.org/sites/default/files/2026-08/World%20Para%20Athletics%20Rules%20and%20Regulations%20September%202026.pdf",
+      "sha256": "c8695ff75d579dd38a2c311dfa23681db020288a585b5fb9bb36cf7e51cfed2a",
+      "size_bytes": 14205203,
+      "downloaded_at": "2026-12-13T11:32:49.125635+00:00",
+      "category": "international_rule"
+    },
+    "세계장애인육상연맹(WorldParaAthletics)_ClassificationRulesAndRegulations_20230217.pdf": {
+      "org_name": "세계장애인육상연맹(WorldParaAthletics)",
+      "doc_type": "ClassificationRulesAndRegulations",
+      "effective_date": "20230217",
+      "source_url": "https://www.paralympic.org/sites/default/files/2024-07/2023_02_17%20WPA%20Classification%20Rules%20and%20Regulations_Edition%20February%202023_Final%20%282%29.pdf",
+      "sha256": "c76035f406e8482938e819b16032f6f3167a53ad905c47cb391fea9857064129",
+      "size_bytes": 15118129,
+      "downloaded_at": "2026-12-13T11:32:50.335760+00:00",
+      "category": "international_rule"
+    },
+    "세계장애인수영연맹(WPS)_RulesAndRegulations_20260201.pdf": {
+      "org_name": "세계장애인수영연맹(WPS)",
+      "doc_type": "RulesAndRegulations",
+      "effective_date": "20260201",
+      "source_url": "https://www.paralympic.org/sites/default/files/2026-01/2025_12_06_World%20Para%20Swimming%20Rules%20and%20Regulations%201%20February%202026%20-FINAL%20_0.pdf",
+      "sha256": "e297a88e3df2256331d8abcfc041096b481f3b202e484c6f8dad101caa84391e",
+      "size_bytes": 3066860,
+      "downloaded_at": "2026-12-13T11:32:51.268635+00:00",
+      "category": "international_rule"
+    },
+    "세계장애인수영연맹(WPS)_ClassificationRulesAndRegulations_20220830.pdf": {
+      "org_name": "세계장애인수영연맹(WPS)",
+      "doc_type": "ClassificationRulesAndRegulations",
+      "effective_date": "20220830",
+      "source_url": "https://www.paralympic.org/sites/default/files/2024-08/2022%20World%20Para%20Swimming%20Classification%20Rules%20and%20Regulations_FINAL.pdf",
+      "sha256": "066f480b63565d1ded6d0c72abec6d810dc03b7b770b052c9805e2eba4c79fd6",
+      "size_bytes": 5621237,
+      "downloaded_at": "2026-12-13T11:32:52.410086+00:00",
+      "category": "international_rule"
+    },
+    "세계장애인역도연맹(WPPO)_RulesAndRegulations_20250501.pdf": {
+      "org_name": "세계장애인역도연맹(WPPO)",
+      "doc_type": "RulesAndRegulations",
+      "effective_date": "20250501",
+      "source_url": "https://www.paralympic.org/sites/default/files/2025-05/WPPO%20Rules%20and%20Regulations%202025_v1_FINAL_4.pdf",
+      "sha256": "42f4b0386160825cc87eeae2896fd9e416bb43dd702fad9f31579674f48854f2",
+      "size_bytes": 4626470,
+      "downloaded_at": "2026-12-13T11:32:53.457816+00:00",
+      "category": "international_rule"
+    },
+    "세계장애인사격연맹(WSPS)_TechnicalRulesAndRegulations_20260101.pdf": {
+      "org_name": "세계장애인사격연맹(WSPS)",
+      "doc_type": "TechnicalRulesAndRegulations",
+      "effective_date": "20260101",
+      "source_url": "https://www.paralympic.org/sites/default/files/2026-03/WSPS%20Rulebook%202026_vFinal.pdf",
+      "sha256": "892d95743f291e6f3226461d321dde73e3eec2cbc157b5d818e56b0e46a81f87",
+      "size_bytes": 2358834,
+      "downloaded_at": "2026-12-13T11:32:54.430964+00:00",
+      "category": "international_rule"
+    },
+    "세계보치아연맹(WorldBoccia)_InternationalBocciaRules2025-2028_20250101.pdf": {
+      "org_name": "세계보치아연맹(WorldBoccia)",
+      "doc_type": "InternationalBocciaRules2025-2028",
+      "effective_date": "20250101",
+      "source_url": "https://www.worldboccia.com/wp-content/uploads/2025/01/World-Boccia-Rules-2025-2028-v1.0.pdf",
+      "sha256": "5d012a9a45a721f72118904d9796d4a3fdbb34363bbf2feab5177ded8d5b966d",
+      "size_bytes": 928987,
+      "downloaded_at": "2026-12-13T11:32:57.061859+00:00",
+      "category": "international_rule"
+    },
+    "세계보치아연맹(WorldBoccia)_ClassificationRules6thEdition_20260401.pdf": {
+      "org_name": "세계보치아연맹(WorldBoccia)",
+      "doc_type": "ClassificationRules6thEdition",
+      "effective_date": "20260401",
+      "source_url": "https://www.worldboccia.com/wp-content/uploads/2026/04/World-Boccia-Classification-Rules-6th-Edition-April-2026-Final-Version-compressed.pdf",
+      "sha256": "9d474cf2d3d4026c05dfc34a64c98a6e3e6fce050891923c45d1d69ec74a3983",
+      "size_bytes": 1982378,
+      "downloaded_at": "2026-12-13T11:32:57.983952+00:00",
+      "category": "international_rule"
+    },
+    "국제시각장애인스포츠연맹(IBSA)_GoalballRulesAndRegulations_20250101.pdf": {
+      "org_name": "국제시각장애인스포츠연맹(IBSA)",
+      "doc_type": "GoalballRulesAndRegulations",
+      "effective_date": "20250101",
+      "source_url": "https://www.goalball.de/wp-content/uploads/Final-2025-IBSA-Goalball-Rules-and-Regulations-1.pdf",
+      "sha256": "af9319c54928e6fc94676bada4b949b1b87104c34ace0698e8c8e541afd41df5",
+      "size_bytes": 778351,
+      "downloaded_at": "2026-12-13T11:33:01.465222+00:00",
+      "category": "international_rule"
+    },
+    "국제시각장애인스포츠연맹(IBSA)_JudoRefereeingRules_20260601.pdf": {
+      "org_name": "국제시각장애인스포츠연맹(IBSA)",
+      "doc_type": "JudoRefereeingRules",
+      "effective_date": "20260601",
+      "source_url": "https://admin.ibsasport.org/api/media/2026/07/IBSA-JUDO-REFEREEING-RULES.pdf",
+      "sha256": "9a736db4ebd9f623e4323afc8200a1d1b2bbba129fd860f87dbfeb3cc9288dd8",
+      "size_bytes": 1063653,
+      "downloaded_at": "2026-12-13T11:33:04.844963+00:00",
+      "category": "international_rule"
+    },
+    "국제휠체어농구연맹(IWBF)_OfficialWheelchairBasketballRules_20261201.pdf": {
+      "org_name": "국제휠체어농구연맹(IWBF)",
+      "doc_type": "OfficialWheelchairBasketballRules",
+      "effective_date": "20261201",
+      "source_url": "https://cdn.prod.website-files.com/66a7ad387e177bc7c659bb87/6b1169312422f1eeb2e8e79f_2026_OWBR-Ver1_def_valid_1dec_2026.pdf",
+      "sha256": "317261092ff617fecb1f0f5a5d912ad053e126edb6a73f5aeabae5031ca3b970",
+      "size_bytes": 2231360,
+      "downloaded_at": "2026-12-13T11:33:04.935610+00:00",
+      "category": "international_rule"
+    },
+    "세계휠체어럭비연맹(WWR)_InternationalWheelchairRugbyRules_20260401.pdf": {
+      "org_name": "세계휠체어럭비연맹(WWR)",
+      "doc_type": "InternationalWheelchairRugbyRules",
+      "effective_date": "20260401",
+      "source_url": "https://worldwheelchair.rugby/wp-content/uploads/2026/04/20260401-Wheelchair-Rugby-International-Rules-WWR-FINAL.pdf",
+      "sha256": "52fe8918444d17ad52593b4ef592e2485306a42116bf6779caac7765d27b886c",
+      "size_bytes": 1076956,
+      "downloaded_at": "2026-12-13T11:33:06.497267+00:00",
+      "category": "international_rule"
+    },
+    "세계장애인배구연맹(WorldParaVolley)_SittingVolleyballRefereeingGuidelines2025_20250318.pdf": {
+      "org_name": "세계장애인배구연맹(WorldParaVolley)",
+      "doc_type": "SittingVolleyballRefereeingGuidelines2025",
+      "effective_date": "20250318",
+      "source_url": "https://worldparavolley.org/wp-content/uploads/2025/04/2025-WPV-Referee-Guidelines-and-Instructions-v8-2025-03-18.pdf",
+      "sha256": "9f613a9518371c936999defc4b8c9838eef8f1c8092340bfa878218c1e31c611",
+      "size_bytes": 1419264,
+      "downloaded_at": "2026-12-13T11:33:08.178018+00:00",
+      "category": "international_rule"
+    },
+    "세계장애인배구연맹(WorldParaVolley)_OfficialSittingVolleyballRules_20220101.pdf": {
+      "org_name": "세계장애인배구연맹(WorldParaVolley)",
+      "doc_type": "OfficialSittingVolleyballRules",
+      "effective_date": "20220101",
+      "source_url": "https://www.worldparavolley.org/wp-content/uploads/2021/11/Official-Sitting-Volleyball-Rules-2022-2024.pdf",
+      "sha256": "5c7214e7ecc66693f8ad08b578516d6c56b32db4b05a876d35a60912b18598cc",
+      "size_bytes": 2905314,
+      "downloaded_at": "2026-12-13T11:33:10.728914+00:00",
+      "category": "international_rule"
+    },
+    "국제사이클연맹(UCI)_CyclingRegulationsPart16ParaCycling_20250101.pdf": {
+      "org_name": "국제사이클연맹(UCI)",
+      "doc_type": "CyclingRegulationsPart16ParaCycling",
+      "effective_date": "20250101",
+      "source_url": "https://assets.ctfassets.net/761l7gh5x5an/2hSKKwLFWuz8ApFjJHZVWf/858db4680bd1f07a995aa1f46ff86132/16-PAR-20250101-E.pdf",
+      "sha256": "7b111d9f735739ea2d4c6bbc819afd8ce584833c67b0047576f09ff187e460ac",
+      "size_bytes": 980801,
+      "downloaded_at": "2026-12-13T11:33:12.699044+00:00",
+      "category": "international_rule"
+    },
+    "국제테니스연맹(ITF)_WheelchairTennisClassificationRules_20260101.pdf": {
+      "org_name": "국제테니스연맹(ITF)",
+      "doc_type": "WheelchairTennisClassificationRules",
+      "effective_date": "20260101",
+      "source_url": "https://www.itftennis.com/media/15824/itf-wheelchair-tennis-classification-rules-2026.pdf",
+      "sha256": "77ef762a6c608d852ece2dda13081b581fc868246e71e3f3200fcba4870db2b2",
+      "size_bytes": 2177477,
+      "downloaded_at": "2026-12-13T11:33:15.285464+00:00",
+      "category": "international_rule"
     }
   }
 }

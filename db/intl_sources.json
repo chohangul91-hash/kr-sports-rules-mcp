@@ -412,5 +412,151 @@
     "language": "en",
     "is_legacy_edition": true,
     "legacy_note": "최신 영문 개정판 공식 직링크 PDF가 없어 구버전(2004년판)이 수록되어 있습니다. 최신 개정 사항은 ISTF/ASTF 공식 사이트에서 확인하세요."
+  },
+  {
+    "org_name": "국제패럴림픽위원회(IPC)",
+    "sport": "패럴림픽",
+    "doc_type": "ClassificationCode",
+    "effective_date": "20250101",
+    "url": "https://www.paralympic.org/sites/default/files/2025-02/IPC%20Classification%20Code%2001_01_2025.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제패럴림픽위원회(IPC)",
+    "sport": "패럴림픽",
+    "doc_type": "CodeOfEthics",
+    "effective_date": "20210501",
+    "url": "https://www.paralympic.org/sites/default/files/2021-05/Sec%20ii%20chapter%201_1_IPC%20Code%20of%20Ethics.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계장애인육상연맹(WorldParaAthletics)",
+    "sport": "장애인육상",
+    "doc_type": "RulesAndRegulations",
+    "effective_date": "20260901",
+    "url": "https://www.paralympic.org/sites/default/files/2026-08/World%20Para%20Athletics%20Rules%20and%20Regulations%20September%202026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계장애인육상연맹(WorldParaAthletics)",
+    "sport": "장애인육상",
+    "doc_type": "ClassificationRulesAndRegulations",
+    "effective_date": "20230217",
+    "url": "https://www.paralympic.org/sites/default/files/2024-07/2023_02_17%20WPA%20Classification%20Rules%20and%20Regulations_Edition%20February%202023_Final%20%282%29.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계장애인수영연맹(WPS)",
+    "sport": "장애인수영",
+    "doc_type": "RulesAndRegulations",
+    "effective_date": "20260201",
+    "url": "https://www.paralympic.org/sites/default/files/2026-01/2025_12_06_World%20Para%20Swimming%20Rules%20and%20Regulations%201%20February%202026%20-FINAL%20_0.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계장애인수영연맹(WPS)",
+    "sport": "장애인수영",
+    "doc_type": "ClassificationRulesAndRegulations",
+    "effective_date": "20220830",
+    "url": "https://www.paralympic.org/sites/default/files/2024-08/2022%20World%20Para%20Swimming%20Classification%20Rules%20and%20Regulations_FINAL.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계장애인역도연맹(WPPO)",
+    "sport": "장애인역도",
+    "doc_type": "RulesAndRegulations",
+    "effective_date": "20250501",
+    "url": "https://www.paralympic.org/sites/default/files/2025-05/WPPO%20Rules%20and%20Regulations%202025_v1_FINAL_4.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계장애인사격연맹(WSPS)",
+    "sport": "장애인사격",
+    "doc_type": "TechnicalRulesAndRegulations",
+    "effective_date": "20260101",
+    "url": "https://www.paralympic.org/sites/default/files/2026-03/WSPS%20Rulebook%202026_vFinal.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계보치아연맹(WorldBoccia)",
+    "sport": "보치아",
+    "doc_type": "InternationalBocciaRules2025-2028",
+    "effective_date": "20250101",
+    "url": "https://www.worldboccia.com/wp-content/uploads/2025/01/World-Boccia-Rules-2025-2028-v1.0.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계보치아연맹(WorldBoccia)",
+    "sport": "보치아",
+    "doc_type": "ClassificationRules6thEdition",
+    "effective_date": "20260401",
+    "url": "https://www.worldboccia.com/wp-content/uploads/2026/04/World-Boccia-Classification-Rules-6th-Edition-April-2026-Final-Version-compressed.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제시각장애인스포츠연맹(IBSA)",
+    "sport": "골볼",
+    "doc_type": "GoalballRulesAndRegulations",
+    "effective_date": "20250101",
+    "url": "https://www.goalball.de/wp-content/uploads/Final-2025-IBSA-Goalball-Rules-and-Regulations-1.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제시각장애인스포츠연맹(IBSA)",
+    "sport": "장애인유도",
+    "doc_type": "JudoRefereeingRules",
+    "effective_date": "20260601",
+    "url": "https://admin.ibsasport.org/api/media/2026/07/IBSA-JUDO-REFEREEING-RULES.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제휠체어농구연맹(IWBF)",
+    "sport": "휠체어농구",
+    "doc_type": "OfficialWheelchairBasketballRules",
+    "effective_date": "20261201",
+    "url": "https://cdn.prod.website-files.com/66a7ad387e177bc7c659bb87/6b1169312422f1eeb2e8e79f_2026_OWBR-Ver1_def_valid_1dec_2026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계휠체어럭비연맹(WWR)",
+    "sport": "휠체어럭비",
+    "doc_type": "InternationalWheelchairRugbyRules",
+    "effective_date": "20260401",
+    "url": "https://worldwheelchair.rugby/wp-content/uploads/2026/04/20260401-Wheelchair-Rugby-International-Rules-WWR-FINAL.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계장애인배구연맹(WorldParaVolley)",
+    "sport": "좌식배구",
+    "doc_type": "SittingVolleyballRefereeingGuidelines2025",
+    "effective_date": "20250318",
+    "url": "https://worldparavolley.org/wp-content/uploads/2025/04/2025-WPV-Referee-Guidelines-and-Instructions-v8-2025-03-18.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계장애인배구연맹(WorldParaVolley)",
+    "sport": "좌식배구",
+    "doc_type": "OfficialSittingVolleyballRules",
+    "effective_date": "20220101",
+    "url": "https://www.worldparavolley.org/wp-content/uploads/2021/11/Official-Sitting-Volleyball-Rules-2022-2024.pdf",
+    "language": "en",
+    "is_legacy_edition": true,
+    "legacy_note": "2025-2028 영문 성인판 공식 직링크 PDF가 없어 구버전(2022-2024판)이 수록되어 있습니다. 최신 개정 사항은 World ParaVolley 공식 사이트에서 확인하세요."
+  },
+  {
+    "org_name": "국제사이클연맹(UCI)",
+    "sport": "장애인사이클",
+    "doc_type": "CyclingRegulationsPart16ParaCycling",
+    "effective_date": "20250101",
+    "url": "https://assets.ctfassets.net/761l7gh5x5an/2hSKKwLFWuz8ApFjJHZVWf/858db4680bd1f07a995aa1f46ff86132/16-PAR-20250101-E.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제테니스연맹(ITF)",
+    "sport": "휠체어테니스",
+    "doc_type": "WheelchairTennisClassificationRules",
+    "effective_date": "20260101",
+    "url": "https://www.itftennis.com/media/15824/itf-wheelchair-tennis-classification-rules-2026.pdf",
+    "language": "en"
   }
 ]

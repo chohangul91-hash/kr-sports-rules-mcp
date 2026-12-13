@@ -17,6 +17,7 @@ import os
 import shutil
 import sqlite3
 import time
+from pathlib import Path
 from typing import Any
 
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
@@ -100,8 +101,36 @@ def _to_call_tool_result(
     )
 
 
+_HEALTH_DB_CACHE: dict[str, Any] = {"key": None, "stats": None}
+
+
+def _read_db_stats(db_path: Path) -> dict[str, int]:
+    """DB 메타 통계를 읽기 전용으로 조회하고 파일 mtime/size 기준으로 캐시합니다."""
+    st = db_path.stat()
+    cache_key = (str(db_path), st.st_mtime_ns, st.st_size)
+    if _HEALTH_DB_CACHE["key"] == cache_key and _HEALTH_DB_CACHE["stats"] is not None:
+        return _HEALTH_DB_CACHE["stats"]
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        regs = conn.execute("SELECT COUNT(*) FROM regulations").fetchone()[0]
+        latest = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
+        orgs = conn.execute("SELECT COUNT(DISTINCT org_name) FROM regulations WHERE is_latest = 1").fetchone()[0]
+        articles = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+    finally:
+        conn.close()
+    stats = {
+        "orgs": orgs,
+        "regulations": regs,
+        "latest_regulations": latest,
+        "chunks": articles,
+    }
+    _HEALTH_DB_CACHE["key"] = cache_key
+    _HEALTH_DB_CACHE["stats"] = stats
+    return stats
+
+
 def _get_health_payload() -> tuple[dict[str, Any], int]:
-    """DB 연결 상태와 적재 건수를 점검해 헬스체크 페이로드를 반환합니다."""
+    """DB 연결 상태와 적재 건수를 점검해 헬스체크 페이로드를 반환합니다 (캐시 기반 O(1) 응답)."""
     db_path = get_db_path()
     if not db_path.exists():
         return (
@@ -114,23 +143,13 @@ def _get_health_payload() -> tuple[dict[str, Any], int]:
             503,
         )
     try:
-        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-        try:
-            regs = conn.execute("SELECT COUNT(*) FROM regulations").fetchone()[0]
-            latest = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
-            orgs = conn.execute("SELECT COUNT(DISTINCT org_name) FROM regulations WHERE is_latest = 1").fetchone()[0]
-            articles = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
-        finally:
-            conn.close()
+        stats = _read_db_stats(db_path)
         return (
             {
                 "status": "ok",
                 "server": "sports-rules-mcp",
                 "db_exists": True,
-                "orgs": orgs,
-                "regulations": regs,
-                "latest_regulations": latest,
-                "chunks": articles,
+                **stats,
                 "telemetry": {
                     **_TELEMETRY_TOTAL,
                     "by_tool": dict(_TELEMETRY_BY_TOOL),

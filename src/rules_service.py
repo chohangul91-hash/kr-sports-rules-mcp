@@ -641,7 +641,7 @@ def _hybrid_search_rows(
         except sqlite3.OperationalError:
             pass
 
-    if len(results) < limit:
+    if not results:
         tokens = [t for t in re.findall(r"[0-9A-Za-z가-힣]+", q_clean) if t]
         like_patterns = [f"%{q_clean}%"] + [f"%{t}%" for t in tokens if t != q_clean]
         like_conds = " OR ".join(

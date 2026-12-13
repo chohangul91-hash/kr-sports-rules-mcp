@@ -19844,6 +19844,86 @@
       "size_bytes": 2520606,
       "sha256": "46259a5fa519cbb2ebadaaa75d6052f31bd9b1add5108444317564f4f2cb9531",
       "updated_at": "2026-12-13T11:52:38"
+    },
+    "국제농구연맹(FIBA)_OfficialBasketballRules_20261001.pdf": {
+      "org_name": "국제농구연맹(FIBA)",
+      "doc_type": "OfficialBasketballRules",
+      "effective_date": "20261001",
+      "source_url": "https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-v1-1.pdf",
+      "sha256": "c033fa5b4efdcda4b830c64819c620d09c806309f11cfb44279eaf0ce167d9c6",
+      "size_bytes": 7909740,
+      "downloaded_at": "2026-12-13T07:08:03.551942+00:00",
+      "category": "international_rule"
+    },
+    "국제배구연맹(FIVB)_OfficialVolleyballRules2025-2028_20250101.pdf": {
+      "org_name": "국제배구연맹(FIVB)",
+      "doc_type": "OfficialVolleyballRules2025-2028",
+      "effective_date": "20250101",
+      "source_url": "https://www.fivb.com/wp-content/uploads/2025/01/FIVB-Volleyball_Rules2025_2028-EN.pdf",
+      "sha256": "e0fbc1edddc1d2e31b31138cf222aec68995bb92c6647d571f8b9eeb8799822c",
+      "size_bytes": 5171329,
+      "downloaded_at": "2026-12-13T07:08:04.742958+00:00",
+      "category": "international_rule"
+    },
+    "국제탁구연맹(ITTF)_StatutesAndLawsOfTableTennis_20260101.pdf": {
+      "org_name": "국제탁구연맹(ITTF)",
+      "doc_type": "StatutesAndLawsOfTableTennis",
+      "effective_date": "20260101",
+      "source_url": "https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf",
+      "sha256": "e55780dd20492253992dd6911a232d1a758c9660833672cb3a5d978a147e8671",
+      "size_bytes": 2343607,
+      "downloaded_at": "2026-12-13T07:08:07.701800+00:00",
+      "category": "international_rule"
+    },
+    "세계배드민턴연맹(BWF)_LawsOfBadminton_20260819.pdf": {
+      "org_name": "세계배드민턴연맹(BWF)",
+      "doc_type": "LawsOfBadminton",
+      "effective_date": "20260819",
+      "source_url": "https://www.swiss-badminton.ch/fileadmin/user_upload/reglemente/20260819_Laws_of_Badminton.pdf",
+      "sha256": "c91c7d27db75a76d86d589b234e4e3b460d1f6900c89963ae5652dd93668490a",
+      "size_bytes": 609352,
+      "downloaded_at": "2026-12-13T07:08:10.775210+00:00",
+      "category": "international_rule"
+    },
+    "세계육상연맹(WorldAthletics)_CompetitionAndTechnicalRules_20260201.pdf": {
+      "org_name": "세계육상연맹(WorldAthletics)",
+      "doc_type": "CompetitionAndTechnicalRules",
+      "effective_date": "20260201",
+      "source_url": "https://ckspzla.pl/wp-content/uploads/2026/02/Competition-and-Technical-Rules-%E2%80%93-2026-Edition.pdf",
+      "sha256": "3a845eb7310ac6af3215a8f071a05a4d33e616eea58e5b0acb85ca3c326d27f4",
+      "size_bytes": 3982868,
+      "downloaded_at": "2026-12-13T07:08:14.515442+00:00",
+      "category": "international_rule"
+    },
+    "국제테니스연맹(ITF)_RulesOfTennis_20260101.pdf": {
+      "org_name": "국제테니스연맹(ITF)",
+      "doc_type": "RulesOfTennis",
+      "effective_date": "20260101",
+      "source_url": "https://www.world.tennis/media/7221/2026-rules-of-tennis-english.pdf",
+      "sha256": "4c344003eb17a0119a1699ee4603c8750e04f900cac364811f5e3a47a9851592",
+      "size_bytes": 1783506,
+      "downloaded_at": "2026-12-13T07:08:14.787011+00:00",
+      "category": "international_rule"
+    },
+    "세계양궁연맹(WorldArchery)_TargetArcheryBook3_20260313.pdf": {
+      "org_name": "세계양궁연맹(WorldArchery)",
+      "doc_type": "TargetArcheryBook3",
+      "effective_date": "20260313",
+      "source_url": "https://documents.worldarchery.sport/Rules/Rule_Book_versions/2026-03-13/EN/EN-Book_3_-_2026-03-13_Version.pdf",
+      "sha256": "c31f5b6d933236bf9c3058ab92186768fb72ab81a48590bb41d0b596fab96994",
+      "size_bytes": 1423933,
+      "downloaded_at": "2026-12-13T07:08:18.781269+00:00",
+      "category": "international_rule"
+    },
+    "국제펜싱연맹(FIE)_TechnicalRules_20260801.pdf": {
+      "org_name": "국제펜싱연맹(FIE)",
+      "doc_type": "TechnicalRules",
+      "effective_date": "20260801",
+      "source_url": "https://static.fie.org/uploads/40/204138-Technical%20rules%20August%202026%20ang.pdf",
+      "sha256": "852d636402dccb7bbd107c346261430a1b1977ab0fe9c2a2ae663af52b5bd880",
+      "size_bytes": 1679773,
+      "downloaded_at": "2026-12-13T07:08:21.607427+00:00",
+      "category": "international_rule"
     }
   }
 }

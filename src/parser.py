@@ -396,11 +396,24 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                     blocks.append((text, is_tbl))
     except Exception:
         return _extract_blocks_via_pdfkit(pdf_path)
+
+    # pdfminer 폰트 매핑 깨짐((cid:12345))이 다수 발생하면 macOS PDFKit으로 폴백
+    cid_hits = sum(text.count("(cid:") for text, _ in blocks)
+    if cid_hits > 50:
+        try:
+            pdfkit_blocks = _extract_blocks_via_pdfkit(pdf_path)
+            if pdfkit_blocks:
+                return pdfkit_blocks
+        except Exception:
+            pass
     return blocks
 
 
-# 조항/별표/장/부칙 정규식
-RE_CHAPTER = re.compile(r"^제\s*\d+\s*장(?:\s+.*)?$")
+# 조항/별표/장/부칙 및 국제연맹·경기규칙 정규식
+RE_CHAPTER = re.compile(
+    r"^(?:제\s*\d+\s*장(?:\s+.*)?|(?:CHAPTER|PART|BOOK)\s+[0-9IVX]+(?:\b.*)?|RULE\s+(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN)\b.*)$",
+    re.IGNORECASE,
+)
 RE_ARTICLE = re.compile(
     r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?)(?:\s*(?:\(([^)]+)\)|\[([^\]]+)\]|<([^>]+)>|:\s*([^①②③\n]{1,30})))?(.*)$"
 )
@@ -412,6 +425,14 @@ RE_TOC_LINE = re.compile(r"(?:\.{3,}|…{2,}|·{3,})\s*\d+\s*$")
 RE_ANNEX_BRACKET = re.compile(r"^[\[【<〈]\s*(별\s*표\s*\d*(?:\s*의\s*\d+)?)\s*[\]】>〉]\s*(.*)$")
 RE_ANNEX_PLAIN = re.compile(r"^(별\s*표\s*\d+(?:\s*의\s*\d+)?)\s*[:：\-]?\s*(.*)$")
 RE_ADDENDUM = re.compile(r"^부\s*칙(?:\s*[<(（].*[>)）])?$")
+
+# 국제연맹(IF) 및 종목별 경기규칙 전용 헤더 정규식
+RE_EN_ARTICLE = re.compile(r"^(?:Article|Art\.?)\s+(\d+(?:\.\d+)?)\s*[:.\-–]?\s*(.*)$", re.IGNORECASE)
+RE_EN_RULE = re.compile(r"^(?:Rule|Law)\s+(\d+(?:\.\d+)?)\s*[:.\-–]?\s*(.*)$", re.IGNORECASE)
+RE_WA_RULE = re.compile(r"^((?:TR|CR)\s*\d+(?:\.\d+)?)\b\s*[:.\-–]?\s*(.*)$")
+RE_FIE_RULE = re.compile(r"^([tom]\.\d+)\b\s*[:.\-–]?\s*(.*)$")
+RE_KO_RULE = re.compile(r"^(규칙\s*[A-Z]?\s*\.?\s*\d+(?:\.\d+)?)\s*(?:\(([^)]+)\)|[:.\-–]?\s*(.*))$")
+RE_NUM_PAREN_TITLE = re.compile(r"^(\d+\s*\.\s*\d+)\s*\(([^)]{1,30})\)\s*$")
 
 
 def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
@@ -464,6 +485,44 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
             if m_inline:
                 return ("article", raw_num, m_inline.group(1))
             return ("article", raw_num, "")
+
+    # 4. 국제연맹(IF) 및 경기규칙 전용 헤더 (Article/Rule/Law/TR/FIE/규칙 N/1.1 (제목))
+    m_en_art = RE_EN_ARTICLE.match(s)
+    if m_en_art and len(s) <= 120:
+        num = f"Article {m_en_art.group(1)}"
+        title = m_en_art.group(2).strip()
+        if not re.match(r"^(?:of|in|to|and|or|is|are|shall|may|was|were)\b", title, re.IGNORECASE):
+            return ("article", num, title[:80])
+
+    m_en_rule = RE_EN_RULE.match(s)
+    if m_en_rule and len(s) <= 120:
+        prefix = "Law" if s[:3].lower() == "law" else "Rule"
+        num = f"{prefix} {m_en_rule.group(1)}"
+        title = m_en_rule.group(2).strip()
+        if not re.match(r"^(?:of|in|to|and|or|is|are|shall|may|was|were)\b", title, re.IGNORECASE):
+            return ("article", num, title[:80])
+
+    m_wa = RE_WA_RULE.match(s)
+    if m_wa and len(s) <= 120:
+        num = re.sub(r"\s+", "", m_wa.group(1))
+        return ("article", num, m_wa.group(2).strip()[:80])
+
+    m_fie = RE_FIE_RULE.match(s)
+    if m_fie and len(s) <= 180:
+        return ("article", m_fie.group(1), m_fie.group(2).strip()[:60])
+
+    m_ko_rule = RE_KO_RULE.match(s)
+    if m_ko_rule and len(s) <= 100:
+        num = re.sub(r"\s+", " ", m_ko_rule.group(1)).strip()
+        title = (m_ko_rule.group(2) or m_ko_rule.group(3) or "").strip()
+        if not re.match(r"^(?:에|의|을|를|과|와|은|는|이|가)", title):
+            return ("article", num, title[:60])
+
+    m_np = RE_NUM_PAREN_TITLE.match(s)
+    if m_np:
+        num = re.sub(r"\s+", "", m_np.group(1))
+        return ("article", f"규정 {num}", m_np.group(2).strip())
+
     return None
 
 

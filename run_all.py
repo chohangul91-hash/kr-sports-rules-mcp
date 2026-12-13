@@ -7,6 +7,7 @@ import logging
 
 from src.crawler import run_crawler
 from src.db_builder import build_database
+from src.intl_crawler import crawl_international_rules
 from src.parser import parse_all_raw_docs
 
 
@@ -14,10 +15,14 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     logger = logging.getLogger("run_all")
 
-    logger.info("1/3. 규정 파일 수집 시작")
+    logger.info("1/3. 국내·국제연맹 규정 파일 수집 시작")
     crawl_results = run_crawler()
     for r in crawl_results:
         logger.info("  [%s] %s | %s (%d bytes)", r.status, r.org_name, r.filename, r.size_bytes)
+
+    intl_results = crawl_international_rules()
+    for r in intl_results:
+        logger.info("  [IF:%s] %s | %s (%d bytes)", r["status"], r["org_name"], r["filename"], r["size_bytes"])
 
     logger.info("2/3. 규정 문서 파싱 시작")
     parsed_results = parse_all_raw_docs()

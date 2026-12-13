@@ -105,6 +105,22 @@ ORG_ALIASES: dict[str, str] = {
     "이스포츠": "한국이스포츠협회",
     "e스포츠": "한국이스포츠협회",
     "kespa": "한국이스포츠협회",
+    "fiba": "국제농구연맹(FIBA)",
+    "국제농구연맹": "국제농구연맹(FIBA)",
+    "fivb": "국제배구연맹(FIVB)",
+    "국제배구연맹": "국제배구연맹(FIVB)",
+    "ittf": "국제탁구연맹(ITTF)",
+    "국제탁구연맹": "국제탁구연맹(ITTF)",
+    "bwf": "세계배드민턴연맹(BWF)",
+    "세계배드민턴연맹": "세계배드민턴연맹(BWF)",
+    "worldathletics": "세계육상연맹(WorldAthletics)",
+    "세계육상연맹": "세계육상연맹(WorldAthletics)",
+    "itf": "국제테니스연맹(ITF)",
+    "국제테니스연맹": "국제테니스연맹(ITF)",
+    "worldarchery": "세계양궁연맹(WorldArchery)",
+    "세계양궁연맹": "세계양궁연맹(WorldArchery)",
+    "fie": "국제펜싱연맹(FIE)",
+    "국제펜싱연맹": "국제펜싱연맹(FIE)",
 }
 
 # 규정명 약칭 사전
@@ -299,10 +315,34 @@ def _suggest_orgs(conn: sqlite3.Connection, raw_org: str, limit: int = 3) -> lis
     return [o for _, o in scored[:limit]]
 
 
+VALID_CATEGORIES: frozenset[str] = frozenset({"admin", "game_rule", "international_rule"})
+
+
+def _normalize_category(category: str | None) -> str | None:
+    if not category or not category.strip():
+        return None
+    raw = re.sub(r"\s+", "", category.strip()).lower()
+    mapping = {
+        "admin": "admin",
+        "행정": "admin",
+        "행정규정": "admin",
+        "game_rule": "game_rule",
+        "경기규칙": "game_rule",
+        "경기규정": "game_rule",
+        "international_rule": "international_rule",
+        "국제": "international_rule",
+        "국제규정": "international_rule",
+        "국제경기규칙": "international_rule",
+        "if": "international_rule",
+    }
+    return mapping.get(raw, raw)
+
+
 def _hybrid_search_rows(
     conn: sqlite3.Connection,
     query: str,
     org_name: str | None = None,
+    category: str | None = None,
     only_latest: bool = True,
     limit: int = DEFAULT_SEARCH_LIMIT,
 ) -> list[sqlite3.Row]:
@@ -318,6 +358,9 @@ def _hybrid_search_rows(
     if org_name:
         where_clauses.append("a.org_name LIKE ?")
         base_params.append(f"%{org_name.strip()}%")
+    if category:
+        where_clauses.append("a.category = ?")
+        base_params.append(category)
     extra_where = (" AND " + " AND ".join(where_clauses)) if where_clauses else ""
 
     results: list[sqlite3.Row] = []
@@ -377,6 +420,7 @@ def _hybrid_search_rows(
 def svc_list_available_regulations(
     org_name: str | None = None,
     keyword: str | None = None,
+    category: str | None = None,
     only_latest: bool = True,
     limit: int = DEFAULT_LIST_LIMIT,
     db_path: Path | None = None,
@@ -385,10 +429,17 @@ def svc_list_available_regulations(
     clamped_limit = max(1, min(int(limit), MAX_LIST_LIMIT))
     resolved_org = _resolve_org_alias(org_name)
     resolved_kw = _resolve_doc_alias(keyword) if keyword and keyword.strip() else None
+    resolved_cat = _normalize_category(category)
+    if resolved_cat and resolved_cat not in VALID_CATEGORIES:
+        return _error_result(
+            "INVALID_INPUT",
+            f"지원하지 않는 category 값입니다: '{category}' (허용값: admin, game_rule, international_rule).",
+            'list_available_regulations(category="international_rule") 또는 category 없이 호출하세요.',
+        )
 
     with _connect(db_path) as conn:
         # 1) 필터 없이 호출된 경우: 컨텍스트 폭주 방지를 위해 단체별 요약만 반환
-        if not resolved_org and not resolved_kw:
+        if not resolved_org and not resolved_kw and not resolved_cat:
             latest_sql = "WHERE is_latest = 1" if only_latest else ""
             org_rows = conn.execute(
                 f"""
@@ -413,11 +464,11 @@ def svc_list_available_regulations(
             sample_org = "대한체육회" if any(r["org_name"] == "대한체육회" for r in org_rows) else org_rows[0]["org_name"]
             lines.append(
                 f"\n{HINT_PREFIX} list_available_regulations(org_name=\"{sample_org}\") 로 특정 단체의 규정 목록을 확인하거나, "
-                f"search_regulations(query=\"징계\", org_name=\"{sample_org}\") 로 조항을 검색하세요."
+                f"list_available_regulations(category=\"international_rule\") 로 국제연맹 경기규칙을 확인하세요."
             )
             return ServiceResult(text="\n".join(lines), is_error=False)
 
-        # 2) 단체명 또는 규정명 키워드 필터 조회
+        # 2) 단체명·규정명 키워드·카테고리 필터 조회
         where_clauses: list[str] = []
         params: list[Any] = []
         if only_latest:
@@ -428,12 +479,15 @@ def svc_list_available_regulations(
         if resolved_kw:
             where_clauses.append("REPLACE(doc_type, ' ', '') LIKE ?")
             params.append(f"%{resolved_kw}%")
+        if resolved_cat:
+            where_clauses.append("category = ?")
+            params.append(resolved_cat)
         where_sql = "WHERE " + " AND ".join(where_clauses)
 
         total_matched = conn.execute(f"SELECT COUNT(*) FROM regulations {where_sql}", params).fetchone()[0]
         rows = conn.execute(
             f"""
-            SELECT org_name, doc_type, effective_date, article_count, annex_count, is_latest
+            SELECT org_name, doc_type, effective_date, category, article_count, annex_count, is_latest
             FROM regulations
             {where_sql}
             ORDER BY org_name ASC, doc_type ASC, effective_date DESC
@@ -448,13 +502,13 @@ def svc_list_available_regulations(
                 if suggestions:
                     return _error_result(
                         "NOT_FOUND",
-                        f"조건에 일치하는 규정이 없습니다 (단체: {org_name}, 키워드: {keyword or '없음'}).",
+                        f"조건에 일치하는 규정이 없습니다 (단체: {org_name}, 키워드: {keyword or '없음'}, 분류: {category or '전체'}).",
                         f'list_available_regulations(org_name="{suggestions[0]}") (유사 단체: {", ".join(suggestions)})',
                     )
             return _error_result(
                 "NOT_FOUND",
-                f"조건에 일치하는 규정이 없습니다 (단체: {org_name or '전체'}, 키워드: {keyword or '없음'}).",
-                "list_available_regulations() 로 등록된 64개 단체 목록을 먼저 확인하세요.",
+                f"조건에 일치하는 규정이 없습니다 (단체: {org_name or '전체'}, 키워드: {keyword or '없음'}, 분류: {category or '전체'}).",
+                "list_available_regulations() 로 등록된 단체 목록을 먼저 확인하세요.",
             )
 
         scope_parts = []
@@ -462,13 +516,15 @@ def svc_list_available_regulations(
             scope_parts.append(f"단체: {resolved_org}")
         if resolved_kw:
             scope_parts.append(f"키워드: {resolved_kw}")
+        if resolved_cat:
+            scope_parts.append(f"분류: {resolved_cat}")
         scope_str = ", ".join(scope_parts)
 
         lines = [f"조건({scope_str}) 일치 규정 총 {total_matched}건 중 {len(rows)}건 표시:\n"]
         for r in rows:
             latest_tag = "[최신]" if r["is_latest"] else "[구버전]"
             lines.append(
-                f"- {latest_tag} {r['org_name']} | {r['doc_type']} "
+                f"- {latest_tag}[{r['category']}] {r['org_name']} | {r['doc_type']} "
                 f"(시행일: {r['effective_date']}, 조항 {r['article_count']}개, 별표 {r['annex_count']}개)"
             )
         if total_matched > len(rows):
@@ -485,16 +541,25 @@ def svc_list_available_regulations(
 def svc_search_regulations(
     query: str,
     org_name: str | None = None,
+    category: str | None = None,
     only_latest: bool = True,
     limit: int = DEFAULT_SEARCH_LIMIT,
     db_path: Path | None = None,
 ) -> ServiceResult:
-    """규정 조항 및 별표에서 키워드를 검색하고, 1순위 결과의 원문 조회 호출을 안내합니다."""
+    """규정 조항 및 별표·경기규칙에서 키워드를 검색하고, 1순위 결과의 원문 조회 호출을 안내합니다."""
     if not query or not query.strip():
         return _error_result(
             "INVALID_INPUT",
             "검색어(query)가 비어 있습니다.",
             'search_regulations(query="징계") 처럼 1글자 이상의 검색어를 입력하세요.',
+        )
+
+    resolved_cat = _normalize_category(category)
+    if resolved_cat and resolved_cat not in VALID_CATEGORIES:
+        return _error_result(
+            "INVALID_INPUT",
+            f"지원하지 않는 category 값입니다: '{category}' (허용값: admin, game_rule, international_rule).",
+            'search_regulations(query="foul", category="international_rule") 처럼 호출하세요.',
         )
 
     clamped_limit = max(1, min(int(limit), MAX_SEARCH_LIMIT))
@@ -507,6 +572,7 @@ def svc_search_regulations(
             conn,
             query=effective_query,
             org_name=resolved_org,
+            category=resolved_cat,
             only_latest=only_latest,
             limit=clamped_limit,
         )
@@ -519,6 +585,7 @@ def svc_search_regulations(
                     conn,
                     query=expanded,
                     org_name=resolved_org,
+                    category=resolved_cat,
                     only_latest=only_latest,
                     limit=clamped_limit,
                 )
@@ -555,10 +622,15 @@ def svc_search_regulations(
             return _error_result(
                 "NOT_FOUND",
                 f"전체 규정에서 '{effective_query}' 검색 결과가 없습니다.",
-                "더 짧은 핵심 단어(예: '징계', '선발', '임원', '선거')로 search_regulations(query=...) 를 다시 호출하세요.",
+                "더 짧은 핵심 단어(예: '징계', '선발', '임원', 'foul', 'offside')로 search_regulations(query=...) 를 다시 호출하세요.",
             )
 
-    scope = f" (단체: {resolved_org})" if resolved_org else ""
+    scope_parts = []
+    if resolved_org:
+        scope_parts.append(f"단체: {resolved_org}")
+    if resolved_cat:
+        scope_parts.append(f"분류: {resolved_cat}")
+    scope = f" ({', '.join(scope_parts)})" if scope_parts else ""
     blocks = [f"검색어 '{effective_query}' 결과 {len(rows)}건{scope}{retry_note}:\n"]
     for idx, r in enumerate(rows, start=1):
         title_part = f"({r['article_title']})" if r["article_title"] else ""

@@ -1,7 +1,10 @@
 """SQLite + FTS5 규정 데이터베이스 구축기.
 
 - parsed_json/*.json 파일을 읽어 db/sports_rules.db에 적재
+- 공시·공고·안내·신청서·회의록 등 비규정 문서 자동 제외
+- 'PDF'·'admin_...' 등 파일명이 깨진 실제 규정의 제목을 본문에서 자동 복원
 - 동일 (org_name, doc_type) 그룹 중 최신 시행일(effective_date)에 is_latest=1 자동 태깅
+- category(admin | game_rule | international_rule) 자동 분류
 - FTS5 전문 검색 인덱스(articles_fts) 구축
 """
 
@@ -9,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -18,6 +22,113 @@ logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent.parent
 PARSED_JSON_DIR = BASE_DIR / "parsed_json"
 DB_PATH = BASE_DIR / "db" / "sports_rules.db"
+
+RE_INTL_ORG = re.compile(
+    r"^(?:국제|세계)|\((?:FIBA|FIVB|ITTF|BWF|WorldAthletics|ITF|WorldArchery|FIE|IFAB|WT)\)"
+)
+RE_INTL_DOC = re.compile(
+    r"국제경기규정|국제수영연맹|WDSF|LawsOf|Official.*Rules|TechnicalRules|RulesOfTennis|TargetArchery"
+)
+RE_GAME_RULE_DOC = re.compile(
+    r"경기규칙|경기규정|대회규칙|경기운영요령|경기장공인|용기구|장비규칙|심판규칙|채점규칙"
+)
+
+# 공시·공고·안내·신청서·회의록 등 비규정 문서 필터 (조항 5개 미만 문서에만 적용)
+NON_REG_STRONG_KW = (
+    "경영공시", "일반현황", "예산집행내역", "예산결산총괄표", "세입세출결산서",
+    "감사보고서", "재무제표", "운영성과표", "외부평가", "혁신평가", "징계처분결과",
+    "징계제도운영현황", "회의록", "의사록", "이사회초록", "대의원총회초록",
+    "채용공고", "입찰공고", "등록공고", "당선인공고", "일정공고", "모집공고", "통합공고문",
+    "입사지원서", "자기소개서", "개인정보활용동의서", "개인정보수집이용", "서약서",
+    "신청서", "지원서", "입관원서", "이적동의서", "취소요청서", "신고서", "등록서류일체",
+    "요청방법", "인준동의요청", "참여제한확인서", "개최알림", "신청알림", "계획알림",
+    "시험안내", "시험응시안내", "일정안내", "참가안내", "모집안내", "포상안내", "변경안내",
+    "선정안내", "캠프안내", "교육안내", "장려금안내", "이용권안내", "동시신청안내",
+    "챌린지안내", "검정안내", "안전매뉴얼안내", "강사모집", "심판변경", "어르신페스티벌",
+    "강습회", "워크숍", "랭킹목록", "선수권대회", "AmateurLatin", "필기교재",
+    "코드목록", "불소사용금지관련정보", "안전관리대책",
+)
+NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회"})
+RE_BROKEN_TITLE = re.compile(r"^(?:PDF|.+_PDF_\d{8}_[0-9a-f]+|admin_\d+)$", re.IGNORECASE)
+RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
+RE_TITLE_SUFFIX = re.compile(r"(?:규정|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|별지목록)$")
+
+
+def is_non_regulation_doc(doc_type: str, article_count: int) -> bool:
+    """경영공시·예산·감사보고서·공고·안내·신청서 등 비규정 문서를 판별합니다."""
+    dt = doc_type.strip()
+    if dt in NON_REG_EXACT:
+        return True
+    if article_count >= 5:
+        return False
+    return any(kw in dt for kw in NON_REG_STRONG_KW)
+
+
+def _collapse_shadow_repeats(text: str) -> str:
+    """PDF 그림자/볼드 중복 렌더링(예: '대대대...한한한...')을 단일 문자로 축약."""
+    return re.sub(r"(.)\1{4,}", r"\1", text)
+
+
+def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]) -> str:
+    """'PDF' 또는 'admin_...'처럼 파일명이 깨진 실제 규정의 제목을 본문에서 복원합니다."""
+    if not RE_BROKEN_TITLE.match(doc_type.strip()) or not chunks:
+        return doc_type
+
+    first = chunks[0]
+    first_content = first.get("content", "") or ""
+    lines = [
+        _collapse_shadow_repeats(line.strip())
+        for line in first_content.splitlines()
+        if line.strip()
+    ]
+
+    if first.get("chunk_type") == "preamble":
+        candidates: list[str] = []
+        for line in lines[:5]:
+            if RE_DATE_ONLY_LINE.match(line):
+                continue
+            if line.startswith(("제정", "개정", "목 차", "목차", "(명칭개정")):
+                break
+            compact = re.sub(r"\s+", "", line)
+            compact = re.sub(r"^(?:사단법인|재단법인)?", "", compact)
+            compact = compact.strip("『』「」[]() ")
+            if not compact or compact == org_name:
+                continue
+            if compact.startswith(org_name) and len(compact) > len(org_name):
+                compact = compact[len(org_name):]
+            candidates.append(compact)
+            if RE_TITLE_SUFFIX.search(compact):
+                break
+        if candidates:
+            merged = (
+                "".join(candidates[:2])
+                if (len(candidates) >= 2 and not RE_TITLE_SUFFIX.search(candidates[0]))
+                else candidates[0]
+            )
+            if 2 <= len(merged) <= 45:
+                return merged
+
+    head_text = " ".join(
+        f"{c.get('chapter', '')} {c.get('content', '')[:80]}" for c in chunks[:3]
+    )
+    if "근거 및 명칭" in head_text and "목적 및 지위" in head_text:
+        return "정관"
+    if "심판 임무" in head_text or "심판위원회" in head_text:
+        return "심판규정"
+    if "전국대회에 관한 권리" in head_text:
+        return "전국대회운영규정"
+
+    return doc_type
+
+
+def classify_regulation_category(org_name: str, doc_type: str) -> str:
+    """단체명과 규정명을 기반으로 admin / game_rule / international_rule 분류."""
+    if RE_INTL_ORG.search(org_name) or RE_INTL_DOC.search(doc_type):
+        return "international_rule"
+    if RE_GAME_RULE_DOC.search(doc_type):
+        return "game_rule"
+    return "admin"
+
 
 SCHEMA_SQL = """
 DROP TABLE IF EXISTS articles_fts;
@@ -29,6 +140,7 @@ CREATE TABLE regulations (
     org_name TEXT NOT NULL,
     doc_type TEXT NOT NULL,
     effective_date TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'admin',
     source_file TEXT NOT NULL UNIQUE,
     file_format TEXT NOT NULL,
     kordoc_converted INTEGER NOT NULL DEFAULT 0,
@@ -43,6 +155,7 @@ CREATE TABLE articles (
     org_name TEXT NOT NULL,
     doc_type TEXT NOT NULL,
     effective_date TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'admin',
     is_latest INTEGER NOT NULL DEFAULT 0,
     chunk_type TEXT NOT NULL,
     article_num TEXT NOT NULL,
@@ -53,7 +166,9 @@ CREATE TABLE articles (
 );
 
 CREATE INDEX idx_regulations_org_doc ON regulations(org_name, doc_type, effective_date);
+CREATE INDEX idx_regulations_category ON regulations(category, is_latest);
 CREATE INDEX idx_articles_org_doc ON articles(org_name, doc_type, is_latest);
+CREATE INDEX idx_articles_category ON articles(category, is_latest);
 CREATE INDEX idx_articles_num ON articles(article_num);
 
 CREATE VIRTUAL TABLE articles_fts USING fts5(
@@ -84,43 +199,59 @@ def build_database(
 
         total_regs = 0
         total_chunks = 0
+        skipped_non_reg = 0
+        recovered_titles = 0
 
         for jf in json_files:
             data = json.loads(jf.read_text(encoding="utf-8"))
+            article_count = int(data.get("article_count", 0))
+            raw_doc_type = data["doc_type"]
+            if is_non_regulation_doc(raw_doc_type, article_count):
+                skipped_non_reg += 1
+                continue
+
+            chunks = data.get("chunks", [])
+            doc_type = recover_doc_title(data["org_name"], raw_doc_type, chunks)
+            if doc_type != raw_doc_type:
+                recovered_titles += 1
+
+            category = classify_regulation_category(data["org_name"], doc_type)
             cur = conn.execute(
                 """
                 INSERT INTO regulations (
-                    org_name, doc_type, effective_date, source_file,
+                    org_name, doc_type, effective_date, category, source_file,
                     file_format, kordoc_converted, article_count, annex_count, is_latest
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
                 """,
                 (
                     data["org_name"],
-                    data["doc_type"],
+                    doc_type,
                     data["effective_date"],
+                    category,
                     data["source_file"],
                     data.get("file_format", ""),
                     1 if data.get("kordoc_converted") else 0,
-                    int(data.get("article_count", 0)),
+                    article_count,
                     int(data.get("annex_count", 0)),
                 ),
             )
             reg_id = cur.lastrowid
             total_regs += 1
 
-            for chunk in data.get("chunks", []):
+            for chunk in chunks:
                 conn.execute(
                     """
                     INSERT INTO articles (
-                        regulation_id, org_name, doc_type, effective_date, is_latest,
+                        regulation_id, org_name, doc_type, effective_date, category, is_latest,
                         chunk_type, article_num, article_title, chapter, content, has_table
-                    ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         reg_id,
                         data["org_name"],
-                        data["doc_type"],
+                        doc_type,
                         data["effective_date"],
+                        category,
                         chunk.get("chunk_type", "article"),
                         chunk.get("article_num", ""),
                         chunk.get("article_title", ""),
@@ -165,18 +296,27 @@ def build_database(
         conn.commit()
 
         latest_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1;").fetchone()[0]
+        cat_rows = conn.execute(
+            "SELECT category, COUNT(*) FROM regulations WHERE is_latest = 1 GROUP BY category"
+        ).fetchall()
         summary = {
             "db_path": str(db_path),
             "regulations_count": total_regs,
             "latest_regulations_count": latest_count,
             "chunks_count": total_chunks,
+            "skipped_non_regulation_count": skipped_non_reg,
+            "recovered_title_count": recovered_titles,
+            "latest_by_category": dict(cat_rows),
         }
         logger.info(
-            "DB 구축 완료: %s (규정 %d건, 최신 %d건, 총 청크 %d건)",
+            "DB 구축 완료: %s (규정 %d건, 최신 %d건, 총 청크 %d건, 비규정 제외 %d건, 제목 복원 %d건, 분류=%s)",
             db_path,
             total_regs,
             latest_count,
             total_chunks,
+            skipped_non_reg,
+            recovered_titles,
+            dict(cat_rows),
         )
         return summary
     finally:

@@ -1,0 +1,66 @@
+[
+  {
+    "org_name": "국제농구연맹(FIBA)",
+    "sport": "농구",
+    "doc_type": "OfficialBasketballRules",
+    "effective_date": "20261001",
+    "url": "https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-v1-1.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제배구연맹(FIVB)",
+    "sport": "배구",
+    "doc_type": "OfficialVolleyballRules2025-2028",
+    "effective_date": "20250101",
+    "url": "https://www.fivb.com/wp-content/uploads/2025/01/FIVB-Volleyball_Rules2025_2028-EN.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제탁구연맹(ITTF)",
+    "sport": "탁구",
+    "doc_type": "StatutesAndLawsOfTableTennis",
+    "effective_date": "20260101",
+    "url": "https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계배드민턴연맹(BWF)",
+    "sport": "배드민턴",
+    "doc_type": "LawsOfBadminton",
+    "effective_date": "20260819",
+    "url": "https://www.swiss-badminton.ch/fileadmin/user_upload/reglemente/20260819_Laws_of_Badminton.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계육상연맹(WorldAthletics)",
+    "sport": "육상",
+    "doc_type": "CompetitionAndTechnicalRules",
+    "effective_date": "20260201",
+    "url": "https://ckspzla.pl/wp-content/uploads/2026/02/Competition-and-Technical-Rules-%E2%80%93-2026-Edition.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제테니스연맹(ITF)",
+    "sport": "테니스",
+    "doc_type": "RulesOfTennis",
+    "effective_date": "20260101",
+    "url": "https://www.world.tennis/media/7221/2026-rules-of-tennis-english.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계양궁연맹(WorldArchery)",
+    "sport": "양궁",
+    "doc_type": "TargetArcheryBook3",
+    "effective_date": "20260313",
+    "url": "https://documents.worldarchery.sport/Rules/Rule_Book_versions/2026-03-13/EN/EN-Book_3_-_2026-03-13_Version.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제펜싱연맹(FIE)",
+    "sport": "펜싱",
+    "doc_type": "TechnicalRules",
+    "effective_date": "20260801",
+    "url": "https://static.fie.org/uploads/40/204138-Technical%20rules%20August%202026%20ang.pdf",
+    "language": "en"
+  }
+]

@@ -207,20 +207,90 @@ PAGINATION_PARAM_RE = re.compile(
     r"^(?:page|pageindex|pageno|cpage|nowpage|curpage|pageid|pg|p|now_page|board_page|currentpage|page_no|startpage)$",
     re.I,
 )
+SEARCH_INPUT_RE = re.compile(
+    r"^(?:searchvalue|searcnt2?|keyword|q|stx|sh_value|searchkeyword|searchword|sword|skey|search_text|find_word|searchstr)$",
+    re.I,
+)
+POST_PAGE_FIELD_RE = re.compile(r"^(?:pagenum|page|currpage|pageindex|pageno|cpage|nowpage)$", re.I)
+DEFAULT_SEARCH_KEYWORDS = ("규정", "정관", "지침", "규칙", "세칙")
+
+
+def _extract_search_forms(first_url: str, first_html: str) -> list[tuple[str, str, str, dict[str, str], str | None]]:
+    """HTML 내 게시판 검색 <form>에서 (action_url, method, search_field, base_data, page_field) 추출."""
+    soup = BeautifulSoup(first_html, "html.parser")
+    found: list[tuple[str, str, str, dict[str, str], str | None]] = []
+    seen_fields: set[tuple[str, str]] = set()
+    for form in soup.find_all("form"):
+        search_field = None
+        page_field = None
+        base_data: dict[str, str] = {}
+        for inp in form.find_all("input"):
+            nm = (inp.get("name") or "").strip()
+            if not nm:
+                continue
+            itype = (inp.get("type") or "text").lower()
+            if SEARCH_INPUT_RE.match(nm) and itype in ("text", "search", ""):
+                search_field = nm
+            if POST_PAGE_FIELD_RE.match(nm):
+                page_field = nm
+            if itype in ("hidden", "text", "search", ""):
+                base_data[nm] = inp.get("value") or ""
+        for sel in form.find_all("select"):
+            nm = (sel.get("name") or "").strip()
+            if not nm:
+                continue
+            opt = sel.find("option", selected=True) or sel.find("option")
+            base_data[nm] = (opt.get("value") if opt else "") or ""
+        if not search_field:
+            continue
+        action = urljoin(first_url, (form.get("action") or "").strip() or first_url)
+        method = (form.get("method") or "get").lower()
+        key = (action, search_field)
+        if key in seen_fields:
+            continue
+        seen_fields.add(key)
+        found.append((action, method, search_field, base_data, page_field))
+    return found
+
+
+def _submit_form(
+    client: httpx.Client,
+    action: str,
+    method: str,
+    data: dict[str, str],
+    referer: str,
+    is_euc_kr: bool,
+) -> httpx.Response:
+    if method == "post":
+        if is_euc_kr:
+            encoded = urlencode(data, encoding="cp949", errors="ignore")
+            return client.post(
+                action,
+                content=encoded.encode("ascii", errors="ignore"),
+                headers={"Referer": referer, "Content-Type": "application/x-www-form-urlencoded"},
+                timeout=20.0,
+            )
+        return client.post(action, data=data, headers={"Referer": referer}, timeout=20.0)
+    if is_euc_kr:
+        encoded = urlencode(data, encoding="cp949", errors="ignore")
+        sep = "&" if "?" in action else "?"
+        return client.get(f"{action}{sep}{encoded}", headers={"Referer": referer}, timeout=20.0)
+    return client.get(action, params=data, headers={"Referer": referer}, timeout=20.0)
 
 
 def _fetch_paginated_pages(
     url: str,
     client: httpx.Client,
     max_pages: int = DEFAULT_MAX_PAGES,
+    search_keywords: tuple[str, ...] | list[str] | None = DEFAULT_SEARCH_KEYWORDS,
 ) -> list[tuple[str, str]]:
-    """1페이지 HTML과 페이지네이션 링크를 분석해 최대 max_pages 페이지의 (final_url, html)을 수집합니다."""
+    """1페이지 HTML, 페이지네이션(GET/POST), 게시판 키워드 검색('규정','정관','지침','규칙','세칙') 결과를 수집합니다."""
     resp = client.get(url)
     resp.raise_for_status()
     first_url = str(resp.url)
     first_html = _decode_html(resp)
     pages: list[tuple[str, str]] = [(first_url, first_html)]
-    if max_pages <= 1:
+    if max_pages <= 1 and not search_keywords:
         return pages
 
     base_parts = urlsplit(first_url)
@@ -294,6 +364,52 @@ def _fetch_paginated_pages(
             _discover_links(h, final_u)
         except Exception:
             continue
+
+    # 3) POST 페이지네이션 + 게시판 키워드 검색('규정', '정관', '지침', '규칙', '세칙')
+    head_low = first_html[:2500].lower()
+    is_euc_kr = "euc-kr" in head_low or "ks_c_5601" in head_low or "cp949" in head_low
+    forms = _extract_search_forms(first_url, first_html)
+
+    if forms:
+        # 3a) GET 페이지네이션이 1페이지만 잡혔고 POST 폼에 page 필드가 있으면 2~6페이지 순회
+        if len(pages) == 1:
+            for action, method, search_field, base_data, page_field in forms[:1]:
+                if method == "post" and page_field:
+                    for pno in range(2, min(max_pages, 6) + 1):
+                        try:
+                            pdata = {**base_data, page_field: str(pno)}
+                            r = _submit_form(client, action, "post", pdata, first_url, is_euc_kr)
+                            if r.status_code >= 400:
+                                break
+                            h = _decode_html(r)
+                            hh = sha256_bytes(h.encode("utf-8", errors="ignore"))
+                            if hh in seen_hashes:
+                                break
+                            seen_hashes.add(hh)
+                            pages.append((str(r.url), h))
+                        except Exception:
+                            break
+
+        # 3b) 키워드 검색 폼 자동 제출 (자료실/공지 혼재 게시판에서도 규정/정관/지침/규칙 누락 방지)
+        if search_keywords:
+            for action, method, search_field, base_data, page_field in forms[:2]:
+                for kw in search_keywords:
+                    try:
+                        qdata = {**base_data, search_field: kw}
+                        if page_field:
+                            qdata[page_field] = "1"
+                        r = _submit_form(client, action, method, qdata, first_url, is_euc_kr)
+                        if r.status_code >= 400:
+                            continue
+                        h = _decode_html(r)
+                        hh = sha256_bytes(h.encode("utf-8", errors="ignore"))
+                        if hh in seen_hashes:
+                            continue
+                        seen_hashes.add(hh)
+                        pages.append((str(r.url), h))
+                    except Exception:
+                        continue
+
     return pages
 
 

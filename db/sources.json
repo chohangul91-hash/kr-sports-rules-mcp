@@ -786,6 +786,30 @@
       ],
       "max_files": 200,
       "enabled": true
+    },
+    {
+      "org_name": "대한승마협회",
+      "adapter": "generic_direct",
+      "url": "https://www.koreaequestrian.com/협회규정",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한승마협회",
+      "adapter": "generic_direct",
+      "url": "https://www.koreaequestrian.com/경기규정",
+      "priority_keywords": [
+        "경기규정",
+        "규칙",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
     }
   ]
 }

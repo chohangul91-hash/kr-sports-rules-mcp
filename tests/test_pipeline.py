@@ -177,7 +177,7 @@ def test_mcp_tools_against_built_db() -> None:
     assert "대한체육회" in summary_text
     assert "대한검도회" in summary_text
     assert HINT_PREFIX in summary_text
-    assert len(summary_text) < 5000, f"기본 요약 응답이 너무 큽니다: {len(summary_text)}자"
+    assert len(summary_text) < 7000, f"기본 요약 응답이 너무 큽니다: {len(summary_text)}자"
 
     # 2) 특정 단체 필터 조회
     org_res = list_available_regulations(org_name="대한체육회")
@@ -351,3 +351,20 @@ def test_exact_article_regression_no_false_doc_match_and_full_cap() -> None:
     long_art_line = "제1조(목적) " + ("가" * 350)
     chunks = chunk_regulation_blocks([("전문 내용", False), (long_art_line, False)])
     assert any(c.article_num == "제1조" and c.article_title == "목적" for c in chunks)
+
+
+def test_international_federations_and_legacy_warning() -> None:
+    """46개 국제연맹 확장 수록 및 구버전 국제규정 경고문 출력 검증."""
+    for alias in ("ifab", "ijf", "r&a", "wt", "worldaquatics"):
+        res = list_available_regulations(org_name=alias)
+        assert res.is_error is False
+        assert "[구버전 주의]" not in _text(res)
+
+    for alias in ("cmas", "wdsf", "istf"):
+        list_res = list_available_regulations(org_name=alias)
+        assert list_res.is_error is False
+        assert "[구버전 주의]" in _text(list_res)
+
+    wdsf_search = search_regulations(query="competition", org_name="wdsf", limit=2)
+    assert wdsf_search.is_error is False
+    assert "[구버전 주의]" in _text(wdsf_search)

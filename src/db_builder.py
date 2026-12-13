@@ -23,8 +23,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 PARSED_JSON_DIR = BASE_DIR / "parsed_json"
 DB_PATH = BASE_DIR / "db" / "sports_rules.db"
 
+INTL_SOURCES_PATH = BASE_DIR / "db" / "intl_sources.json"
+
 RE_INTL_ORG = re.compile(
-    r"^(?:국제|세계)|\((?:FIBA|FIVB|ITTF|BWF|WorldAthletics|ITF|WorldArchery|FIE|IFAB|WT)\)"
+    r"^(?:국제|세계|영국왕립)|\((?:FIBA|FIVB|ITTF|BWF|WorldAthletics|ITF|WorldArchery|FIE|IFAB|IHF|FIH|WorldRugby|WBSC|IIHF|WorldCurling|WSF|WPA|IJF|UWW|WorldBoxing|WT|FIK|IWUF|JJIF|IWF|UIPM|WorldAquatics|WorldRowing|WorldSailing|CMAS|IWWF|ISU|FIS|IBU|IBSF|WorldTriathlon|R&A|ISSF|UCI|FIG|FEI|IFSC|WorldSkate|IBF|ISTF|WDSF|IFBB|FAI)\)"
 )
 RE_INTL_DOC = re.compile(
     r"국제경기규정|국제수영연맹|WDSF|LawsOf|Official.*Rules|TechnicalRules|RulesOfTennis|TargetArchery"
@@ -146,7 +148,8 @@ CREATE TABLE regulations (
     kordoc_converted INTEGER NOT NULL DEFAULT 0,
     article_count INTEGER NOT NULL DEFAULT 0,
     annex_count INTEGER NOT NULL DEFAULT 0,
-    is_latest INTEGER NOT NULL DEFAULT 0
+    is_latest INTEGER NOT NULL DEFAULT 0,
+    legacy_warning TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE articles (
@@ -157,6 +160,7 @@ CREATE TABLE articles (
     effective_date TEXT NOT NULL,
     category TEXT NOT NULL DEFAULT 'admin',
     is_latest INTEGER NOT NULL DEFAULT 0,
+    legacy_warning TEXT NOT NULL DEFAULT '',
     chunk_type TEXT NOT NULL,
     article_num TEXT NOT NULL,
     article_title TEXT NOT NULL DEFAULT '',
@@ -197,6 +201,18 @@ def build_database(
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.executescript(SCHEMA_SQL)
 
+        legacy_map: dict[tuple[str, str], str] = {}
+        if INTL_SOURCES_PATH.exists():
+            try:
+                for item in json.loads(INTL_SOURCES_PATH.read_text(encoding="utf-8")):
+                    if item.get("is_legacy_edition"):
+                        note = item.get("legacy_note") or (
+                            f"최신 개정판 공식 PDF가 없어 구버전({item.get('effective_date', '')[:4]}년판)이 수록되어 있습니다."
+                        )
+                        legacy_map[(item["org_name"], item["doc_type"])] = note
+            except Exception:
+                pass
+
         total_regs = 0
         total_chunks = 0
         skipped_non_reg = 0
@@ -216,12 +232,13 @@ def build_database(
                 recovered_titles += 1
 
             category = classify_regulation_category(data["org_name"], doc_type)
+            legacy_warning = legacy_map.get((data["org_name"], doc_type), "")
             cur = conn.execute(
                 """
                 INSERT INTO regulations (
                     org_name, doc_type, effective_date, category, source_file,
-                    file_format, kordoc_converted, article_count, annex_count, is_latest
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                    file_format, kordoc_converted, article_count, annex_count, is_latest, legacy_warning
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                 """,
                 (
                     data["org_name"],
@@ -233,6 +250,7 @@ def build_database(
                     1 if data.get("kordoc_converted") else 0,
                     article_count,
                     int(data.get("annex_count", 0)),
+                    legacy_warning,
                 ),
             )
             reg_id = cur.lastrowid
@@ -245,9 +263,9 @@ def build_database(
                 conn.execute(
                     """
                     INSERT INTO articles (
-                        regulation_id, org_name, doc_type, effective_date, category, is_latest,
+                        regulation_id, org_name, doc_type, effective_date, category, is_latest, legacy_warning,
                         chunk_type, article_num, article_title, chapter, content, has_table
-                    ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         reg_id,
@@ -255,6 +273,7 @@ def build_database(
                         doc_type,
                         data["effective_date"],
                         category,
+                        legacy_warning,
                         chunk.get("chunk_type", "article"),
                         raw_article_num,
                         chunk.get("article_title", ""),

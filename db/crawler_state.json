@@ -21057,6 +21057,436 @@
       "size_bytes": 15872,
       "sha256": "5b7879fd52fe707d5c78b8f351ee4ac29ad5020d6eecea3f601455f56c31f827",
       "updated_at": "2026-12-13T17:21:53"
+    },
+    "국제축구평의회(IFAB)_LawsOfTheGame_20260701.pdf": {
+      "org_name": "국제축구평의회(IFAB)",
+      "doc_type": "LawsOfTheGame",
+      "effective_date": "20260701",
+      "source_url": "https://assets.ileague.id/uploads/files/laws-of-the-game-2627.pdf",
+      "sha256": "7cee5d047a7c2ecbc68e85b91c220e7ae16d29266bdd1a5dfa3dba8dce1eb84b",
+      "size_bytes": 23073862,
+      "downloaded_at": "2026-12-13T09:01:20.979694+00:00",
+      "category": "international_rule"
+    },
+    "국제핸드볼연맹(IHF)_RulesOfTheGameIndoorHandball_20250701.pdf": {
+      "org_name": "국제핸드볼연맹(IHF)",
+      "doc_type": "RulesOfTheGameIndoorHandball",
+      "effective_date": "20250701",
+      "source_url": "https://www.ihf.info/sites/default/files/2025-07/09A%20-%20Rules%20of%20the%20Game_Indoor%20Handball_E.pdf",
+      "sha256": "71f2f4058ebd9cb7561bc50a5534bf958fcc7700a93da1b3e0aeccd7c6a5df0d",
+      "size_bytes": 2809137,
+      "downloaded_at": "2026-12-13T09:01:24.419183+00:00",
+      "category": "international_rule"
+    },
+    "국제하키연맹(FIH)_RulesOfHockey_20261101.pdf": {
+      "org_name": "국제하키연맹(FIH)",
+      "doc_type": "RulesOfHockey",
+      "effective_date": "20261101",
+      "source_url": "https://www.fih.hockey/static-assets/pdf/2026_09_14_fih_rules_of_hockey_2027_clean.pdf",
+      "sha256": "31fb32749027a7df872a1a0c5d4008f9a63cf8c5139d3db75124fd84b372d292",
+      "size_bytes": 821300,
+      "downloaded_at": "2026-12-13T09:01:27.007754+00:00",
+      "category": "international_rule"
+    },
+    "세계럭비연맹(WorldRugby)_LawsOfTheGameRugbyUnion_20260701.pdf": {
+      "org_name": "세계럭비연맹(WorldRugby)",
+      "doc_type": "LawsOfTheGameRugbyUnion",
+      "effective_date": "20260701",
+      "source_url": "https://passport.world.rugby/media/wnvjlxtb/2607en-world-rugby-laws-final-compressed.pdf",
+      "sha256": "1f1222de5cd579c5c9e662dbfdf39f99d0713d620d642268be3a0d34cb9402d1",
+      "size_bytes": 5376559,
+      "downloaded_at": "2026-12-13T09:01:31.626119+00:00",
+      "category": "international_rule"
+    },
+    "세계야구소프트볼연맹(WBSC)_OfficialRulesOfBaseball_20250617.pdf": {
+      "org_name": "세계야구소프트볼연맹(WBSC)",
+      "doc_type": "OfficialRulesOfBaseball",
+      "effective_date": "20250617",
+      "source_url": "https://static.wbsc.org/uploads/federations/0/cms/documents/d3d36a7c-4a8a-1cca-adc1-d4edff1efc30.pdf",
+      "sha256": "a1b30f917902e534d67ba528ae2ccddca10c59fafe2bedb0fca242766a240f39",
+      "size_bytes": 4168210,
+      "downloaded_at": "2026-12-13T09:01:32.511516+00:00",
+      "category": "international_rule"
+    },
+    "세계야구소프트볼연맹(WBSC)_OfficialRulesOfSoftball_20260101.pdf": {
+      "org_name": "세계야구소프트볼연맹(WBSC)",
+      "doc_type": "OfficialRulesOfSoftball",
+      "effective_date": "20260101",
+      "source_url": "https://static.wbsc.org/uploads/federations/0/cms/documents/b5f6e3da-619d-2aa4-0d25-2ec00549b45d.pdf",
+      "sha256": "11d37804e097e9bb9ecc166b2d5c34068e409f45c760713db52c6b588e513c53",
+      "size_bytes": 2534887,
+      "downloaded_at": "2026-12-13T09:01:34.733816+00:00",
+      "category": "international_rule"
+    },
+    "국제아이스하키연맹(IIHF)_OfficialRuleBook_20260601.pdf": {
+      "org_name": "국제아이스하키연맹(IIHF)",
+      "doc_type": "OfficialRuleBook",
+      "effective_date": "20260601",
+      "source_url": "https://kehv.at/wp-content/uploads/2026/09/2026-27-iihf-rule-book-428da732-d186-4e5a-ba85-7ec65adcec8e.pdf",
+      "sha256": "b25fa7ea9e3f8bd7bf7567ec6a37eaff22020db5ad9f071230f23a23c8d15610",
+      "size_bytes": 13597164,
+      "downloaded_at": "2026-12-13T09:01:46.707791+00:00",
+      "category": "international_rule"
+    },
+    "세계컬링연맹(WorldCurling)_RulesOfCurling_20260901.pdf": {
+      "org_name": "세계컬링연맹(WorldCurling)",
+      "doc_type": "RulesOfCurling",
+      "effective_date": "20260901",
+      "source_url": "https://worldcurling.org/wp-content/uploads/2026/10/Rules-of-Curling-2026.pdf",
+      "sha256": "34e902f3c8a4accdc363043f2b769fdfd4876ededfd8b2a64e9636bbe6c6161d",
+      "size_bytes": 1977492,
+      "downloaded_at": "2026-12-13T09:01:47.752047+00:00",
+      "category": "international_rule"
+    },
+    "세계스쿼시연맹(WSF)_RulesOfSinglesSquash_20250901.pdf": {
+      "org_name": "세계스쿼시연맹(WSF)",
+      "doc_type": "RulesOfSinglesSquash",
+      "effective_date": "20250901",
+      "source_url": "https://www.worldsquash.sport/wp-content/uploads/2025/07/250901_World-Squash-Rules-of-Singles-Squash-2025-V1.2.2.pdf",
+      "sha256": "a590c8ef52b2c0df65d325dc778cef344dddea2a25e385891cd7f01c1999642f",
+      "size_bytes": 361172,
+      "downloaded_at": "2026-12-13T09:01:48.625596+00:00",
+      "category": "international_rule"
+    },
+    "세계포켓볼협회(WPA)_RulesOfPlay_20261021.pdf": {
+      "org_name": "세계포켓볼협회(WPA)",
+      "doc_type": "RulesOfPlay",
+      "effective_date": "20261021",
+      "source_url": "https://wpapool.com/wp-content/uploads/2026/10/WPA-Rules-2026-10-21-211.pdf",
+      "sha256": "f14d534853f613f54375d3a3516a36005f3817cb1cfd968e65c9c3097cecf1f0",
+      "size_bytes": 736759,
+      "downloaded_at": "2026-12-13T09:01:52.323861+00:00",
+      "category": "international_rule"
+    },
+    "국제유도연맹(IJF)_SportAndOrganisationRules_20260724.pdf": {
+      "org_name": "국제유도연맹(IJF)",
+      "doc_type": "SportAndOrganisationRules",
+      "effective_date": "20260724",
+      "source_url": "https://78884ca60822a34fb0e6-082b8fd5551e97bc65e327988b444396.ssl.cf3.rackcdn.com/up/2026/07/IJF_Sport_and_Organisation_Rul-1784897879.pdf",
+      "sha256": "674b9c29a61466b827e506e09b7fb6bd62d6307d037aa7d315ffa2779a3464a7",
+      "size_bytes": 9148490,
+      "downloaded_at": "2026-12-13T09:01:56.554308+00:00",
+      "category": "international_rule"
+    },
+    "세계레슬링연맹(UWW)_InternationalWrestlingRules_20260101.pdf": {
+      "org_name": "세계레슬링연맹(UWW)",
+      "doc_type": "InternationalWrestlingRules",
+      "effective_date": "20260101",
+      "source_url": "https://cdn.uww.org/2025-12/wrestling_rules.pdf",
+      "sha256": "635e536831938c37b6d51c2f9688dc1912a4fcf37f153ec606f309d9482615ce",
+      "size_bytes": 668878,
+      "downloaded_at": "2026-12-13T09:01:58.390135+00:00",
+      "category": "international_rule"
+    },
+    "세계복싱연맹(WorldBoxing)_CompetitionRules_20241101.pdf": {
+      "org_name": "세계복싱연맹(WorldBoxing)",
+      "doc_type": "CompetitionRules",
+      "effective_date": "20241101",
+      "source_url": "https://worldboxing.org/wp-content/uploads/2025/09/World-Boxing-Competition-Rules-Nov-2024-Approved-4.pdf",
+      "sha256": "569f1867859f66940315b1352de827d6821e05dc7b03933b81dd3d24f4c16c72",
+      "size_bytes": 741162,
+      "downloaded_at": "2026-12-13T09:01:58.499145+00:00",
+      "category": "international_rule"
+    },
+    "세계태권도연맹(WT)_CompetitionRulesAndInterpretation_20261101.pdf": {
+      "org_name": "세계태권도연맹(WT)",
+      "doc_type": "CompetitionRulesAndInterpretation",
+      "effective_date": "20261101",
+      "source_url": "https://www.taekwondobond.nl/wp-content/uploads/WT-Competition-Rules-and-Interpretation-November-1-2026.pdf",
+      "sha256": "6fdd273034e32fa0185b5d7ad39b2d70a22cf3c8e45fba223bac34343b60277e",
+      "size_bytes": 2047726,
+      "downloaded_at": "2026-12-13T09:02:01.531373+00:00",
+      "category": "international_rule"
+    },
+    "국제검도연맹(FIK)_RegulationsOfKendoShiaiAndShinpan_20230701.pdf": {
+      "org_name": "국제검도연맹(FIK)",
+      "doc_type": "RegulationsOfKendoShiaiAndShinpan",
+      "effective_date": "20230701",
+      "source_url": "https://www.kendo-fik.org/wp-content/uploads/2025/04/Regulations-of-Kendo-Shiai-and-Shinpan-EN_Jul2023.pdf",
+      "sha256": "869c0191bda126db307d08395cdda591312d5c0276ef0620d38c2137abb28d8d",
+      "size_bytes": 1674385,
+      "downloaded_at": "2026-12-13T09:02:02.346087+00:00",
+      "category": "international_rule"
+    },
+    "국제우슈연맹(IWUF)_WushuTaoluCompetitionRules_20240912.pdf": {
+      "org_name": "국제우슈연맹(IWUF)",
+      "doc_type": "WushuTaoluCompetitionRules",
+      "effective_date": "20240912",
+      "source_url": "https://www.iwuf.org/xhimg/soft/240912/WUSHU-TAOLU-COMPETITION-RULES-AND-JUDGING-METHODS-2024.pdf",
+      "sha256": "84eeed08570bd123b112cbbdf8a65d5257e41d7f14641e76ce45d08422122370",
+      "size_bytes": 3732949,
+      "downloaded_at": "2026-12-13T09:02:06.937883+00:00",
+      "category": "international_rule"
+    },
+    "국제우슈연맹(IWUF)_WushuSandaCompetitionRules_20240912.pdf": {
+      "org_name": "국제우슈연맹(IWUF)",
+      "doc_type": "WushuSandaCompetitionRules",
+      "effective_date": "20240912",
+      "source_url": "https://www.iwuf.org/xhimg/soft/240912/WUSHU-SANDA-COMPETITION-RULES-JUDGING-METHODS-2024.pdf",
+      "sha256": "2ba068a9121ff3e700f7176e1be3179c569e4a2045bd9aab14d1dd4b95fcbdde",
+      "size_bytes": 2262689,
+      "downloaded_at": "2026-12-13T09:02:09.569695+00:00",
+      "category": "international_rule"
+    },
+    "국제주짓수연맹(JJIF)_JiuJitsuCompetitionRules_20240101.pdf": {
+      "org_name": "국제주짓수연맹(JJIF)",
+      "doc_type": "JiuJitsuCompetitionRules",
+      "effective_date": "20240101",
+      "source_url": "https://www.ju-jitsu.sport/fileadmin/jjif/media/downloads/Rules/JiuJitsu/JJIF-Jiu-Jitsu-Rulebook-v2.7.pdf",
+      "sha256": "09373df211e697e14ffe7b0e35218f20459f55b62b698c8f87c534006d6a8d51",
+      "size_bytes": 10759556,
+      "downloaded_at": "2026-12-13T09:02:14.932845+00:00",
+      "category": "international_rule"
+    },
+    "국제주짓수연맹(JJIF)_ContactJuJitsuCompetitionRules_20260301.pdf": {
+      "org_name": "국제주짓수연맹(JJIF)",
+      "doc_type": "ContactJuJitsuCompetitionRules",
+      "effective_date": "20260301",
+      "source_url": "https://www.ju-jitsu.sport/fileadmin/jjif/media/downloads/Rules/Contact/Rule_Book_Contact_JJ_2026.pdf",
+      "sha256": "af9447355373eeeb82f4a1f0925807d3ee342eb4e3e43f9291bc5bab0ef274cd",
+      "size_bytes": 17284325,
+      "downloaded_at": "2026-12-13T09:02:19.381467+00:00",
+      "category": "international_rule"
+    },
+    "국제근대5종연맹(UIPM)_CompetitionRulesAndEquipmentRegulations_20250407.pdf": {
+      "org_name": "국제근대5종연맹(UIPM)",
+      "doc_type": "CompetitionRulesAndEquipmentRegulations",
+      "effective_date": "20250407",
+      "source_url": "https://www.uipmworld.org/sites/default/files/uipm_competition_rules_and_equipment_regulations.pdf",
+      "sha256": "5ababad30ed29a58ec23f17b170f11918133d5e25058adbf6641d8e5527f31f8",
+      "size_bytes": 19523464,
+      "downloaded_at": "2026-12-13T09:02:25.548425+00:00",
+      "category": "international_rule"
+    },
+    "세계수영연맹(WorldAquatics)_CompetitionRegulations_20260218.pdf": {
+      "org_name": "세계수영연맹(WorldAquatics)",
+      "doc_type": "CompetitionRegulations",
+      "effective_date": "20260218",
+      "source_url": "https://resources.fina.org/fina/document/2026/02/18/e6815ecc-06d9-4f0b-98e9-4c441cf5e6a3/2026-02-18_World-Aquatics_CR-Final.pdf",
+      "sha256": "f255f4228c89127270c80944a0fb3ac038152202cbc10ff84d5978f0fd2e4595",
+      "size_bytes": 40016882,
+      "downloaded_at": "2026-12-13T09:02:26.275698+00:00",
+      "category": "international_rule"
+    },
+    "세계조정연맹(WorldRowing)_RulesOfRacing_20260413.pdf": {
+      "org_name": "세계조정연맹(WorldRowing)",
+      "doc_type": "RulesOfRacing",
+      "effective_date": "20260413",
+      "source_url": "https://d2cx26qpfwuhvu.cloudfront.net/worldrowing/wp-content/uploads/2026/07/14073746/Overall-Classic-Rowing-Rules.pdf",
+      "sha256": "9b2e0a3a420ad3825fb2e71eae94243315272fbe46988a13fa09becf4bd58a91",
+      "size_bytes": 7487149,
+      "downloaded_at": "2026-12-13T09:02:27.657038+00:00",
+      "category": "international_rule"
+    },
+    "세계요트연맹(WorldSailing)_RacingRulesOfSailing_20260420.pdf": {
+      "org_name": "세계요트연맹(WorldSailing)",
+      "doc_type": "RacingRulesOfSailing",
+      "effective_date": "20260420",
+      "source_url": "https://www.sailing.ie/Portals/0/adam/Library/rPdhGraQFUC0MvkLoqBMQg/LinkOrDocument/2025-2028-RRS-with-Changes-and-Corrections.pdf",
+      "sha256": "dcb6eeb7610d8bbc9c05f5d780e46d8f7085faea681958fe568f9111f7aba1c3",
+      "size_bytes": 2932158,
+      "downloaded_at": "2026-12-13T09:02:32.601106+00:00",
+      "category": "international_rule"
+    },
+    "국제수상스키웨이크보드연맹(IWWF)_WorldWaterskiRules_20260301.pdf": {
+      "org_name": "국제수상스키웨이크보드연맹(IWWF)",
+      "doc_type": "WorldWaterskiRules",
+      "effective_date": "20260301",
+      "source_url": "http://www.iwsf.com/rules/2026/World%20Waterski%20Rules%202026.pdf",
+      "sha256": "b2dd5bbd2946c5a797f288b34d3d194c090ec5f85b394d866678a361abafd1a6",
+      "size_bytes": 10963401,
+      "downloaded_at": "2026-12-13T09:02:35.156720+00:00",
+      "category": "international_rule"
+    },
+    "국제빙상연맹(ISU)_SportsRulesSpeedSkating_20260601.pdf": {
+      "org_name": "국제빙상연맹(ISU)",
+      "doc_type": "SportsRulesSpeedSkating",
+      "effective_date": "20260601",
+      "source_url": "https://isu-d8g8b4b7ece7aphs.a03.azurefd.net/isudamcontainer/CMS/Corporate-Site/Governance/Isu-Regulations/2026-SS-Sports-Rules-1778490409-0932.pdf",
+      "sha256": "bae0e1ac3c67b7b7e7b0efa125617f7e0dbe79588baed80aef5415013eb71414",
+      "size_bytes": 1035213,
+      "downloaded_at": "2026-12-13T09:02:38.077266+00:00",
+      "category": "international_rule"
+    },
+    "국제스키스노보드연맹(FIS)_ICRCrossCountry_20250701.pdf": {
+      "org_name": "국제스키스노보드연맹(FIS)",
+      "doc_type": "ICRCrossCountry",
+      "effective_date": "20250701",
+      "source_url": "https://assets.fis-ski.com/f/252177/x/8d80ac5c93/icr-crosscountry-2025_clean.pdf",
+      "sha256": "6ad9ca5059413580112f91db289a857500b0b8960a0ac70128a4af5955869478",
+      "size_bytes": 1093041,
+      "downloaded_at": "2026-12-13T09:02:38.548016+00:00",
+      "category": "international_rule"
+    },
+    "국제바이애슬론연맹(IBU)_EventAndCompetitionRules_20250701.pdf": {
+      "org_name": "국제바이애슬론연맹(IBU)",
+      "doc_type": "EventAndCompetitionRules",
+      "effective_date": "20250701",
+      "source_url": "https://assets.ctfassets.net/cz0vl36hcq0x/7mkQn1kQTB7VzlUZHAcuec/3193632d7b17912ec4a12fc321cecac3/Rules_2025_EN_cap03.pdf",
+      "sha256": "188b326b2dd5065a2f726049baef58fceb34a09930a79609c5db928bdb50d12b",
+      "size_bytes": 1161762,
+      "downloaded_at": "2026-12-13T09:02:39.399609+00:00",
+      "category": "international_rule"
+    },
+    "국제봅슬레이스켈레톤연맹(IBSF)_InternationalSkeletonRules_20260930.pdf": {
+      "org_name": "국제봅슬레이스켈레톤연맹(IBSF)",
+      "doc_type": "InternationalSkeletonRules",
+      "effective_date": "20260930",
+      "source_url": "https://www.ibsf.org/fileadmin/user_upload/Resources/Sports/Rules_Quotas/2026_2027/2026_International_Rules_SKELETON_01.pdf",
+      "sha256": "e36b7c52d49968bd23588f358afaf5337b7e3a3aaee5192cb2e443a2f36c2e57",
+      "size_bytes": 1440700,
+      "downloaded_at": "2026-12-13T09:02:42.388550+00:00",
+      "category": "international_rule"
+    },
+    "세계철인3종연맹(WorldTriathlon)_CompetitionRules_20251213.pdf": {
+      "org_name": "세계철인3종연맹(WorldTriathlon)",
+      "doc_type": "CompetitionRules",
+      "effective_date": "20251213",
+      "source_url": "https://www.triathlonquebec.org/wp-content/uploads/2026/03/World-Triathlon_Competition-Rules_2026.pdf",
+      "sha256": "2a1ddbd6fd95db36a40b490623d62c7f935d7f784822ed28e882c300b7a8be6a",
+      "size_bytes": 3518916,
+      "downloaded_at": "2026-12-13T09:02:44.899767+00:00",
+      "category": "international_rule"
+    },
+    "영국왕립골프협회(R&A)_RulesOfGolf_20230101.pdf": {
+      "org_name": "영국왕립골프협회(R&A)",
+      "doc_type": "RulesOfGolf",
+      "effective_date": "20230101",
+      "source_url": "https://assets.randa.org/c42c7bf4-dca7-00ea-4f2e-373223f80f76/48712d47-76dc-4fd3-add1-53972c021580/2023%20Rules%20of%20Golf.pdf",
+      "sha256": "09bf0ca97f02049f252a50b4946f2c2f532e69af501eed89ee6cbe49e630c255",
+      "size_bytes": 16504120,
+      "downloaded_at": "2026-12-13T09:02:46.027180+00:00",
+      "category": "international_rule"
+    },
+    "국제사격연맹(ISSF)_OfficialStatutesRulesAndRegulations_20260101.pdf": {
+      "org_name": "국제사격연맹(ISSF)",
+      "doc_type": "OfficialStatutesRulesAndRegulations",
+      "effective_date": "20260101",
+      "source_url": "https://www.pzss.org.pl/assets/files/dokumenty/przepisy/kolegium-sedziow/issf/maj-2023/eng/issf-rule-book-2026-edition-2025-first-print-12-2025-effective-1-january-2026.pdf",
+      "sha256": "0e8ce88358e43d717cb663093a80c219169a96a27a6ffd5759adc1bfa7ab2a77",
+      "size_bytes": 8208664,
+      "downloaded_at": "2026-12-13T09:02:48.628735+00:00",
+      "category": "international_rule"
+    },
+    "국제사이클연맹(UCI)_CyclingRegulationsPart1GeneralOrganisation_20250616.pdf": {
+      "org_name": "국제사이클연맹(UCI)",
+      "doc_type": "CyclingRegulationsPart1GeneralOrganisation",
+      "effective_date": "20250616",
+      "source_url": "https://assets.ctfassets.net/761l7gh5x5an/6a33MFg59CDEjJVGfN1eJB/4daa377ad55586e5f1126546f046f16a/1-GEN-20250616-E.pdf",
+      "sha256": "5f86e5eca89f6333baa370ef022617a9b38c9c4991641ce4d4b2b4d5e477b765",
+      "size_bytes": 1682757,
+      "downloaded_at": "2026-12-13T09:02:50.878792+00:00",
+      "category": "international_rule"
+    },
+    "국제사이클연맹(UCI)_CyclingRegulationsPart2RoadRaces_20250101.pdf": {
+      "org_name": "국제사이클연맹(UCI)",
+      "doc_type": "CyclingRegulationsPart2RoadRaces",
+      "effective_date": "20250101",
+      "source_url": "https://assets.ctfassets.net/761l7gh5x5an/6FEzFHeA2oKMBGb5sdIvQ7/9ad8344aef0741a4fdaa85fcd0eab00d/2-ROA-20250101-E.pdf",
+      "sha256": "899740db2915c62e99b1e643130de000e0a56bfbf4c7b7c67dad7e2f321cb1bf",
+      "size_bytes": 3531642,
+      "downloaded_at": "2026-12-13T09:02:53.384371+00:00",
+      "category": "international_rule"
+    },
+    "국제체조연맹(FIG)_TechnicalRegulations_20260501.pdf": {
+      "org_name": "국제체조연맹(FIG)",
+      "doc_type": "TechnicalRegulations",
+      "effective_date": "20260501",
+      "source_url": "https://www.gymnastics.sport/publicdir/rules/files/en_1.1%20-%20Technical%20Regulations%202026.pdf",
+      "sha256": "ca9d5fa087c6d6932c755d82abbb4866b42e36e11ac68f3216e2ff243fb442d0",
+      "size_bytes": 1991587,
+      "downloaded_at": "2026-12-13T09:02:55.686177+00:00",
+      "category": "international_rule"
+    },
+    "국제승마연맹(FEI)_GeneralRegulations_20260101.pdf": {
+      "org_name": "국제승마연맹(FEI)",
+      "doc_type": "GeneralRegulations",
+      "effective_date": "20260101",
+      "source_url": "https://inside.fei.org/sites/default/files/FEI%20General%20Regulations%20-Effective%201%20January2026%20-%20clean-Final.pdf",
+      "sha256": "8c0c3531ef55b188926f0b535a8c0fdecfa4866be3f244d43659f9cb00ff186d",
+      "size_bytes": 904449,
+      "downloaded_at": "2026-12-13T09:02:58.584026+00:00",
+      "category": "international_rule"
+    },
+    "국제승마연맹(FEI)_JumpingRules_20260101.pdf": {
+      "org_name": "국제승마연맹(FEI)",
+      "doc_type": "JumpingRules",
+      "effective_date": "20260101",
+      "source_url": "https://inside.fei.org/sites/default/files/FEI%20Jumping%20Rules%202026.pdf",
+      "sha256": "9260e88cc0dd4da783619f0278e73bffeb9f791cefd74b5ff7a1265fc2100554",
+      "size_bytes": 1416166,
+      "downloaded_at": "2026-12-13T09:02:59.167654+00:00",
+      "category": "international_rule"
+    },
+    "국제스포츠클라이밍연맹(IFSC)_CompetitionRules_20260101.pdf": {
+      "org_name": "국제스포츠클라이밍연맹(IFSC)",
+      "doc_type": "CompetitionRules",
+      "effective_date": "20260101",
+      "source_url": "https://images.ifsc-climbing.org/ifsc/image/private/t_q_good/prd/jaq7awz9jmqwpddwnbpr.pdf",
+      "sha256": "007ad0ef0fc2238d3967004f15b1837c6c87afde7bfbf79e6f0cc73b00e3d96e",
+      "size_bytes": 443325,
+      "downloaded_at": "2026-12-13T09:03:00.428171+00:00",
+      "category": "international_rule"
+    },
+    "세계롤러스포츠연맹(WorldSkate)_SpeedRulebook_20260101.pdf": {
+      "org_name": "세계롤러스포츠연맹(WorldSkate)",
+      "doc_type": "SpeedRulebook",
+      "effective_date": "20260101",
+      "source_url": "https://europe.worldskate.org/wp-content/uploads/WSE_Speed_Rulebook_2026.pdf",
+      "sha256": "75f7c004508a705e7ca2807bb9486ab760413c8f0e5a0d66c28095af132b7e73",
+      "size_bytes": 556103,
+      "downloaded_at": "2026-12-13T09:03:03.230699+00:00",
+      "category": "international_rule"
+    },
+    "국제볼링연맹(IBF)_StatutesAndPlayingRules_20250101.pdf": {
+      "org_name": "국제볼링연맹(IBF)",
+      "doc_type": "StatutesAndPlayingRules",
+      "effective_date": "20250101",
+      "source_url": "https://bowling.sport/wp-content/uploads/2026/04/WB-Statutes-as-of-Sept-2019-Modified-2025.pdf",
+      "sha256": "a0afd4dfdc584abfb7eba42faf49e44cd794e9865f9fc7656a2543603b429c67",
+      "size_bytes": 862096,
+      "downloaded_at": "2026-12-13T09:03:06.403007+00:00",
+      "category": "international_rule"
+    },
+    "국제항공연맹(FAI)_SportingCodeSection7D_20250501.pdf": {
+      "org_name": "국제항공연맹(FAI)",
+      "doc_type": "SportingCodeSection7D",
+      "effective_date": "20250501",
+      "source_url": "https://naa.aero/wp-content/uploads/2025/05/sporting_code_s7_d_-_records_and_badges_2025.pdf",
+      "sha256": "dcadba1b17e9c8b1df6a403b94f7b32e895d2333aea72d0600936e0d3b57ab33",
+      "size_bytes": 790721,
+      "downloaded_at": "2026-12-13T09:03:08.650346+00:00",
+      "category": "international_rule"
+    },
+    "세계수중연맹(CMAS)_FinswimmingRules_20240111.pdf": {
+      "org_name": "세계수중연맹(CMAS)",
+      "doc_type": "FinswimmingRules",
+      "effective_date": "20240111",
+      "source_url": "https://www.cmas.org/media/pdf/CMAS%20Finswimming%20Rules_V2024_01_EN.pdf",
+      "sha256": "ca050e18cc15f8eadfcb77e20c1d824bb94a25c1c6db29910c99dfc870b9c87c",
+      "size_bytes": 5086033,
+      "downloaded_at": "2026-12-13T09:03:15.312624+00:00",
+      "category": "international_rule"
+    },
+    "세계댄스스포츠연맹(WDSF)_CompetitionRules_20180901.pdf": {
+      "org_name": "세계댄스스포츠연맹(WDSF)",
+      "doc_type": "CompetitionRules",
+      "effective_date": "20180901",
+      "source_url": "https://cdnb.worlddancesport.org/legacy-docs/competition/180904_WDSF%20Competition%20Rules_Final%20V2%20update%2001%2009%2018%20final.pdf",
+      "sha256": "536f19d6a7b0415894d47d4265697a0ca4eccfdd048f72bab9030253d00b007a",
+      "size_bytes": 2693263,
+      "downloaded_at": "2026-12-13T09:03:16.600780+00:00",
+      "category": "international_rule"
+    },
+    "국제소프트테니스연맹(ISTF)_RulesOfCompetition_20040101.pdf": {
+      "org_name": "국제소프트테니스연맹(ISTF)",
+      "doc_type": "RulesOfCompetition",
+      "effective_date": "20040101",
+      "source_url": "https://www.astf.asia/files/01_Rules_of_Competition_and_others.pdf",
+      "sha256": "1997b5cb36f1b4df8e3ba337a240b63beb0b49f1d9394e147e8430600183057b",
+      "size_bytes": 137256,
+      "downloaded_at": "2026-12-13T09:03:18.065930+00:00",
+      "category": "international_rule"
     }
   }
 }

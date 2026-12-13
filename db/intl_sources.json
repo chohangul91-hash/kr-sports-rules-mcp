@@ -62,5 +62,355 @@
     "effective_date": "20260801",
     "url": "https://static.fie.org/uploads/40/204138-Technical%20rules%20August%202026%20ang.pdf",
     "language": "en"
+  },
+  {
+    "org_name": "국제축구평의회(IFAB)",
+    "sport": "축구",
+    "doc_type": "LawsOfTheGame",
+    "effective_date": "20260701",
+    "url": "https://assets.ileague.id/uploads/files/laws-of-the-game-2627.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제핸드볼연맹(IHF)",
+    "sport": "핸드볼",
+    "doc_type": "RulesOfTheGameIndoorHandball",
+    "effective_date": "20250701",
+    "url": "https://www.ihf.info/sites/default/files/2025-07/09A%20-%20Rules%20of%20the%20Game_Indoor%20Handball_E.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제하키연맹(FIH)",
+    "sport": "하키",
+    "doc_type": "RulesOfHockey",
+    "effective_date": "20261101",
+    "url": "https://www.fih.hockey/static-assets/pdf/2026_09_14_fih_rules_of_hockey_2027_clean.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계럭비연맹(WorldRugby)",
+    "sport": "럭비",
+    "doc_type": "LawsOfTheGameRugbyUnion",
+    "effective_date": "20260701",
+    "url": "https://passport.world.rugby/media/wnvjlxtb/2607en-world-rugby-laws-final-compressed.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계야구소프트볼연맹(WBSC)",
+    "sport": "야구소프트볼",
+    "doc_type": "OfficialRulesOfBaseball",
+    "effective_date": "20250617",
+    "url": "https://static.wbsc.org/uploads/federations/0/cms/documents/d3d36a7c-4a8a-1cca-adc1-d4edff1efc30.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계야구소프트볼연맹(WBSC)",
+    "sport": "야구소프트볼",
+    "doc_type": "OfficialRulesOfSoftball",
+    "effective_date": "20260101",
+    "url": "https://static.wbsc.org/uploads/federations/0/cms/documents/b5f6e3da-619d-2aa4-0d25-2ec00549b45d.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제아이스하키연맹(IIHF)",
+    "sport": "아이스하키",
+    "doc_type": "OfficialRuleBook",
+    "effective_date": "20260601",
+    "url": "https://kehv.at/wp-content/uploads/2026/09/2026-27-iihf-rule-book-428da732-d186-4e5a-ba85-7ec65adcec8e.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계컬링연맹(WorldCurling)",
+    "sport": "컬링",
+    "doc_type": "RulesOfCurling",
+    "effective_date": "20260901",
+    "url": "https://worldcurling.org/wp-content/uploads/2026/10/Rules-of-Curling-2026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계스쿼시연맹(WSF)",
+    "sport": "스쿼시",
+    "doc_type": "RulesOfSinglesSquash",
+    "effective_date": "20250901",
+    "url": "https://www.worldsquash.sport/wp-content/uploads/2025/07/250901_World-Squash-Rules-of-Singles-Squash-2025-V1.2.2.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계포켓볼협회(WPA)",
+    "sport": "당구",
+    "doc_type": "RulesOfPlay",
+    "effective_date": "20261021",
+    "url": "https://wpapool.com/wp-content/uploads/2026/10/WPA-Rules-2026-10-21-211.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제유도연맹(IJF)",
+    "sport": "유도",
+    "doc_type": "SportAndOrganisationRules",
+    "effective_date": "20260724",
+    "url": "https://78884ca60822a34fb0e6-082b8fd5551e97bc65e327988b444396.ssl.cf3.rackcdn.com/up/2026/07/IJF_Sport_and_Organisation_Rul-1784897879.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계레슬링연맹(UWW)",
+    "sport": "레슬링",
+    "doc_type": "InternationalWrestlingRules",
+    "effective_date": "20260101",
+    "url": "https://cdn.uww.org/2025-12/wrestling_rules.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계복싱연맹(WorldBoxing)",
+    "sport": "복싱",
+    "doc_type": "CompetitionRules",
+    "effective_date": "20241101",
+    "url": "https://worldboxing.org/wp-content/uploads/2025/09/World-Boxing-Competition-Rules-Nov-2024-Approved-4.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계태권도연맹(WT)",
+    "sport": "태권도",
+    "doc_type": "CompetitionRulesAndInterpretation",
+    "effective_date": "20261101",
+    "url": "https://www.taekwondobond.nl/wp-content/uploads/WT-Competition-Rules-and-Interpretation-November-1-2026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제검도연맹(FIK)",
+    "sport": "검도",
+    "doc_type": "RegulationsOfKendoShiaiAndShinpan",
+    "effective_date": "20230701",
+    "url": "https://www.kendo-fik.org/wp-content/uploads/2025/04/Regulations-of-Kendo-Shiai-and-Shinpan-EN_Jul2023.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제우슈연맹(IWUF)",
+    "sport": "우슈",
+    "doc_type": "WushuTaoluCompetitionRules",
+    "effective_date": "20240912",
+    "url": "https://www.iwuf.org/xhimg/soft/240912/WUSHU-TAOLU-COMPETITION-RULES-AND-JUDGING-METHODS-2024.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제우슈연맹(IWUF)",
+    "sport": "우슈",
+    "doc_type": "WushuSandaCompetitionRules",
+    "effective_date": "20240912",
+    "url": "https://www.iwuf.org/xhimg/soft/240912/WUSHU-SANDA-COMPETITION-RULES-JUDGING-METHODS-2024.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제주짓수연맹(JJIF)",
+    "sport": "주짓수",
+    "doc_type": "JiuJitsuCompetitionRules",
+    "effective_date": "20240101",
+    "url": "https://www.ju-jitsu.sport/fileadmin/jjif/media/downloads/Rules/JiuJitsu/JJIF-Jiu-Jitsu-Rulebook-v2.7.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제주짓수연맹(JJIF)",
+    "sport": "주짓수",
+    "doc_type": "ContactJuJitsuCompetitionRules",
+    "effective_date": "20260301",
+    "url": "https://www.ju-jitsu.sport/fileadmin/jjif/media/downloads/Rules/Contact/Rule_Book_Contact_JJ_2026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제근대5종연맹(UIPM)",
+    "sport": "근대5종",
+    "doc_type": "CompetitionRulesAndEquipmentRegulations",
+    "effective_date": "20250407",
+    "url": "https://www.uipmworld.org/sites/default/files/uipm_competition_rules_and_equipment_regulations.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계수영연맹(WorldAquatics)",
+    "sport": "수영",
+    "doc_type": "CompetitionRegulations",
+    "effective_date": "20260218",
+    "url": "https://resources.fina.org/fina/document/2026/02/18/e6815ecc-06d9-4f0b-98e9-4c441cf5e6a3/2026-02-18_World-Aquatics_CR-Final.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계조정연맹(WorldRowing)",
+    "sport": "조정",
+    "doc_type": "RulesOfRacing",
+    "effective_date": "20260413",
+    "url": "https://d2cx26qpfwuhvu.cloudfront.net/worldrowing/wp-content/uploads/2026/07/14073746/Overall-Classic-Rowing-Rules.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계요트연맹(WorldSailing)",
+    "sport": "요트",
+    "doc_type": "RacingRulesOfSailing",
+    "effective_date": "20260420",
+    "url": "https://www.sailing.ie/Portals/0/adam/Library/rPdhGraQFUC0MvkLoqBMQg/LinkOrDocument/2025-2028-RRS-with-Changes-and-Corrections.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제수상스키웨이크보드연맹(IWWF)",
+    "sport": "수상스키",
+    "doc_type": "WorldWaterskiRules",
+    "effective_date": "20260301",
+    "url": "http://www.iwsf.com/rules/2026/World%20Waterski%20Rules%202026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제빙상연맹(ISU)",
+    "sport": "빙상",
+    "doc_type": "SportsRulesSpeedSkating",
+    "effective_date": "20260601",
+    "url": "https://isu-d8g8b4b7ece7aphs.a03.azurefd.net/isudamcontainer/CMS/Corporate-Site/Governance/Isu-Regulations/2026-SS-Sports-Rules-1778490409-0932.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제스키스노보드연맹(FIS)",
+    "sport": "스키스노보드",
+    "doc_type": "ICRCrossCountry",
+    "effective_date": "20250701",
+    "url": "https://assets.fis-ski.com/f/252177/x/8d80ac5c93/icr-crosscountry-2025_clean.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제바이애슬론연맹(IBU)",
+    "sport": "바이애슬론",
+    "doc_type": "EventAndCompetitionRules",
+    "effective_date": "20250701",
+    "url": "https://assets.ctfassets.net/cz0vl36hcq0x/7mkQn1kQTB7VzlUZHAcuec/3193632d7b17912ec4a12fc321cecac3/Rules_2025_EN_cap03.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제봅슬레이스켈레톤연맹(IBSF)",
+    "sport": "봅슬레이스켈레톤",
+    "doc_type": "InternationalSkeletonRules",
+    "effective_date": "20260930",
+    "url": "https://www.ibsf.org/fileadmin/user_upload/Resources/Sports/Rules_Quotas/2026_2027/2026_International_Rules_SKELETON_01.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계철인3종연맹(WorldTriathlon)",
+    "sport": "철인3종",
+    "doc_type": "CompetitionRules",
+    "effective_date": "20251213",
+    "url": "https://www.triathlonquebec.org/wp-content/uploads/2026/03/World-Triathlon_Competition-Rules_2026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "영국왕립골프협회(R&A)",
+    "sport": "골프",
+    "doc_type": "RulesOfGolf",
+    "effective_date": "20230101",
+    "url": "https://assets.randa.org/c42c7bf4-dca7-00ea-4f2e-373223f80f76/48712d47-76dc-4fd3-add1-53972c021580/2023%20Rules%20of%20Golf.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제사격연맹(ISSF)",
+    "sport": "사격",
+    "doc_type": "OfficialStatutesRulesAndRegulations",
+    "effective_date": "20260101",
+    "url": "https://www.pzss.org.pl/assets/files/dokumenty/przepisy/kolegium-sedziow/issf/maj-2023/eng/issf-rule-book-2026-edition-2025-first-print-12-2025-effective-1-january-2026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제사이클연맹(UCI)",
+    "sport": "사이클",
+    "doc_type": "CyclingRegulationsPart1GeneralOrganisation",
+    "effective_date": "20250616",
+    "url": "https://assets.ctfassets.net/761l7gh5x5an/6a33MFg59CDEjJVGfN1eJB/4daa377ad55586e5f1126546f046f16a/1-GEN-20250616-E.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제사이클연맹(UCI)",
+    "sport": "사이클",
+    "doc_type": "CyclingRegulationsPart2RoadRaces",
+    "effective_date": "20250101",
+    "url": "https://assets.ctfassets.net/761l7gh5x5an/6FEzFHeA2oKMBGb5sdIvQ7/9ad8344aef0741a4fdaa85fcd0eab00d/2-ROA-20250101-E.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제체조연맹(FIG)",
+    "sport": "체조",
+    "doc_type": "TechnicalRegulations",
+    "effective_date": "20260501",
+    "url": "https://www.gymnastics.sport/publicdir/rules/files/en_1.1%20-%20Technical%20Regulations%202026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제승마연맹(FEI)",
+    "sport": "승마",
+    "doc_type": "GeneralRegulations",
+    "effective_date": "20260101",
+    "url": "https://inside.fei.org/sites/default/files/FEI%20General%20Regulations%20-Effective%201%20January2026%20-%20clean-Final.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제승마연맹(FEI)",
+    "sport": "승마",
+    "doc_type": "JumpingRules",
+    "effective_date": "20260101",
+    "url": "https://inside.fei.org/sites/default/files/FEI%20Jumping%20Rules%202026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제스포츠클라이밍연맹(IFSC)",
+    "sport": "산악",
+    "doc_type": "CompetitionRules",
+    "effective_date": "20260101",
+    "url": "https://images.ifsc-climbing.org/ifsc/image/private/t_q_good/prd/jaq7awz9jmqwpddwnbpr.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계롤러스포츠연맹(WorldSkate)",
+    "sport": "롤러스포츠",
+    "doc_type": "SpeedRulebook",
+    "effective_date": "20260101",
+    "url": "https://europe.worldskate.org/wp-content/uploads/WSE_Speed_Rulebook_2026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제볼링연맹(IBF)",
+    "sport": "볼링",
+    "doc_type": "StatutesAndPlayingRules",
+    "effective_date": "20250101",
+    "url": "https://bowling.sport/wp-content/uploads/2026/04/WB-Statutes-as-of-Sept-2019-Modified-2025.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제항공연맹(FAI)",
+    "sport": "패러글라이딩",
+    "doc_type": "SportingCodeSection7D",
+    "effective_date": "20250501",
+    "url": "https://naa.aero/wp-content/uploads/2025/05/sporting_code_s7_d_-_records_and_badges_2025.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계수중연맹(CMAS)",
+    "sport": "수중핀수영",
+    "doc_type": "FinswimmingRules",
+    "effective_date": "20240111",
+    "url": "https://www.cmas.org/media/pdf/CMAS%20Finswimming%20Rules_V2024_01_EN.pdf",
+    "language": "en",
+    "is_legacy_edition": true,
+    "legacy_note": "최신 개정판(2025/2026) 공식 직링크 PDF가 없어 구버전(2024년판)이 수록되어 있습니다. 최신 개정 사항은 CMAS 공식 사이트에서 확인하세요."
+  },
+  {
+    "org_name": "세계댄스스포츠연맹(WDSF)",
+    "sport": "댄스스포츠",
+    "doc_type": "CompetitionRules",
+    "effective_date": "20180901",
+    "url": "https://cdnb.worlddancesport.org/legacy-docs/competition/180904_WDSF%20Competition%20Rules_Final%20V2%20update%2001%2009%2018%20final.pdf",
+    "language": "en",
+    "is_legacy_edition": true,
+    "legacy_note": "최신 개정판(2026) 공식 직링크 PDF가 없어 구버전(2018년판)이 수록되어 있습니다. 최신 개정 사항은 WDSF 공식 사이트에서 확인하세요."
+  },
+  {
+    "org_name": "국제소프트테니스연맹(ISTF)",
+    "sport": "소프트테니스",
+    "doc_type": "RulesOfCompetition",
+    "effective_date": "20040101",
+    "url": "https://www.astf.asia/files/01_Rules_of_Competition_and_others.pdf",
+    "language": "en",
+    "is_legacy_edition": true,
+    "legacy_note": "최신 영문 개정판 공식 직링크 PDF가 없어 구버전(2004년판)이 수록되어 있습니다. 최신 개정 사항은 ISTF/ASTF 공식 사이트에서 확인하세요."
   }
 ]

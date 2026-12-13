@@ -128,6 +128,73 @@ ORG_ALIASES: dict[str, str] = {
     "세계양궁연맹": "세계양궁연맹(WorldArchery)",
     "fie": "국제펜싱연맹(FIE)",
     "국제펜싱연맹": "국제펜싱연맹(FIE)",
+    "ifab": "국제축구평의회(IFAB)",
+    "국제축구평의회": "국제축구평의회(IFAB)",
+    "ihf": "국제핸드볼연맹(IHF)",
+    "국제핸드볼연맹": "국제핸드볼연맹(IHF)",
+    "fih": "국제하키연맹(FIH)",
+    "국제하키연맹": "국제하키연맹(FIH)",
+    "worldrugby": "세계럭비연맹(WorldRugby)",
+    "세계럭비연맹": "세계럭비연맹(WorldRugby)",
+    "wbsc": "세계야구소프트볼연맹(WBSC)",
+    "세계야구소프트볼연맹": "세계야구소프트볼연맹(WBSC)",
+    "iihf": "국제아이스하키연맹(IIHF)",
+    "국제아이스하키연맹": "국제아이스하키연맹(IIHF)",
+    "worldcurling": "세계컬링연맹(WorldCurling)",
+    "세계컬링연맹": "세계컬링연맹(WorldCurling)",
+    "wsf": "세계스쿼시연맹(WSF)",
+    "세계스쿼시연맹": "세계스쿼시연맹(WSF)",
+    "wpa": "세계포켓볼협회(WPA)",
+    "세계포켓볼협회": "세계포켓볼협회(WPA)",
+    "ijf": "국제유도연맹(IJF)",
+    "국제유도연맹": "국제유도연맹(IJF)",
+    "uww": "세계레슬링연맹(UWW)",
+    "세계레슬링연맹": "세계레슬링연맹(UWW)",
+    "worldboxing": "세계복싱연맹(WorldBoxing)",
+    "세계복싱연맹": "세계복싱연맹(WorldBoxing)",
+    "wt": "세계태권도연맹(WT)",
+    "세계태권도연맹": "세계태권도연맹(WT)",
+    "fik": "국제검도연맹(FIK)",
+    "국제검도연맹": "국제검도연맹(FIK)",
+    "iwuf": "국제우슈연맹(IWUF)",
+    "국제우슈연맹": "국제우슈연맹(IWUF)",
+    "jjif": "국제주짓수연맹(JJIF)",
+    "국제주짓수연맹": "국제주짓수연맹(JJIF)",
+    "uipm": "국제근대5종연맹(UIPM)",
+    "국제근대5종연맹": "국제근대5종연맹(UIPM)",
+    "worldaquatics": "세계수영연맹(WorldAquatics)",
+    "fina": "세계수영연맹(WorldAquatics)",
+    "세계수영연맹": "세계수영연맹(WorldAquatics)",
+    "worldrowing": "세계조정연맹(WorldRowing)",
+    "세계조정연맹": "세계조정연맹(WorldRowing)",
+    "worldsailing": "세계요트연맹(WorldSailing)",
+    "세계요트연맹": "세계요트연맹(WorldSailing)",
+    "cmas": "세계수중연맹(CMAS)",
+    "세계수중연맹": "세계수중연맹(CMAS)",
+    "iwwf": "국제수상스키웨이크보드연맹(IWWF)",
+    "isu": "국제빙상연맹(ISU)",
+    "국제빙상연맹": "국제빙상연맹(ISU)",
+    "fis": "국제스키스노보드연맹(FIS)",
+    "국제스키연맹": "국제스키스노보드연맹(FIS)",
+    "ibu": "국제바이애슬론연맹(IBU)",
+    "ibsf": "국제봅슬레이스켈레톤연맹(IBSF)",
+    "worldtriathlon": "세계철인3종연맹(WorldTriathlon)",
+    "r&a": "영국왕립골프협회(R&A)",
+    "randa": "영국왕립골프협회(R&A)",
+    "issf": "국제사격연맹(ISSF)",
+    "국제사격연맹": "국제사격연맹(ISSF)",
+    "uci": "국제사이클연맹(UCI)",
+    "국제사이클연맹": "국제사이클연맹(UCI)",
+    "fig": "국제체조연맹(FIG)",
+    "국제체조연맹": "국제체조연맹(FIG)",
+    "fei": "국제승마연맹(FEI)",
+    "국제승마연맹": "국제승마연맹(FEI)",
+    "ifsc": "국제스포츠클라이밍연맹(IFSC)",
+    "worldskate": "세계롤러스포츠연맹(WorldSkate)",
+    "ibf": "국제볼링연맹(IBF)",
+    "istf": "국제소프트테니스연맹(ISTF)",
+    "wdsf": "세계댄스스포츠연맹(WDSF)",
+    "fai": "국제항공연맹(FAI)",
 }
 
 # 규정명 약칭 사전
@@ -494,7 +561,7 @@ def svc_list_available_regulations(
         total_matched = conn.execute(f"SELECT COUNT(*) FROM regulations {where_sql}", params).fetchone()[0]
         rows = conn.execute(
             f"""
-            SELECT org_name, doc_type, effective_date, category, article_count, annex_count, is_latest
+            SELECT org_name, doc_type, effective_date, category, article_count, annex_count, is_latest, legacy_warning
             FROM regulations
             {where_sql}
             ORDER BY org_name ASC, doc_type ASC, effective_date DESC
@@ -529,10 +596,12 @@ def svc_list_available_regulations(
 
         lines = [f"조건({scope_str}) 일치 규정 총 {total_matched}건 중 {len(rows)}건 표시:\n"]
         for r in rows:
-            latest_tag = "[최신]" if r["is_latest"] else "[구버전]"
+            legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
+            latest_tag = "[구버전 주의]" if legacy_warn else ("[최신]" if r["is_latest"] else "[구버전]")
+            warn_suffix = f" — 주의: {legacy_warn}" if legacy_warn else ""
             lines.append(
                 f"- {latest_tag}[{r['category']}] {r['org_name']} | {r['doc_type']} "
-                f"(시행일: {r['effective_date']}, 조항 {r['article_count']}개, 별표 {r['annex_count']}개)"
+                f"(시행일: {r['effective_date']}, 조항 {r['article_count']}개, 별표 {r['annex_count']}개){warn_suffix}"
             )
         if total_matched > len(rows):
             lines.append(f"\n(추가 {total_matched - len(rows)}건 생략 — keyword 인자로 좁히거나 limit={min(total_matched, MAX_LIST_LIMIT)} 지정)")
@@ -643,9 +712,11 @@ def svc_search_regulations(
         title_part = f"({r['article_title']})" if r["article_title"] else ""
         snippet, _ = _truncate_text(r["content"], SNIPPET_MAX_CHARS)
         wrapped = wrap_external_data(snippet)
+        legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
+        warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
         blocks.append(
             f"### {idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}\n"
-            f"{wrapped}\n"
+            f"{warn_line}{wrapped}\n"
         )
 
     top = rows[0]
@@ -806,9 +877,11 @@ def svc_get_exact_article(
         if truncated:
             any_truncated = True
         wrapped = wrap_external_data(body_text)
+        legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
+        warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
         parts.append(
             f"## [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}\n"
-            f"{wrapped}"
+            f"{warn_line}{wrapped}"
         )
 
     top = rows[0]
@@ -887,9 +960,11 @@ def svc_compare_provisions(
                 title_part = f"({r['article_title']})" if r["article_title"] else ""
                 excerpt, _ = _truncate_text(r["content"], COMPARE_EXCERPT_MAX_CHARS)
                 wrapped = wrap_external_data(excerpt)
+                legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
+                warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
                 sections.append(
                     f"### {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}\n"
-                    f"{wrapped}\n"
+                    f"{warn_line}{wrapped}\n"
                 )
 
     if found_orgs == 0:

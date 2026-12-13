@@ -41,6 +41,10 @@ COMPARE_EXCERPT_MAX_CHARS = 300
 ARTICLE_TRUNCATE_THRESHOLD = 1500
 ARTICLE_HEAD_CHARS = 900
 ARTICLE_TAIL_CHARS = 400
+MAX_FULL_ARTICLE_CHARS = 30000
+
+_FULLWIDTH_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
+_FALSE_JEONGGWAN_RE = re.compile(r"(?<![검조공지산인판확측행])정관(?!리)")
 
 # 서버 전용 다음 호출 안내 접두어 (외부 데이터에서는 무력화함)
 HINT_PREFIX = ">>> 다음:"
@@ -94,7 +98,10 @@ ORG_ALIASES: dict[str, str] = {
     "역도": "대한역도연맹",
     "사격": "대한사격연맹",
     "씨름": "대한씨름협회",
-    "자전거": "대한자전거연맹",
+    "자전거": "대한사이클연맹",
+    "자전거연맹": "대한사이클연맹",
+    "사이클": "대한사이클연맹",
+    "사이클연맹": "대한사이클연맹",
     "조정": "대한조정협회",
     "카누": "대한카누연맹",
     "컬링": "대한컬링연맹",
@@ -255,7 +262,7 @@ def _build_fts_query(query: str) -> str:
 
 def _normalize_article_num(article_num: str) -> list[str]:
     """조항/별표 번호 입력을 DB 저장 형식 후보 목록으로 정규화합니다."""
-    raw = article_num.strip()
+    raw = article_num.strip().translate(_FULLWIDTH_DIGITS)
     compact = re.sub(r"\s+", "", raw)
     candidates: list[str] = [raw, compact]
 
@@ -649,6 +656,34 @@ def svc_search_regulations(
     return ServiceResult(text="\n".join(blocks), is_error=False)
 
 
+def _match_doc_type_tier(norm_query: str, norm_doc: str) -> int | None:
+    """규정명 일치 우선순위(0: 완전일치, 1: 접미일치, 2: 안전 부분일치)를 반환합니다."""
+    if not norm_query or not norm_doc:
+        return None
+    if norm_doc == norm_query:
+        return 0
+    if norm_query == "정관":
+        if not _FALSE_JEONGGWAN_RE.search(norm_doc):
+            return None
+        return 1 if norm_doc.endswith("정관") else 2
+    if norm_doc.endswith(norm_query):
+        return 1
+    if norm_query in norm_doc:
+        return 2
+    return None
+
+
+def _cap_full_article(text: str) -> str:
+    """full=True 요청 시에도 응답 크기 상한(MAX_FULL_ARTICLE_CHARS)을 적용합니다."""
+    if len(text) <= MAX_FULL_ARTICLE_CHARS:
+        return text
+    omitted = len(text) - MAX_FULL_ARTICLE_CHARS
+    return (
+        text[:MAX_FULL_ARTICLE_CHARS].rstrip()
+        + f"\n\n...(이하 {omitted:,}자 생략 — 응답 크기 상한 {MAX_FULL_ARTICLE_CHARS:,}자 적용)"
+    )
+
+
 def svc_get_exact_article(
     org_name: str,
     doc_type: str,
@@ -670,77 +705,94 @@ def svc_get_exact_article(
     num_candidates = _normalize_article_num(article_num)
 
     with _connect(db_path) as conn:
-        placeholders = ",".join("?" for _ in num_candidates)
+        # 1) 단체 먼저 확정 (완전 일치 우선, 없으면 부분 일치)
+        org_rows = conn.execute(
+            "SELECT DISTINCT org_name FROM regulations WHERE org_name = ?",
+            [resolved_org],
+        ).fetchall()
+        if not org_rows:
+            org_rows = conn.execute(
+                "SELECT DISTINCT org_name FROM regulations WHERE org_name LIKE ? ORDER BY org_name ASC",
+                [f"%{resolved_org}%"],
+            ).fetchall()
+        if not org_rows:
+            suggestions = _suggest_orgs(conn, resolved_org)
+            hint = (
+                f'list_available_regulations(org_name="{suggestions[0]}") (유사 단체: {", ".join(suggestions)})'
+                if suggestions
+                else "list_available_regulations() 로 등록된 단체명을 확인하세요."
+            )
+            return _error_result("NOT_FOUND", f"단체 '{org_name}'을(를) 찾을 수 없습니다.", hint)
+
+        matched_orgs = [r["org_name"] for r in org_rows]
+        org_ph = ",".join("?" for _ in matched_orgs)
         latest_sql = "AND is_latest = 1" if only_latest else ""
-        sql = f"""
-            SELECT *
-            FROM articles
-            WHERE org_name LIKE ?
-              AND REPLACE(doc_type, ' ', '') LIKE ?
-              AND article_num IN ({placeholders})
-              {latest_sql}
-            ORDER BY effective_date DESC, id ASC
-            LIMIT 3
-        """
-        rows = conn.execute(
-            sql,
-            [f"%{resolved_org}%", f"%{resolved_doc}%", *num_candidates],
+
+        # 2) 해당 단체 내에서 규정명 먼저 확정 (완전일치 > 접미일치 > 안전 부분일치)
+        cand_regs = conn.execute(
+            f"""
+            SELECT id, org_name, doc_type, effective_date
+            FROM regulations
+            WHERE org_name IN ({org_ph}) {latest_sql}
+            ORDER BY effective_date DESC, id DESC
+            """,
+            matched_orgs,
         ).fetchall()
 
-        if not rows:
-            # 단계별 원인 진단: 단체명 -> 규정명 -> 조항번호 중 고칠 곳 하나만 짚기
-            org_match = conn.execute(
-                "SELECT DISTINCT org_name FROM regulations WHERE org_name LIKE ? LIMIT 1",
-                [f"%{resolved_org}%"],
-            ).fetchone()
-            if not org_match:
-                suggestions = _suggest_orgs(conn, resolved_org)
-                hint = (
-                    f'list_available_regulations(org_name="{suggestions[0]}") (유사 단체: {", ".join(suggestions)})'
-                    if suggestions
-                    else "list_available_regulations() 로 등록된 단체명을 확인하세요."
-                )
-                return _error_result("NOT_FOUND", f"단체 '{org_name}'을(를) 찾을 수 없습니다.", hint)
+        scored_regs: list[tuple[int, sqlite3.Row]] = []
+        for reg in cand_regs:
+            norm_doc = re.sub(r"\s+", "", reg["doc_type"])
+            tier = _match_doc_type_tier(resolved_doc, norm_doc)
+            if tier is not None:
+                scored_regs.append((tier, reg))
 
-            exact_org = org_match["org_name"]
-            doc_match = conn.execute(
-                """
-                SELECT doc_type FROM regulations
-                WHERE org_name = ? AND REPLACE(doc_type, ' ', '') LIKE ?
-                ORDER BY is_latest DESC, effective_date DESC LIMIT 1
-                """,
-                [exact_org, f"%{resolved_doc}%"],
-            ).fetchone()
-            if not doc_match:
-                sample_docs = [
-                    r["doc_type"]
-                    for r in conn.execute(
-                        "SELECT doc_type FROM regulations WHERE org_name = ? AND is_latest = 1 ORDER BY doc_type ASC LIMIT 5",
-                        [exact_org],
-                    ).fetchall()
-                ]
-                return _error_result(
-                    "NOT_FOUND",
-                    f"'{exact_org}'에서 규정 '{doc_type}'을(를) 찾을 수 없습니다. (보유 예시: {', '.join(sample_docs)})",
-                    f'list_available_regulations(org_name="{exact_org}") 로 정확한 규정명을 확인하세요.',
-                )
-
-            exact_doc = doc_match["doc_type"]
-            sample_nums = [
-                r["article_num"]
+        if not scored_regs:
+            exact_org = matched_orgs[0]
+            sample_docs = [
+                r["doc_type"]
                 for r in conn.execute(
-                    """
-                    SELECT article_num FROM articles
-                    WHERE org_name = ? AND doc_type = ? AND is_latest = 1
-                    ORDER BY id ASC LIMIT 8
-                    """,
-                    [exact_org, exact_doc],
+                    "SELECT doc_type FROM regulations WHERE org_name = ? AND is_latest = 1 ORDER BY doc_type ASC LIMIT 5",
+                    [exact_org],
                 ).fetchall()
             ]
             return _error_result(
                 "NOT_FOUND",
-                f"'{exact_org} {exact_doc}'에서 '{article_num}'을(를) 찾을 수 없습니다. (일부 조항 예시: {', '.join(sample_nums)})",
-                f'search_regulations(query="{article_num}", org_name="{exact_org}") 로 관련 조항을 검색하세요.',
+                f"'{exact_org}'에서 규정 '{doc_type}'을(를) 찾을 수 없습니다. (보유 예시: {', '.join(sample_docs)})",
+                f'list_available_regulations(org_name="{exact_org}") 로 정확한 규정명을 확인하세요.',
+            )
+
+        best_tier = min(t for t, _ in scored_regs)
+        best_regs = [reg for t, reg in scored_regs if t == best_tier]
+        reg_ids = [reg["id"] for reg in best_regs]
+
+        # 3) 확정된 규정 내에서만 조항 번호 조회 (다른 규정으로 오탐 폴백 차단)
+        reg_ph = ",".join("?" for _ in reg_ids)
+        num_ph = ",".join("?" for _ in num_candidates)
+        rows = conn.execute(
+            f"""
+            SELECT *
+            FROM articles
+            WHERE regulation_id IN ({reg_ph})
+              AND article_num IN ({num_ph})
+            ORDER BY effective_date DESC, id ASC
+            LIMIT 3
+            """,
+            [*reg_ids, *num_candidates],
+        ).fetchall()
+
+        if not rows:
+            primary_reg = best_regs[0]
+            sample_nums = [
+                r["article_num"]
+                for r in conn.execute(
+                    "SELECT article_num FROM articles WHERE regulation_id = ? ORDER BY id ASC LIMIT 8",
+                    [primary_reg["id"]],
+                ).fetchall()
+            ]
+            return _error_result(
+                "NOT_FOUND",
+                f"'{primary_reg['org_name']} {primary_reg['doc_type']}'에서 '{article_num}'을(를) 찾을 수 없습니다. (일부 조항 예시: {', '.join(sample_nums)})",
+                f'search_regulations(query="{article_num}", org_name="{primary_reg["org_name"]}") 로 관련 조항을 검색하세요.',
             )
 
     parts: list[str] = []
@@ -748,7 +800,7 @@ def svc_get_exact_article(
     for r in rows:
         title_part = f"({r['article_title']})" if r["article_title"] else ""
         if full:
-            body_text, truncated = r["content"], False
+            body_text, truncated = _cap_full_article(r["content"]), False
         else:
             body_text, truncated = _truncate_article_smart(r["content"])
         if truncated:

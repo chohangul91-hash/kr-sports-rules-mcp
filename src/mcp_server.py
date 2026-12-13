@@ -347,7 +347,7 @@ def main() -> None:
     _ensure_db_decompressed()
     transport = os.environ.get("MCP_TRANSPORT", "streamable-http").strip().lower()
     host = os.environ.get("MCP_HOST", "0.0.0.0").strip()
-    port = int(os.environ.get("MCP_PORT") or os.environ.get("PORT") or "8000")
+    port = int(os.environ.get("PORT") or os.environ.get("MCP_PORT") or "8000")
 
     if transport == "stdio":
         mcp.run(transport="stdio")

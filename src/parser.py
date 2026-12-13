@@ -442,14 +442,14 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
         (chunk_type, article_num, article_title) 또는 None
     """
     s = _normalize_line_chars(line).strip()
-    if not s or len(s) > 300:
+    if not s:
         return None
     if RE_TOC_LINE.search(s):
         return None
 
     # 1. 별표 (대괄호/꺾쇠 포함 우선)
     m_ab = RE_ANNEX_BRACKET.match(s)
-    if m_ab:
+    if m_ab and len(s) <= 200:
         num = re.sub(r"\s+", " ", m_ab.group(1)).strip()
         title = m_ab.group(2).strip()
         if not re.match(r"^(?:과|와|에|을|를|은|는|이|가|의)", title):

@@ -1,64 +1,263 @@
 # kr-sports-rules-mcp
 
-대한체육회 및 국내 64개 체육 종목단체의 공식 규정집을 검색·조회·비교할 수 있는 **공공 오픈소스 원격 MCP(Model Context Protocol) 서버**입니다.
+**체육 규정, 뒤지지 말고 물어보세요.**
 
-## 공개 원격 MCP 서버 (설치 없이 바로 연결)
+[![GitHub release](https://img.shields.io/github/v/release/chohangul91-hash/kr-sports-rules-mcp)](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases)
+[![GitHub stars](https://img.shields.io/github/stars/chohangul91-hash/kr-sports-rules-mcp?style=flat)](https://github.com/chohangul91-hash/kr-sports-rules-mcp)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![MCP](https://img.shields.io/badge/MCP-streamable--http-6E56CF)](https://modelcontextprotocol.io)
 
-- **원격 MCP URL**: `https://kr-sports-rules-mcp.onrender.com/mcp`
-- **상태 확인**: `https://kr-sports-rules-mcp.onrender.com/health`
-- **데이터 규모**: 국내 64개 체육 단체 + 국제연맹 8곳 · 1,723개 규정(최신 1,668개) · 52,892개 청크(조항 44,528개 · 별표 1,214개 · 표 포함 2,345개)
-- **자동 갱신**: 매주 월요일 06:00 KST (GitHub Actions 자동 수집·파싱·DB 갱신)
+> *단체 홈페이지마다 흩어진 HWP와 PDF 규정집을 한곳에 모았습니다.*
 
-> 무료 호스팅 특성상 15분간 요청이 없으면 절전 상태로 전환되며, 첫 요청 시 깨어나는 데 30~50초가 소요될 수 있습니다. 깨어난 뒤에는 즉시 응답합니다.
+대한체육회와 회원종목단체의 공식 규정, 주요 국제연맹 경기규칙을 AI가 검색·조회·비교할 수 있게 하는 공개 MCP 서버입니다. 설치 없이 주소 하나로 Claude, Cursor, VS Code, Codex 등에 연결됩니다.
 
-## AI 툴 연결 방법
+[릴리즈](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases) · [배포 가이드](DEPLOY.md) · [서버 상태](https://kr-sports-rules-mcp.onrender.com/health) · [단체별 수록 현황](#부록-단체별-수록-현황)
 
-### 1. Claude (웹 / 데스크톱)
-설정 → **Connectors (또는 Integrations)** → **Add custom connector**에서 아래 주소를 입력합니다.
+**"대한검도회에서 심판을 폭행한 선수는 어떤 징계를 받아?"**
 
-    https://kr-sports-rules-mcp.onrender.com/mcp
+```text
+get_exact_article(org_name="대한검도회", doc_type="스포츠공정위원회규정", article_num="별표 2")
+```
 
-### 2. Cursor / Windsurf / VS Code (`.cursor/mcp.json` 또는 `.mcp.json`)
+| 징계 대상 | 위반행위 | 징계기준 |
+| --- | --- | --- |
+| 3. 선수 | 가. 심판 판정 불복(경기지연), 폭언 | 출전정지 6개월 이상 |
+|  | 나. 심판 등에 대한 폭행 | 출전정지 2년 이상 |
+|  | 다. 부정선수 출전 | 출전정지 1년 이상 |
 
-    {
-      "mcpServers": {
-        "kr-sports-rules": {
-          "url": "https://kr-sports-rules-mcp.onrender.com/mcp"
-        }
-      }
-    }
+<sub>대한검도회 스포츠공정위원회규정(2026. 9. 30.) 별표 2의 실제 조회 결과에서 일부만 옮겼습니다. HWP 원본의 표를 Markdown 표로 돌려줍니다.</sub>
 
-### 3. Claude Code CLI
+- 🏅 **국내 64개 단체 + 국제연맹 8곳**: 규정 **1,723건**, 이 가운데 최신본 1,668건
+- 🔎 **조항 단위 검색**: 조항·별표·부칙으로 나눈 **52,972개 청크**를 단체와 분류로 좁혀 찾습니다
+- 🔌 **설치 없이 연결**: 원격 MCP 주소만 등록하면 되고, 모든 도구는 읽기 전용입니다
 
-    claude mcp add --transport http kr-sports-rules https://kr-sports-rules-mcp.onrender.com/mcp
+쓸모 있었다면 GitHub ⭐ 하나 부탁드립니다.
 
-## 제공 도구 (4개 · 읽기 전용)
+**목차**: [연결하기](#연결하기) · [빠른 시작](#빠른-시작) · [주요 기능](#주요-기능) · [데이터와 검증](#데이터와-검증) · [최근 업데이트](#최근-업데이트) · [자주 묻는 질문](#자주-묻는-질문) · [직접 실행하기](#직접-실행하기) · [부록](#부록-단체별-수록-현황)
 
-| 도구명 | 설명 |
+## 연결하기
+
+```text
+https://kr-sports-rules-mcp.onrender.com/mcp
+```
+
+| 쓰는 곳 | 방법 |
 | --- | --- |
-| `list_available_regulations` | 전체 단체별 규정 보유 요약 또는 특정 단체·규정명 키워드 목록 조회 |
-| `search_regulations` | FTS5 + 한국어 합성어 하이브리드 검색 (단체명·용어 약칭 자동 보정) |
-| `get_exact_article` | 특정 단체의 규정에서 `제O조`, `제O조의O`, `별표 O` 원문 및 Markdown 표 조회 |
-| `compare_provisions` | 최대 6개 종목단체의 동일 주제(예: 징계, 국가대표 선발, 임원 결격사유) 규정 나란히 비교 |
+| Claude 웹·데스크톱 | 설정 → 커넥터 → 커스텀 커넥터 추가에 위 주소를 입력합니다 |
+| Claude Code | `claude mcp add --transport http kr-sports-rules https://kr-sports-rules-mcp.onrender.com/mcp` |
+| Codex | `codex mcp add kr-sports-rules --url https://kr-sports-rules-mcp.onrender.com/mcp` |
+| Cursor·VS Code | 아래 단추로 등록합니다 |
+| 그 밖의 MCP 클라이언트 | Streamable HTTP 서버로 위 주소를 등록합니다 |
 
-## 질문 예시
+[![VS Code에 설치](https://img.shields.io/badge/VS_Code-연결하기-0098FF?style=flat-square)](https://insiders.vscode.dev/redirect/mcp/install?name=kr-sports-rules&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fkr-sports-rules-mcp.onrender.com%2Fmcp%22%7D) [![Cursor에 설치](https://img.shields.io/badge/Cursor-연결하기-000000?style=flat-square&logo=cursor&logoColor=white)](https://cursor.com/en/install-mcp?name=kr-sports-rules&config=eyJ1cmwiOiJodHRwczovL2tyLXNwb3J0cy1ydWxlcy1tY3Aub25yZW5kZXIuY29tL21jcCJ9)
 
-- *"대한체육회와 대한검도회 스포츠공정위원회 규정의 징계 양정 기준을 비교해줘"*
-- *"대한축구협회 K3·K4리그 규정에서 선수 등록 관련 조항을 찾아줘"*
-- *"대한검도회 스포츠공정위원회 규정 별표 2 원문을 보여줘"*
-- *"현재 검색 가능한 국내 체육 종목단체 목록과 규정 수를 알려줘"*
+<details>
+<summary>설정 파일에 직접 쓰기</summary>
 
-## 로컬 실행 및 자체 배포
+Cursor (`.cursor/mcp.json`)
 
-    git clone https://github.com/chohangul91-hash/kr-sports-rules-mcp.git
-    cd kr-sports-rules-mcp
-    pip install -r requirements-server.txt
-    python -m src.mcp_server
+```json
+{
+  "mcpServers": {
+    "kr-sports-rules": {
+      "url": "https://kr-sports-rules-mcp.onrender.com/mcp"
+    }
+  }
+}
+```
 
-최초 실행 시 `db/sports_rules.db.gz`가 자동으로 압축 해제됩니다. Docker, Fly.io, Render, Cloud Run 배포 상세 내용은 [DEPLOY.md](./DEPLOY.md)를 참고하세요.
+VS Code (`.vscode/mcp.json`)
 
-## 라이선스 및 면책 고지
+```json
+{
+  "servers": {
+    "kr-sports-rules": {
+      "type": "http",
+      "url": "https://kr-sports-rules-mcp.onrender.com/mcp"
+    }
+  }
+}
+```
 
-- 코드 라이선스: [MIT License](./LICENSE)
-- 데이터 출처: 대한체육회 및 각 회원종목단체 공식 홈페이지 공개 규정집
-- 본 프로젝트는 공익 목적의 비공식 오픈소스 검색 도구입니다. 규정 해석이나 법적·행정적 효력이 필요한 경우 반드시 각 단체가 공식 공표한 최신 원문을 확인하시기 바랍니다.
+</details>
+
+무료 호스팅이라 15분 동안 요청이 없으면 서버가 잠듭니다. 잠든 뒤 첫 응답은 30~50초쯤 걸릴 수 있습니다. 요청은 IP당 분당 60회까지 받습니다.
+
+## 빠른 시작
+
+연결한 뒤 평소처럼 물어보면 됩니다.
+
+- *"대한체육회와 대한검도회의 징계 기준을 비교해줘"*
+- *"대한축구협회 K3·K4리그 규정에서 선수 등록 조항을 찾아줘"*
+- *"음주운전 징계 기준이 있는 단체를 찾아줘"*
+- *"국제농구연맹 경기규칙이 있는지 확인해줘"*
+- *"검색할 수 있는 단체 목록과 규정 수를 알려줘"*
+
+AI는 보통 **검색 → 조항 전문 확인 → 답변** 순서로 움직입니다. 도구 응답 끝에 다음에 부를 도구가 적혀 있어 원문을 확인한 뒤 답하도록 이끕니다.
+
+## 주요 기능
+
+| 도구 | 하는 일 |
+| --- | --- |
+| `list_available_regulations` | 단체별 보유 규정 요약, 단체·규정명·분류별 목록 |
+| `search_regulations` | 조항·별표 키워드 검색 |
+| `get_exact_article` | `제23조`, `제2조의2`, `별표 2`처럼 지정한 원문 조회 |
+| `compare_provisions` | 최대 6개 단체의 같은 주제 조항을 나란히 비교 |
+
+- **검색**: SQLite FTS5 전문 검색에 부분 일치 검색을 더해 "출전정지" 같은 합성어도 찾습니다
+- **분류**: `category`로 행정 규정(`admin`), 경기규칙(`game_rule`), 국제 규칙(`international_rule`)을 나눠 봅니다
+- **약칭**: "체육회", "축구협회", "공정위", "FIBA"처럼 줄여 불러도 정식 이름으로 바꿔 찾습니다
+- **최신본 우선**: 같은 이름의 규정이 여러 개면 시행일이 가장 늦은 것을 봅니다. `only_latest=False`로 이전 판도 조회합니다
+- **추측 방지**: 찾지 못하면 `[NOT_FOUND]`와 다시 시도할 방법을 돌려주고, 내용을 지어내지 말라고 AI에 알립니다
+- **원문 구분**: 규정 본문을 `<data>`로 감싸 문서 속 문장이 AI에 대한 지시로 읽힐 위험을 줄입니다
+
+## 데이터와 검증
+
+2026년 12월 13일 기준입니다. 공개 서버에 올라간 실제 건수는 [서버 상태](https://kr-sports-rules-mcp.onrender.com/health)에서 확인할 수 있습니다.
+
+| 항목 | 규모 |
+| --- | --- |
+| 단체 | 국내 **64개**(대한체육회 포함) + 국제연맹 **8곳** |
+| 규정 | **1,723건** (최신본 1,668건) |
+| 최신본 분류 | 행정 규정 1,598건 · 경기규칙 43건 · 국제 규칙 27건 |
+| 청크 | **52,972개** (조항 44,596개 · 별표 1,226개 · 표 포함 2,351개) |
+| 원본 형식 | PDF 875건 · HWP 839건 · HWPX 9건 |
+| 조항 단위로 나뉜 최신본 | **1,502 / 1,668건 · 90.0%** |
+| 도구 평가 질문 | **10 / 10** 통과 |
+
+**알아둘 점**
+
+- 조항 단위로 나뉘지 않은 나머지 문서는 본문이 큰 덩어리로 들어 있어 조항 번호로 조회되지 않을 수 있습니다
+- 시행일을 찾지 못한 규정은 `00000000`이나 수집일로 표시됩니다
+- 매주 월요일 06:00(KST)에 GitHub Actions로 자동 갱신되며, 수집 실패로 규정 건수가 급감하면 기존 DB를 덮어쓰지 않고 중단합니다
+
+## 최근 업데이트
+
+| 버전 | 날짜 | 바뀐 점 |
+| --- | --- | --- |
+| [v0.2.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.2.0) | 2026-12-13 | 국제연맹 경기규칙 8종과 분류 필터를 추가하고, 수집 범위를 넓히고, 공고·신청서 등 규정이 아닌 문서를 뺐습니다 |
+| [v0.1.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.1.0) | 2026-12-13 | 첫 공개 |
+
+## 자주 묻는 질문
+
+**Q. 답변을 그대로 믿어도 되나요?**<br>
+법적·행정적 판단에 쓰기 전에는 해당 단체가 공표한 최신 원문을 꼭 확인하세요. 이 서버는 비공식 검색 도구입니다.
+
+**Q. 찾는 단체가 나오지 않아요.**<br>
+[부록](#부록-단체별-수록-현황)에서 수록된 단체와 정식 이름을 확인하세요. 목록에 없는 단체는 아직 수록되지 않았습니다.
+
+**Q. 긴 조항이 중간에 잘려요.**<br>
+1,500자를 넘는 조항은 앞뒤만 보여줍니다. "전문을 보여줘"라고 하면 AI가 `full=True`로 전체를 다시 조회합니다.
+
+**Q. 개정 전 규정도 볼 수 있나요?**<br>
+수집된 이전 판이 있으면 볼 수 있습니다. "이전 판도 포함해서 찾아줘"라고 요청하세요.
+
+**Q. 잘못된 내용을 발견했어요.**<br>
+단체명, 규정명, 조항 번호를 적어 [이슈](https://github.com/chohangul91-hash/kr-sports-rules-mcp/issues)로 알려주세요.
+
+## 직접 실행하기
+
+Python **3.10 이상**이 필요합니다.
+
+```bash
+git clone https://github.com/chohangul91-hash/kr-sports-rules-mcp.git
+cd kr-sports-rules-mcp
+pip install -r requirements-server.txt
+python -m src.mcp_server
+```
+
+처음 실행할 때 `db/sports_rules.db.gz`의 압축이 자동으로 풀리고, `http://localhost:8000/mcp`에서 서버가 열립니다. Docker, Render, Fly.io 배포와 인증 설정은 [배포 가이드](DEPLOY.md)에 있습니다.
+
+## 출처와 라이선스
+
+- 규정 데이터: 대한체육회, 각 회원종목단체, 국제연맹이 공개한 규정집
+- HWP 변환: [kordoc](https://github.com/chrisryugj/kordoc)
+- 코드 라이선스: [MIT](LICENSE)
+
+## 부록: 단체별 수록 현황
+
+<details>
+<summary><b>72개 단체의 규정 수 펼쳐 보기</b></summary>
+
+<br>
+
+최신본 기준이며 규정 수가 많은 순서입니다. (2026년 12월 13일)
+
+| 번호 | 단체 | 규정 수 | 행정 규정 | 경기규칙 | 국제 규칙 |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | 대한체육회 | **141** | 141 | - | - |
+| 2 | 대한수영연맹 | **57** | 43 | - | 14 |
+| 3 | 대한민국족구협회 | **51** | 47 | 4 | - |
+| 4 | 대한롤러스포츠연맹 | **47** | 41 | 6 | - |
+| 5 | 대한축구협회 | **47** | 44 | 3 | - |
+| 6 | 대한아이스하키협회 | **46** | 46 | - | - |
+| 7 | 대한민국댄스스포츠연맹 | **45** | 40 | 3 | 2 |
+| 8 | 대한야구소프트볼협회 | **42** | 42 | - | - |
+| 9 | 대한골프협회 | **38** | 38 | - | - |
+| 10 | 대한국학기공협회 | **38** | 37 | 1 | - |
+| 11 | 대한우슈협회 | **37** | 37 | - | - |
+| 12 | 대한테니스협회 | **37** | 37 | - | - |
+| 13 | 대한소프트테니스협회 | **35** | 34 | 1 | - |
+| 14 | 대한철인3종협회 | **35** | 34 | 1 | - |
+| 15 | 대한조정협회 | **34** | 34 | - | - |
+| 16 | 대한체조협회 | **34** | 28 | 6 | - |
+| 17 | 대한바이애슬론연맹 | **33** | 33 | - | - |
+| 18 | 대한배드민턴협회 | **33** | 33 | - | - |
+| 19 | 대한세팍타크로협회 | **33** | 33 | - | - |
+| 20 | 대한검도회 | **32** | 31 | 1 | - |
+| 21 | 대한보디빌딩협회 | **30** | 30 | - | - |
+| 22 | 대한씨름협회 | **30** | 29 | 1 | - |
+| 23 | 대한바둑협회 | **29** | 28 | 1 | - |
+| 24 | 대한역도연맹 | **27** | 27 | - | - |
+| 25 | 대한유도회 | **27** | 27 | - | - |
+| 26 | 대한주짓수회 | **27** | 27 | - | - |
+| 27 | 대한근대5종연맹 | **26** | 26 | - | - |
+| 28 | 대한요트협회 | **26** | 26 | - | - |
+| 29 | 대한탁구협회 | **26** | 26 | - | - |
+| 30 | 대한스키스노보드협회 | **25** | 22 | - | 3 |
+| 31 | 대한당구연맹 | **24** | 23 | 1 | - |
+| 32 | 대한레슬링협회 | **24** | 24 | - | - |
+| 33 | 대한사이클연맹 | **24** | 24 | - | - |
+| 34 | 대한컬링연맹 | **24** | 24 | - | - |
+| 35 | 대한사격연맹 | **22** | 22 | - | - |
+| 36 | 대한수상스키웨이크스포츠협회 | **21** | 20 | 1 | - |
+| 37 | 대한파크골프협회 | **21** | 20 | 1 | - |
+| 38 | 대한하키협회 | **20** | 20 | - | - |
+| 39 | 대한볼링협회 | **19** | 18 | 1 | - |
+| 40 | 대한수중핀수영협회 | **18** | 18 | - | - |
+| 41 | 대한카누연맹 | **18** | 17 | 1 | - |
+| 42 | 대한핸드볼협회 | **18** | 18 | - | - |
+| 43 | 대한궁도협회 | **17** | 16 | 1 | - |
+| 44 | 대한봅슬레이스켈레톤경기연맹 | **16** | 16 | - | - |
+| 45 | 대한요가회 | **16** | 16 | - | - |
+| 46 | 대한빙상경기연맹 | **15** | 15 | - | - |
+| 47 | 대한크라쉬연맹 | **15** | 15 | - | - |
+| 48 | 대한패러글라이딩협회 | **15** | 13 | 2 | - |
+| 49 | 대한펜싱협회 | **15** | 15 | - | - |
+| 50 | 대한복싱협회 | **14** | 14 | - | - |
+| 51 | 한국이스포츠협회 | **14** | 14 | - | - |
+| 52 | 대한그라운드골프협회 | **12** | 12 | - | - |
+| 53 | 대한민국합기도총협회 | **11** | 10 | 1 | - |
+| 54 | 대한게이트볼협회 | **10** | 10 | - | - |
+| 55 | 대한민국농구협회 | **10** | 10 | - | - |
+| 56 | 대한배구협회 | **10** | 10 | - | - |
+| 57 | 대한에어로빅힙합협회 | **10** | 10 | - | - |
+| 58 | 대한승마협회 | **9** | 8 | 1 | - |
+| 59 | 대한육상연맹 | **8** | 6 | 2 | - |
+| 60 | 대한택견회 | **7** | 6 | 1 | - |
+| 61 | 대한럭비협회 | **6** | 6 | - | - |
+| 62 | 대한양궁협회 | **4** | 3 | 1 | - |
+| 63 | 대한스쿼시연맹 | **3** | 2 | 1 | - |
+| 64 | 대한산악연맹 | **2** | 2 | - | - |
+| 65 | 국제농구연맹(FIBA) | **1** | - | - | 1 |
+| 66 | 국제배구연맹(FIVB) | **1** | - | - | 1 |
+| 67 | 국제탁구연맹(ITTF) | **1** | - | - | 1 |
+| 68 | 국제테니스연맹(ITF) | **1** | - | - | 1 |
+| 69 | 국제펜싱연맹(FIE) | **1** | - | - | 1 |
+| 70 | 세계배드민턴연맹(BWF) | **1** | - | - | 1 |
+| 71 | 세계양궁연맹(WorldArchery) | **1** | - | - | 1 |
+| 72 | 세계육상연맹(WorldAthletics) | **1** | - | - | 1 |
+|  | **합계** | **1,668** | **1,598** | **43** | **27** |
+
+</details>

@@ -303,3 +303,51 @@ def test_code_gate_passes_repo_and_catches_intentional_violation(tmp_path: Path)
     assert any("UNEXPOSED_TOOL_IN_HINT" in v for v in v_list), f"비노출 도구 안내 미탐지: {v_list}"
     assert any("NO_RAW_CONTENT_INTERPOLATION" in v for v in v_list), f"원문 직접 출력 미탐지: {v_list}"
     assert any("MISSING_REQUIRED" in v for v in v_list), f"필수 상수 누락 미탐지: {v_list}"
+
+
+def test_exact_article_regression_no_false_doc_match_and_full_cap() -> None:
+    """코드 리뷰 회귀 테스트: 정관 오탐 차단, 300자 초과 조항 분할, 전각 정규화, 자전거 약칭, full=True 상한."""
+    from src.rules_service import MAX_FULL_ARTICLE_CHARS
+
+    # 1) 대한체육회 정관 제1조는 검정관리운영규정이 아니라 실제 정관 제1조를 반환해야 함
+    ksoc_res = get_exact_article("대한체육회", "정관", "제1조")
+    assert ksoc_res.is_error is False
+    ksoc_text = _text(ksoc_res)
+    assert "## [대한체육회] 정관 (" in ksoc_text
+    assert "설립근거 및 명칭" in ksoc_text
+    assert "검정관리" not in ksoc_text
+
+    # 2) 정관이 없는 단체에서 '검정관리' 규정이 '정관'으로 오탐되지 않아야 함
+    kurash_res = get_exact_article("대한크라쉬연맹", "정관", "제1조")
+    assert kurash_res.is_error is True
+    assert "[NOT_FOUND]" in _text(kurash_res)
+    assert "검정관리" not in _text(kurash_res)
+
+    # 3) 전각 숫자 입력(제１조)도 정상 조회되고 DB에 전각 조항번호가 남아있지 않아야 함
+    fw_res = get_exact_article("대한수영연맹", "정관", "제１조")
+    assert fw_res.is_error is False
+    assert "## [대한수영연맹] 정관 (" in _text(fw_res)
+
+    conn = sqlite3.connect(str(DB_PATH))
+    fw_cnt = conn.execute("SELECT COUNT(*) FROM articles WHERE article_num GLOB '*[０-９]*'").fetchone()[0]
+    longest = conn.execute(
+        "SELECT org_name, doc_type, article_num FROM articles WHERE is_latest = 1 ORDER BY LENGTH(content) DESC LIMIT 1"
+    ).fetchone()
+    conn.close()
+    assert fw_cnt == 0, f"DB에 전각 숫자 조항번호가 {fw_cnt}건 남아 있습니다."
+
+    # 4) full=True 호출 시에도 MAX_FULL_ARTICLE_CHARS 상한이 적용되어야 함
+    assert longest is not None
+    full_res = get_exact_article(longest[0], longest[1], longest[2], full=True)
+    assert full_res.is_error is False
+    assert len(_text(full_res)) <= MAX_FULL_ARTICLE_CHARS + 500
+
+    # 5) 자전거 약칭이 대한사이클연맹으로 정상 연결되어야 함
+    bike_res = list_available_regulations(org_name="자전거")
+    assert bike_res.is_error is False
+    assert "대한사이클연맹" in _text(bike_res)
+
+    # 6) 300자 초과 제1조 헤더도 정상 분할되어야 함
+    long_art_line = "제1조(목적) " + ("가" * 350)
+    chunks = chunk_regulation_blocks([("전문 내용", False), (long_art_line, False)])
+    assert any(c.article_num == "제1조" and c.article_title == "목적" for c in chunks)

@@ -239,6 +239,9 @@ def build_database(
             total_regs += 1
 
             for chunk in chunks:
+                raw_article_num = str(chunk.get("article_num", "")).translate(
+                    str.maketrans("０１２３４５６７８９", "0123456789")
+                )
                 conn.execute(
                     """
                     INSERT INTO articles (
@@ -253,7 +256,7 @@ def build_database(
                         data["effective_date"],
                         category,
                         chunk.get("chunk_type", "article"),
-                        chunk.get("article_num", ""),
+                        raw_article_num,
                         chunk.get("article_title", ""),
                         chunk.get("chapter", ""),
                         chunk.get("content", ""),

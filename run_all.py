@@ -22,7 +22,12 @@ def main() -> None:
 
     intl_results = crawl_international_rules()
     for r in intl_results:
-        logger.info("  [IF:%s] %s | %s (%d bytes)", r["status"], r["org_name"], r["filename"], r["size_bytes"])
+        logger.info(
+            "  [IF:%s] %s (%d bytes)",
+            r.get("status", "unknown"),
+            r.get("file", ""),
+            int(r.get("size", 0)),
+        )
 
     logger.info("2/3. 규정 문서 파싱 시작")
     parsed_results = parse_all_raw_docs()

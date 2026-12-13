@@ -33,8 +33,41 @@ jobs:
           python -m playwright install chromium
           npm install -g kordoc
 
+      - name: Record baseline regulation count before crawl
+        run: |
+          python - <<'PY'
+          import gzip, os, shutil, sqlite3, tempfile
+          prev_count = 0
+          if os.path.exists("db/sports_rules.db.gz"):
+              with tempfile.NamedTemporaryFile(suffix=".db") as tmp:
+                  with gzip.open("db/sports_rules.db.gz", "rb") as src:
+                      shutil.copyfileobj(src, tmp)
+                  tmp.flush()
+                  conn = sqlite3.connect(tmp.name)
+                  prev_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
+                  conn.close()
+          print(f"Baseline latest regulations: {prev_count}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
+              env_f.write(f"PREV_LATEST_COUNT={prev_count}\n")
+          PY
+
       - name: Run crawl -> parse -> DB rebuild pipeline
         run: python run_all.py
+
+      - name: Verify DB did not shrink unexpectedly
+        run: |
+          python - <<'PY'
+          import os, sqlite3, sys
+          prev_count = int(os.environ.get("PREV_LATEST_COUNT", "0"))
+          conn = sqlite3.connect("db/sports_rules.db")
+          new_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
+          conn.close()
+          min_allowed = max(int(prev_count * 0.85), 1000 if prev_count >= 1000 else 0)
+          print(f"DB shrink guard: prev={prev_count}, new={new_count}, min_allowed={min_allowed}")
+          if prev_count > 0 and new_count < min_allowed:
+              print(f"ERROR: Latest regulation count dropped too sharply ({prev_count} -> {new_count}). Aborting update.", file=sys.stderr)
+              sys.exit(1)
+          PY
 
       - name: Compress SQLite DB for GitHub distribution
         run: python -c "import gzip, shutil; shutil.copyfileobj(open('db/sports_rules.db','rb'), gzip.open('db/sports_rules.db.gz','wb', compresslevel=6))"

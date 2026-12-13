@@ -7,5 +7,7 @@ raw_docs/
 parsed_json/
 db/converted_hwpx/
 db/sports_rules.db
+db/sports_rules.db.gz
+db/sports_rules.db.gz.sha256
 scripts/pdf_vision_extract
 .DS_Store

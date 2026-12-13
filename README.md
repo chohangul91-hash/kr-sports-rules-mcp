@@ -139,6 +139,7 @@ AI는 보통 **검색 → 조항 전문 확인 → 답변** 순서로 움직입�
 
 | 버전 | 날짜 | 바뀐 점 |
 | --- | --- | --- |
+| [v0.5.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.5.0) | 2026-12-13 | 58MB SQLite DB 압축본을 Git 저장소에서 분리해 GitHub Releases(`db-latest`) 자산으로 이관하고, 서버 최초 실행·Docker 빌드 시 자동 다운로드(`SPORTS_RULES_DB_URL`) 및 주간 Actions 릴리즈 자동 갱신 파이프라인을 구축했습니다 |
 | [v0.4.3](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.4.3) | 2026-12-13 | 한국도핑방지위원회(KADA) 규정 및 국제표준 14건(한국도핑방지규정·프로스포츠도핑방지규정·치료목적사용면책·금지목록 등)을 추가해 총 149개 단체·80,228개 청크로 확대했습니다 |
 | [v0.4.2](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.4.2) | 2026-12-13 | 대한태권도협회·대한카바디협회·대한치어리딩협회·대한체스연맹과 세계반도핑기구(WADA)·국제루지연맹(FIL)·국제서핑협회(ISA) 등 7개 단체를 추가해 총 148개 단체로 확대하고, 스캔 PDF OCR 캐시(0청크 최신본 0건)와 본문 있는 최신본 우선 태깅을 적용했습니다 |
 | [v0.4.1](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.4.1) | 2026-12-13 | 자동 업데이트(`run_all.py`) 파싱 실패 시 중단 버그를 고치고, 시행일 복구 상한 동적화, 장기 운영 시 메모리 정리, CI `eval_harness` 검증을 추가했습니다 |
@@ -176,7 +177,7 @@ pip install -r requirements-server.txt
 python -m src.mcp_server
 ```
 
-처음 실행할 때 `db/sports_rules.db.gz`의 압축이 자동으로 풀리고, `http://localhost:8000/mcp`에서 서버가 열립니다. Docker, Render, Fly.io 배포와 인증 설정은 [배포 가이드](DEPLOY.md)에 있습니다.
+처음 실행할 때 GitHub Releases(`db-latest`)에서 최신 규정 DB를 자동으로 내려받아 압축을 풀고, `http://localhost:8000/mcp`에서 서버가 열립니다. Docker, Render, Fly.io 배포와 인증 설정은 [배포 가이드](DEPLOY.md)에 있습니다.
 
 ## 출처와 라이선스
 

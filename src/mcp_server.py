@@ -13,10 +13,13 @@ from __future__ import annotations
 import collections
 import gzip
 import hmac
+import logging
 import os
 import shutil
 import sqlite3
+import sys
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -310,18 +313,62 @@ class _BearerAuthASGI:
         await self.app(scope, receive, send)
 
 
-def _ensure_db_decompressed() -> None:
-    """git clone 직후 sports_rules.db가 없고 .gz만 있으면 최초 기동 시 자동 압축 해제합니다."""
-    db_path = get_db_path()
-    if db_path.exists():
-        return
-    gz_path = db_path.with_suffix(db_path.suffix + ".gz")
-    if gz_path.exists():
-        db_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path = db_path.with_suffix(db_path.suffix + ".tmp")
+logger = logging.getLogger(__name__)
+
+DEFAULT_DB_DOWNLOAD_URL = "https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/download/db-latest/sports_rules.db.gz"
+SQLITE_MAGIC = b"SQLite format 3\x00"
+
+
+def _decompress_and_validate_sqlite(gz_path: Path, db_path: Path) -> None:
+    """gzip 압축 SQLite DB를 임시 파일에 해제하고 SQLite 헤더를 검증한 뒤 원자적으로 교체합니다."""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = db_path.with_suffix(db_path.suffix + ".tmp")
+    try:
         with gzip.open(gz_path, "rb") as src_f, open(tmp_path, "wb") as dst_f:
+            header = src_f.read(16)
+            if header != SQLITE_MAGIC:
+                raise ValueError("유효한 SQLite DB 파일이 아닙니다 (헤더 불일치).")
+            dst_f.write(header)
             shutil.copyfileobj(src_f, dst_f)
         tmp_path.replace(db_path)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _ensure_db_ready(force_download: bool = False) -> Path:
+    """SQLite DB 준비: 기존 DB -> 로컬 .gz 압축 해제 -> GitHub Releases(db-latest) 자동 다운로드."""
+    db_path = get_db_path()
+    if db_path.exists() and not force_download:
+        return db_path
+
+    gz_path = db_path.with_suffix(db_path.suffix + ".gz")
+    if gz_path.exists() and not force_download:
+        _decompress_and_validate_sqlite(gz_path, db_path)
+        return db_path
+
+    db_url = os.environ.get("SPORTS_RULES_DB_URL", DEFAULT_DB_DOWNLOAD_URL).strip()
+    if not db_url or db_url.lower() in ("off", "none", "false", "0"):
+        return db_path
+
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_gz = db_path.with_suffix(db_path.suffix + ".gz.tmp")
+    logger.info("규정 DB를 다운로드합니다: %s -> %s", db_url, db_path)
+    try:
+        req = urllib.request.Request(db_url, headers={"User-Agent": "sports-rules-mcp/0.5.0"})
+        with urllib.request.urlopen(req, timeout=180) as resp, open(tmp_gz, "wb") as out_f:
+            shutil.copyfileobj(resp, out_f)
+        _decompress_and_validate_sqlite(tmp_gz, db_path)
+    finally:
+        if tmp_gz.exists():
+            tmp_gz.unlink(missing_ok=True)
+    return db_path
+
+
+def _ensure_db_decompressed() -> None:
+    """하위 호환 래퍼: _ensure_db_ready()를 호출합니다."""
+    _ensure_db_ready()
 
 
 class _RateLimitASGI:
@@ -413,7 +460,12 @@ def create_http_app(
 
 
 def main() -> None:
-    _ensure_db_decompressed()
+    if "--download-db" in sys.argv[1:]:
+        logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+        path = _ensure_db_ready(force_download="--force" in sys.argv[1:])
+        print(f"DB ready: {path} ({path.stat().st_size:,} bytes)")
+        return
+    _ensure_db_ready()
     transport = os.environ.get("MCP_TRANSPORT", "streamable-http").strip().lower()
     host = os.environ.get("MCP_HOST", "0.0.0.0").strip()
     port = int(os.environ.get("PORT") or os.environ.get("MCP_PORT") or "8000")

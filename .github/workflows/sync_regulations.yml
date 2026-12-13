@@ -12,6 +12,8 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,13 +36,19 @@ jobs:
           npm install -g kordoc
 
       - name: Record baseline regulation count and preserve fallback DB
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          gh release download db-latest -p sports_rules.db.gz -O /tmp/prev_sports_rules.db.gz || true
           python - <<'PY'
           import gzip, os, shutil, sqlite3
           prev_count = 0
           fallback_path = "/tmp/prev_sports_rules.db"
-          if os.path.exists("db/sports_rules.db.gz"):
-              with gzip.open("db/sports_rules.db.gz", "rb") as src, open(fallback_path, "wb") as dst:
+          prev_gz = "/tmp/prev_sports_rules.db.gz"
+          if not os.path.exists(prev_gz) and os.path.exists("db/sports_rules.db.gz"):
+              prev_gz = "db/sports_rules.db.gz"
+          if os.path.exists(prev_gz):
+              with gzip.open(prev_gz, "rb") as src, open(fallback_path, "wb") as dst:
                   shutil.copyfileobj(src, dst)
               conn = sqlite3.connect(fallback_path)
               prev_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
@@ -62,16 +70,24 @@ jobs:
           prev_count = int(os.environ.get("PREV_LATEST_COUNT", "0"))
           conn = sqlite3.connect("db/sports_rules.db")
           new_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
+          orgs = conn.execute("SELECT COUNT(DISTINCT org_name) FROM regulations WHERE is_latest = 1").fetchone()[0]
+          chunks = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
           conn.close()
           min_allowed = max(int(prev_count * 0.85), 1000 if prev_count >= 1000 else 0)
           print(f"DB shrink guard: prev={prev_count}, new={new_count}, min_allowed={min_allowed}")
           if prev_count > 0 and new_count < min_allowed:
               print(f"ERROR: Latest regulation count dropped too sharply ({prev_count} -> {new_count}). Aborting update.", file=sys.stderr)
               sys.exit(1)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
+              env_f.write(f"NEW_ORGS_COUNT={orgs}\n")
+              env_f.write(f"NEW_LATEST_COUNT={new_count}\n")
+              env_f.write(f"NEW_CHUNKS_COUNT={chunks}\n")
           PY
 
-      - name: Compress SQLite DB for GitHub distribution
-        run: python -c "import gzip, shutil; shutil.copyfileobj(open('db/sports_rules.db','rb'), gzip.open('db/sports_rules.db.gz','wb', compresslevel=6))"
+      - name: Compress SQLite DB for GitHub Releases distribution
+        run: |
+          python -c "import gzip, shutil; shutil.copyfileobj(open('db/sports_rules.db','rb'), gzip.open('db/sports_rules.db.gz','wb', compresslevel=6))"
+          sha256sum db/sports_rules.db.gz > db/sports_rules.db.gz.sha256
 
       - name: Run code gate and automated tests
         run: |
@@ -79,14 +95,30 @@ jobs:
           pytest -v
           python -m tests.eval_harness
 
-      - name: Commit compressed DB and state if changed
+      - name: Publish compressed DB to db-latest GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="자동 갱신 기준: $(date -u +'%Y-%m-%d %H:%M UTC') | 단체 ${NEW_ORGS_COUNT}개 · 최신 규정 ${NEW_LATEST_COUNT}건 · 청크 ${NEW_CHUNKS_COUNT}개"
+          if gh release view db-latest >/dev/null 2>&1; then
+            gh release upload db-latest db/sports_rules.db.gz db/sports_rules.db.gz.sha256 --clobber
+            gh release edit db-latest --notes "$NOTES"
+          else
+            gh release create db-latest db/sports_rules.db.gz db/sports_rules.db.gz.sha256               --title "Latest Sports Rules DB (Rolling Asset)"               --notes "$NOTES"
+          fi
+
+      - name: Trigger Render redeploy if hook configured
+        if: env.RENDER_DEPLOY_HOOK_URL != ''
+        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+
+      - name: Commit crawler metadata if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add db/sports_rules.db.gz db/crawler_state.json db/sources.json
+          git add db/crawler_state.json db/sources.json
           if git diff --cached --quiet; then
-            echo "No regulation changes detected."
+            echo "No metadata changes detected."
           else
-            git commit -m "chore: sync sports regulations ($(date -u +'%Y-%m-%d'))"
+            git commit -m "chore: sync crawler metadata ($(date -u +'%Y-%m-%d'))"
             git push
           fi

@@ -557,3 +557,54 @@ def test_kpc_html_parser_and_aliases(tmp_path: Path) -> None:
     assert "대한장애인체육회(1)" in res.text
 
 
+
+
+def test_ensure_db_ready_local_gz_and_remote_url(tmp_path: Path, monkeypatch) -> None:
+    """v0.5.0 DB 자산 분리: 로컬 .gz 해제, 원격 URL 다운로드, 비정상 SQLite 헤더 차단 검증."""
+    import gzip
+    import pytest
+    from src.mcp_server import _ensure_db_ready
+
+    # 유효한 최소 SQLite DB 생성 후 gzip 압축
+    src_db = tmp_path / "seed.db"
+    conn = sqlite3.connect(str(src_db))
+    conn.execute("CREATE TABLE t (x INTEGER);")
+    conn.commit()
+    conn.close()
+
+    remote_gz = tmp_path / "remote_sports_rules.db.gz"
+    with open(src_db, "rb") as f_in, gzip.open(remote_gz, "wb") as f_out:
+        f_out.write(f_in.read())
+
+    # 1) 로컬 .gz 자동 해제
+    local_dir = tmp_path / "local_case"
+    local_dir.mkdir()
+    local_db = local_dir / "sports_rules.db"
+    local_gz = local_dir / "sports_rules.db.gz"
+    local_gz.write_bytes(remote_gz.read_bytes())
+    monkeypatch.setenv("SPORTS_RULES_DB_PATH", str(local_db))
+    monkeypatch.setenv("SPORTS_RULES_DB_URL", "off")
+    _ensure_db_ready()
+    assert local_db.exists() and local_db.read_bytes()[:16] == b"SQLite format 3\x00"
+
+    # 2) 원격 URL(file://) 자동 다운로드 + 임시 파일 정리
+    remote_dir = tmp_path / "remote_case"
+    remote_dir.mkdir()
+    target_db = remote_dir / "sports_rules.db"
+    monkeypatch.setenv("SPORTS_RULES_DB_PATH", str(target_db))
+    monkeypatch.setenv("SPORTS_RULES_DB_URL", remote_gz.as_uri())
+    _ensure_db_ready()
+    assert target_db.exists() and target_db.read_bytes()[:16] == b"SQLite format 3\x00"
+    assert not (remote_dir / "sports_rules.db.gz.tmp").exists()
+    assert not (remote_dir / "sports_rules.db.tmp").exists()
+
+    # 3) SQLite가 아닌 위조 파일은 거부되고 깨진 DB가 남지 않아야 함
+    bad_gz = tmp_path / "bad.db.gz"
+    with gzip.open(bad_gz, "wb") as f_out:
+        f_out.write(b"<html>not a sqlite database</html>")
+    bad_db = tmp_path / "bad_case" / "sports_rules.db"
+    monkeypatch.setenv("SPORTS_RULES_DB_PATH", str(bad_db))
+    monkeypatch.setenv("SPORTS_RULES_DB_URL", bad_gz.as_uri())
+    with pytest.raises(ValueError, match="유효한 SQLite DB"):
+        _ensure_db_ready()
+    assert not bad_db.exists()

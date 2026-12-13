@@ -578,7 +578,7 @@ def crawl_kumdo_org(source: dict[str, Any], client: httpx.Client) -> list[Regula
 
 
 GENERIC_DL_PAT = re.compile(
-    r"(download\.php|filedown|down\.do|download\.asp|download\.cm|file_download|kboard_file_download|/download/|/common/download|/files/att/|/exec/down|\.hwp|\.hwpx|\.pdf|atchfile)",
+    r"(download\.php|filedown|down\.do|download\.asp|download\.cm|file_download|kboard_file_download|/download/|/common/download|/files/att/|/files/\d+|/exec/down|\.hwp|\.hwpx|\.pdf|atchfile)",
     re.I,
 )
 SKIP_IMAGE_EXT_PAT = re.compile(r"\.(?:jpg|jpeg|png|gif|svg|webp|bmp)(?:\?|$|&)", re.I)

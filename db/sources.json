@@ -810,6 +810,18 @@
       ],
       "max_files": 200,
       "enabled": true
+    },
+    {
+      "org_name": "대한주짓수회",
+      "adapter": "board_detail",
+      "url": "https://jjak.or.kr/boards/game-rules",
+      "priority_keywords": [
+        "경기규칙",
+        "규정",
+        "규칙"
+      ],
+      "max_files": 200,
+      "enabled": true
     }
   ]
 }

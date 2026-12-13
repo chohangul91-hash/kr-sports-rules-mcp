@@ -31,6 +31,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
 PARSED_JSON_DIR = BASE_DIR / "parsed_json"
 CONVERTED_HWPX_DIR = BASE_DIR / "db" / "converted_hwpx"
+OCR_CACHE_DIR = BASE_DIR / "db" / "ocr_cache"
 
 
 @dataclass
@@ -407,6 +408,23 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                 return pdfkit_blocks
         except Exception:
             pass
+
+    # 스캔 이미지 PDF 등 텍스트가 거의 추출되지 않으면 db/ocr_cache/<filename>.txt 폴백 사용 (CI/Linux 호환)
+    total_chars = sum(len(text.strip()) for text, _ in blocks)
+    if total_chars < 30:
+        cache_file = OCR_CACHE_DIR / f"{pdf_path.name}.txt"
+        if cache_file.exists():
+            cached_lines = [
+                _normalize_line_chars(ln).strip()
+                for ln in cache_file.read_text(encoding="utf-8").splitlines()
+            ]
+            cached_blocks = [
+                (ln, False)
+                for ln in cached_lines
+                if ln and not re.fullmatch(r"[-–—\s]*\d+[-–—\s]*", ln)
+            ]
+            if cached_blocks:
+                return cached_blocks
     return blocks
 
 

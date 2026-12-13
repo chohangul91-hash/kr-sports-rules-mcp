@@ -457,14 +457,10 @@ def test_fallback_merge_date_recovery_cross_lingual_and_telemetry(tmp_path: Path
     )
     assert body_date == "20250602"
 
-    # 3) 빈 태권도 약칭 제거 후: '태권도'는 세계태권도연맹(WT) 조회, '대한태권도협회'는 WT 대체 안내
-    tkd_res = list_available_regulations(org_name="태권도")
-    assert tkd_res.is_error is False
-    assert "세계태권도연맹(WT)" in _text(tkd_res)
-
-    kta_res = list_available_regulations(org_name="대한태권도협회")
-    assert kta_res.is_error is True
-    assert "세계태권도연맹(WT)" in _text(kta_res)
+    # 3) 미수록 국내 단체 대체 국제연맹 안내 검증 (대한루지경기연맹 -> 국제루지연맹(FIL))
+    luge_res = list_available_regulations(org_name="대한루지경기연맹")
+    assert luge_res.is_error is True
+    assert "국제루지연맹(FIL)" in _text(luge_res)
 
     # 4) 한영 교차 검색 (한국어 질의로 영문 국제규칙 1회 호출 검색)
     ko_swim = search_regulations(query="평영 실격", org_name="worldaquatics", limit=3)

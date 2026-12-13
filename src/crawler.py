@@ -1780,6 +1780,57 @@ def crawl_curling_api(source: dict[str, Any], client: httpx.Client) -> list[Regu
     )
 
 
+def crawl_kta_org(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
+    """대한태권도협회 전용 어댑터: javascript:file_download('URL') 및 직링크 PDF(겨루기·품새·격파) 수집."""
+    max_files = _resolve_max_files(source)
+    max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, search_keywords=None)
+
+    candidates: list[RegulationCandidate] = []
+    seen: set[str] = set()
+    js_dl_re = re.compile(r"file_download\s*\(\s*['\"]([^'\"]+)['\"]\s*\)", re.I)
+
+    for page_url, html in pages:
+        soup = BeautifulSoup(html, "html.parser")
+        for a in soup.find_all("a", href=True):
+            href = a["href"].strip()
+            m_js = js_dl_re.search(href)
+            if m_js:
+                dl_url = urljoin(page_url, m_js.group(1))
+            elif re.search(r"\.(?:pdf|hwp|hwpx)(?:\?|$)", href, re.I):
+                dl_url = urljoin(page_url, href)
+            else:
+                continue
+            if dl_url in seen:
+                continue
+            seen.add(dl_url)
+            title, date_str = _infer_title_and_date(a, dl_url)
+            if not title:
+                # 상단 겨루기/품새/격파 다운로드 버튼 등
+                parent = a.find_parent(["li", "div", "tr"])
+                if parent:
+                    ptxt = re.sub(r"다운로드", "", parent.get_text(" ", strip=True)).strip()
+                    if re.search(r"[가-힣]{2,}", ptxt):
+                        title = ptxt[:50]
+                        date_str = date_str or extract_date_yyyymmdd(ptxt)
+            if not title:
+                title = Path(unquote(dl_url.split("?", 1)[0])).stem
+            candidates.append(
+                RegulationCandidate(
+                    org_name=source["org_name"],
+                    title=title,
+                    download_url=dl_url,
+                    referer=page_url,
+                    date_str=date_str,
+                )
+            )
+    return _select_prioritized(
+        candidates,
+        source.get("priority_keywords", ["스포츠공정위원회", "정관", "경기규칙", "규정"]),
+        max_files,
+    )
+
+
 def crawl_playwright_board(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
     """JS/AJAX 렌더링이 필요한 규정 게시판용 Playwright 범용 어댑터."""
     html = fetch_html_with_playwright(source["url"], timeout_ms=25000)
@@ -1808,6 +1859,7 @@ ADAPTERS = {
     "taekkyon_api": crawl_taekkyon_api,
     "archery_api": crawl_archery_api,
     "curling_api": crawl_curling_api,
+    "kta_org": crawl_kta_org,
     "playwright_board": crawl_playwright_board,
 }
 

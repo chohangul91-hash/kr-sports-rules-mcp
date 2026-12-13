@@ -47,11 +47,14 @@ class ParsedChunk:
 def _find_node_and_kordoc_cli() -> tuple[str, str]:
     """Node 실행 파일과 kordoc CLI(dist/cli.js) 경로를 탐색합니다."""
     home = Path.home()
-    node = (
-        os.environ.get("KORDOC_NODE")
-        or shutil.which("node")
-        or (str(home / ".local" / "node" / "bin" / "node") if (home / ".local" / "node" / "bin" / "node").exists() else None)
-    )
+    node_candidates = [
+        os.environ.get("KORDOC_NODE"),
+        shutil.which("node"),
+        str(home / ".local" / "node" / "bin" / "node"),
+        "/opt/homebrew/bin/node",
+        "/usr/local/bin/node",
+    ]
+    node = next((c for c in node_candidates if c and Path(c).exists()), None)
     cli_candidates = [
         os.environ.get("KORDOC_CLI"),
         shutil.which("kordoc"),

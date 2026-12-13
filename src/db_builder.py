@@ -27,7 +27,7 @@ DB_PATH = BASE_DIR / "db" / "sports_rules.db"
 INTL_SOURCES_PATH = BASE_DIR / "db" / "intl_sources.json"
 
 RE_INTL_ORG = re.compile(
-    r"^(?:국제|세계|영국왕립)|\((?:FIBA|FIVB|ITTF|BWF|WorldAthletics|ITF|WorldArchery|FIE|IFAB|IHF|FIH|WorldRugby|WBSC|IIHF|WorldCurling|WSF|WPA|IJF|UWW|WorldBoxing|WT|FIK|IWUF|JJIF|IWF|UIPM|WorldAquatics|WorldRowing|WorldSailing|CMAS|IWWF|ISU|FIS|IBU|IBSF|WorldTriathlon|R&A|ISSF|UCI|FIG|FEI|IFSC|WorldSkate|IBF|ISTF|WDSF|IFBB|FAI|IPC|WorldParaAthletics|WPS|WPPO|WSPS|WorldBoccia|IBSA|IWBF|WWR|WorldParaVolley)\)"
+    r"^(?:국제|세계|영국왕립)|\((?:FIBA|FIVB|ITTF|BWF|WorldAthletics|ITF|WorldArchery|FIE|IFAB|IHF|FIH|WorldRugby|WBSC|IIHF|WorldCurling|WSF|WPA|IJF|UWW|WorldBoxing|WT|FIK|IWUF|JJIF|IWF|UIPM|WorldAquatics|WorldRowing|WorldSailing|CMAS|IWWF|ISU|FIS|IBU|IBSF|WorldTriathlon|R&A|ISSF|UCI|FIG|FEI|IFSC|WorldSkate|IBF|ISTF|WDSF|IFBB|FAI|IPC|WorldParaAthletics|WPS|WPPO|WSPS|WorldBoccia|IBSA|IWBF|WWR|WorldParaVolley|WADA|FIL|ISA)\)"
 )
 RE_INTL_DOC = re.compile(
     r"국제경기규정|국제수영연맹|WDSF|LawsOf|Official.*Rules|TechnicalRules|RulesOfTennis|TargetArchery"
@@ -88,7 +88,7 @@ def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]
     if first.get("chunk_type") == "preamble":
         candidates: list[str] = []
         for line in lines[:5]:
-            if RE_DATE_ONLY_LINE.match(line):
+            if RE_DATE_ONLY_LINE.match(line) or line.startswith("|") or "---|" in line:
                 continue
             if line.startswith(("제정", "개정", "목 차", "목차", "(명칭개정")):
                 break
@@ -483,7 +483,7 @@ def build_database(
                     ", ".join(preserved_fallback_orgs),
                 )
 
-        # 동일 (org_name, doc_type) 중 최신 effective_date(동률 시 id 최대)에 is_latest=1 자동 태깅
+        # 동일 (org_name, doc_type) 중 본문 청크가 존재하는 최신 effective_date(동률 시 id 최대)에 is_latest=1 자동 태깅
         conn.execute("UPDATE regulations SET is_latest = 0;")
         conn.execute(
             """
@@ -491,12 +491,15 @@ def build_database(
             SET is_latest = 1
             WHERE id IN (
                 SELECT id FROM (
-                    SELECT id,
+                    SELECT r.id,
                            ROW_NUMBER() OVER (
-                               PARTITION BY org_name, doc_type
-                               ORDER BY effective_date DESC, id DESC
+                               PARTITION BY r.org_name, r.doc_type
+                               ORDER BY
+                                   CASE WHEN EXISTS (SELECT 1 FROM articles a WHERE a.regulation_id = r.id) THEN 1 ELSE 0 END DESC,
+                                   r.effective_date DESC,
+                                   r.id DESC
                            ) AS rn
-                    FROM regulations
+                    FROM regulations r
                 )
                 WHERE rn = 1
             );

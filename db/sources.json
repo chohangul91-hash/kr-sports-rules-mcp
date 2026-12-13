@@ -822,6 +822,83 @@
       ],
       "max_files": 200,
       "enabled": true
+    },
+    {
+      "org_name": "대한태권도협회",
+      "adapter": "kta_org",
+      "url": "https://www.koreataekwondo.co.kr/d005",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "국가대표",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한태권도협회",
+      "adapter": "kta_org",
+      "url": "https://www.koreataekwondo.co.kr/d008",
+      "priority_keywords": [
+        "겨루기",
+        "품새",
+        "격파",
+        "경기규칙"
+      ],
+      "max_files": 30,
+      "max_pages": 2,
+      "enabled": true
+    },
+    {
+      "org_name": "대한카바디협회",
+      "adapter": "board_detail",
+      "url": "http://kabaddi.sports.or.kr/bbs/board.php?bo_table=law",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "국가대표",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대한치어리딩협회",
+      "adapter": "generic_direct",
+      "url": "http://www.cheers.or.kr/page/4_1.php",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "지도자",
+        "규정"
+      ],
+      "max_files": 50,
+      "enabled": true
+    },
+    {
+      "org_name": "대한치어리딩협회",
+      "adapter": "generic_direct",
+      "url": "http://www.cheers.or.kr/page/4_4.php",
+      "priority_keywords": [
+        "대회규정",
+        "규정",
+        "규칙"
+      ],
+      "max_files": 50,
+      "enabled": true
+    },
+    {
+      "org_name": "대한체스연맹",
+      "adapter": "board_detail",
+      "url": "http://www.kchess.or.kr/%EC%97%B0%EB%A7%B9%EA%B7%9C%EC%A0%95/",
+      "priority_keywords": [
+        "스포츠공정위원회",
+        "정관",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
     }
   ]
 }

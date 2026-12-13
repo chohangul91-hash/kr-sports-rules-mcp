@@ -558,5 +558,37 @@
     "effective_date": "20260101",
     "url": "https://www.itftennis.com/media/15824/itf-wheelchair-tennis-classification-rules-2026.pdf",
     "language": "en"
+  },
+  {
+    "org_name": "세계반도핑기구(WADA)",
+    "sport": "도핑방지",
+    "doc_type": "WorldAntiDopingCode2027",
+    "effective_date": "20270101",
+    "url": "https://www.wada-ama.org/sites/default/files/2026-10/2027_world_anti-doping_code_code_october_final.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "세계반도핑기구(WADA)",
+    "sport": "도핑방지",
+    "doc_type": "ProhibitedList2027",
+    "effective_date": "20270101",
+    "url": "https://www.wada-ama.org/sites/default/files/2026-09/2027list_en_final_clean_26_august_2026_2.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제루지연맹(FIL)",
+    "sport": "루지",
+    "doc_type": "InternationalLugeRegulations2026",
+    "effective_date": "20261015",
+    "url": "https://www.fil-luge.org/cdn/uploads/iro-2026-at-eng-website-15102026.pdf",
+    "language": "en"
+  },
+  {
+    "org_name": "국제서핑협회(ISA)",
+    "sport": "서핑",
+    "doc_type": "Rulebook2026",
+    "effective_date": "20260730",
+    "url": "https://isasurf.org/downloads/ISA_Rulebook_July_2026.pdf",
+    "language": "en"
   }
 ]

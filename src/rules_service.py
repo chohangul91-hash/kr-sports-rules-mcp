@@ -158,6 +158,12 @@ ORG_ALIASES: dict[str, str] = {
     "이스포츠": "한국이스포츠협회",
     "e스포츠": "한국이스포츠협회",
     "kespa": "한국이스포츠협회",
+    "태권도": "대한태권도협회",
+    "태권도협회": "대한태권도협회",
+    "kta": "대한태권도협회",
+    "카바디": "대한카바디협회",
+    "치어리딩": "대한치어리딩협회",
+    "체스": "대한체스연맹",
     "fiba": "국제농구연맹(FIBA)",
     "국제농구연맹": "국제농구연맹(FIBA)",
     "fivb": "국제배구연맹(FIVB)",
@@ -267,6 +273,16 @@ ORG_ALIASES: dict[str, str] = {
     "worldparavolley": "세계장애인배구연맹(WorldParaVolley)",
     "wpv": "세계장애인배구연맹(WorldParaVolley)",
     "세계장애인배구연맹": "세계장애인배구연맹(WorldParaVolley)",
+    "wada": "세계반도핑기구(WADA)",
+    "세계반도핑기구": "세계반도핑기구(WADA)",
+    "세계도핑방지기구": "세계반도핑기구(WADA)",
+    "도핑방지기구": "세계반도핑기구(WADA)",
+    "fil": "국제루지연맹(FIL)",
+    "국제루지연맹": "국제루지연맹(FIL)",
+    "루지": "국제루지연맹(FIL)",
+    "isa": "국제서핑협회(ISA)",
+    "국제서핑협회": "국제서핑협회(ISA)",
+    "서핑": "국제서핑협회(ISA)",
 }
 
 # 규정명 약칭 사전
@@ -289,17 +305,13 @@ DOC_ALIASES: dict[str, str] = {
 
 # 미수록 국내 단체에 대한 명시적 안내 (대체 가능한 국제연맹 포함)
 UNAVAILABLE_ORG_HINTS: dict[str, tuple[str, str]] = {
-    "대한태권도협회": (
-        "대한태권도협회 국내 규정은 아직 미수록 상태입니다. 국제 태권도 경기규칙은 '세계태권도연맹(WT)'에서 조회할 수 있습니다.",
-        'list_available_regulations(org_name="세계태권도연맹(WT)")',
+    "대한루지경기연맹": (
+        "대한루지경기연맹 국내 사이트 접속 제한으로 국내 규정은 아직 미수록 상태입니다. 국제 루지 경기규칙은 '국제루지연맹(FIL)'에서 조회할 수 있습니다.",
+        'list_available_regulations(org_name="국제루지연맹(FIL)")',
     ),
-    "태권도": (
-        "대한태권도협회 국내 규정은 아직 미수록 상태입니다. 국제 태권도 경기규칙은 '세계태권도연맹(WT)'에서 조회할 수 있습니다.",
-        'list_available_regulations(org_name="세계태권도연맹(WT)")',
-    ),
-    "태권도협회": (
-        "대한태권도협회 국내 규정은 아직 미수록 상태입니다. 국제 태권도 경기규칙은 '세계태권도연맹(WT)'에서 조회할 수 있습니다.",
-        'list_available_regulations(org_name="세계태권도연맹(WT)")',
+    "대한서핑협회": (
+        "대한서핑협회 국내 규정은 아직 미수록 상태입니다. 국제 서핑 경기규칙은 '국제서핑협회(ISA)'에서 조회할 수 있습니다.",
+        'list_available_regulations(org_name="국제서핑협회(ISA)")',
     ),
 }
 
@@ -352,6 +364,9 @@ KO_EN_RULE_SYNONYMS: dict[str, str] = {
     "휠체어": "wheelchair",
     "보치아": "boccia",
     "골볼": "goalball",
+    "금지약물": "prohibited",
+    "금지물질": "prohibited",
+    "치료목적사용면책": "therapeutic use",
 }
 
 

@@ -4,8 +4,8 @@
 
 ## 적재 현황
 - 대상 단체: 국내 64개 (대한체육회 + 회원종목단체 63곳) + 국제연맹 46곳
-- 적재 규정: 1,766건 (최신 규정 1,711건)
-- 총 청크: 55,449개 (조항 47,031개 · 별표 1,226개 · 표 포함 청크 2,767개)
+- 적재 규정: 1,767건 (최신 규정 1,693건)
+- 총 청크: 58,509개 (조항 50,090개 · 별표 1,226개 · 표 포함 청크 2,998개)
 
 ## 1. 로컬 HTTP 서버 실행 및 헬스체크
 
@@ -28,7 +28,7 @@ chmod +x deploy/run_local_server.sh
 
 - **Docker / VPS**: `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `requirements-server.txt` 준비 완료 (`docker compose up -d --build`)
 - **Fly.io**: `fly.toml` (도쿄 `nrt` 리전, `/health` 헬스체크, 512MB RAM)
-- **Render**: `render.yaml` (Docker 블루프린트, `/health` 헬스체크)
+- **Render**: `render.yaml` (Docker 블루프린트, `/health` 헬스체크 및 경량 호출 텔레메트리 제공 — 무료 플랜 15분 유휴 슬립 완화가 필요하면 외부 업타임 모니터로 `GET /health`를 10~14분 간격으로 호출)
 - **Google Cloud Run**: `Dockerfile` 기반 배포 (`PORT` 환경변수 및 `MCP_STATELESS_HTTP=true` 자동 지원)
 
 > `db/sports_rules.db` 용량이 약 99MB이므로 Git 저장소에 포함할 경우 Git LFS(`git lfs track "db/sports_rules.db"`) 또는 외부 스토리지(S3/GCS/R2) 연동 구성을 권장합니다.

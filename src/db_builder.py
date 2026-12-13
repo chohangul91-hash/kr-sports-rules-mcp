@@ -188,9 +188,182 @@ CREATE VIRTUAL TABLE articles_fts USING fts5(
 """
 
 
+RE_HASH_SOURCE_FILE = re.compile(r"^([^_]+)_(.+)_(\d{8})_[0-9a-fA-F]{5,12}\.[^.]+$")
+RE_KO_DATE = re.compile(r"(19\d{2}|20\d{2})\s*[.\-년/]\s*(\d{1,2})\s*[.\-월/]\s*(\d{1,2})")
+_EN_MONTHS = {
+    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
+    "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
+}
+RE_EN_DATE_DMY = re.compile(
+    r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(19\d{2}|20\d{2})\b",
+    re.IGNORECASE,
+)
+RE_EN_DATE_MY = re.compile(
+    r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(19\d{2}|20\d{2})\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_dates_from_text(text: str, max_date: str = "20261213") -> list[str]:
+    """텍스트에서 유효한 YYYYMMDD 날짜 후보를 추출합니다."""
+    found: list[str] = []
+    for y_s, m_s, d_s in RE_KO_DATE.findall(text):
+        y, m, d = int(y_s), int(m_s), int(d_s)
+        if 1990 <= y <= 2026 and 1 <= m <= 12 and 1 <= d <= 31:
+            cand = f"{y:04d}{m:02d}{d:02d}"
+            if cand <= max_date:
+                found.append(cand)
+    for d_s, mon_s, y_s in RE_EN_DATE_DMY.findall(text):
+        y, m, d = int(y_s), _EN_MONTHS[mon_s.lower()], int(d_s)
+        if 1990 <= y <= 2026 and 1 <= d <= 31:
+            cand = f"{y:04d}{m:02d}{d:02d}"
+            if cand <= max_date:
+                found.append(cand)
+    if not found:
+        for mon_s, y_s in RE_EN_DATE_MY.findall(text):
+            y, m = int(y_s), _EN_MONTHS[mon_s.lower()]
+            if 1990 <= y <= 2026:
+                cand = f"{y:04d}{m:02d}01"
+                if cand <= max_date:
+                    found.append(cand)
+    return found
+
+
+def recover_doc_meta(
+    org_name: str,
+    doc_type: str,
+    effective_date: str,
+    source_file: str,
+    chunks: list[dict[str, Any]],
+) -> tuple[str, str]:
+    """해시 접미사 파일명 정리 및 본문 부칙/개정일 기반 시행일 역추출."""
+    clean_doc = doc_type
+    clean_date = effective_date
+
+    # 1) 파일명 끝 해시 접미사(단체명_규정명_YYYYMMDD_hash.ext) 복구
+    m_hash = RE_HASH_SOURCE_FILE.match(source_file)
+    if m_hash:
+        if clean_date == "00000000":
+            clean_date = m_hash.group(3)
+        if clean_doc.startswith(f"{org_name}_") and m_hash.group(3) in clean_doc:
+            clean_doc = m_hash.group(2)
+
+    # 2) 시행일 미상(00000000) 또는 수집일 대체(20261213)인 경우 본문에서 실제 시행/개정일 역추출
+    if clean_date in ("00000000", "20261213") and chunks:
+        addendum_texts = [c.get("content", "") for c in chunks if c.get("chunk_type") == "addendum"]
+        scan_texts = addendum_texts if addendum_texts else [
+            chunks[0].get("content", "")[:2000],
+            chunks[-1].get("content", "")[-2000:] if len(chunks) > 1 else "",
+        ]
+        all_dates: list[str] = []
+        for t in scan_texts:
+            all_dates.extend(_extract_dates_from_text(t))
+        if not all_dates and addendum_texts:
+            all_dates.extend(_extract_dates_from_text(chunks[0].get("content", "")[:2000]))
+
+        if all_dates:
+            if clean_date == "20261213":
+                if "20261213" not in all_dates:
+                    past = [d for d in all_dates if d < "20261213"]
+                    if past:
+                        clean_date = max(past)
+            else:
+                clean_date = max(all_dates)
+
+    return clean_doc, clean_date
+
+
+def _merge_missing_orgs_from_fallback(
+    conn: sqlite3.Connection,
+    fallback_db_path: Path,
+) -> list[str]:
+    """신규 빌드에서 누락된 단체의 규정·조항을 기존 DB에서 보존 병합합니다."""
+    if not fallback_db_path.exists():
+        return []
+    current_orgs = {
+        r[0] for r in conn.execute("SELECT DISTINCT org_name FROM regulations").fetchall()
+    }
+    fb = sqlite3.connect(f"file:{fallback_db_path}?mode=ro", uri=True)
+    fb.row_factory = sqlite3.Row
+    preserved_orgs: list[str] = []
+    try:
+        fb_orgs = [
+            r[0] for r in fb.execute("SELECT DISTINCT org_name FROM regulations ORDER BY org_name ASC").fetchall()
+        ]
+        missing_orgs = [o for o in fb_orgs if o not in current_orgs]
+        if not missing_orgs:
+            return []
+
+        fb_reg_cols = {r[1] for r in fb.execute("PRAGMA table_info(regulations)").fetchall()}
+        has_legacy = "legacy_warning" in fb_reg_cols
+
+        for org in missing_orgs:
+            fb_regs = fb.execute("SELECT * FROM regulations WHERE org_name = ?", [org]).fetchall()
+            if not fb_regs:
+                continue
+            for reg in fb_regs:
+                legacy_val = reg["legacy_warning"] if has_legacy else ""
+                cur = conn.execute(
+                    """
+                    INSERT OR IGNORE INTO regulations (
+                        org_name, doc_type, effective_date, category, source_file,
+                        file_format, kordoc_converted, article_count, annex_count, is_latest, legacy_warning
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    """,
+                    (
+                        reg["org_name"],
+                        reg["doc_type"],
+                        reg["effective_date"],
+                        reg["category"],
+                        reg["source_file"],
+                        reg["file_format"],
+                        reg["kordoc_converted"],
+                        reg["article_count"],
+                        reg["annex_count"],
+                        legacy_val,
+                    ),
+                )
+                if cur.rowcount == 0:
+                    continue
+                new_reg_id = cur.lastrowid
+                fb_arts = fb.execute(
+                    "SELECT * FROM articles WHERE regulation_id = ? ORDER BY id ASC",
+                    [reg["id"]],
+                ).fetchall()
+                for art in fb_arts:
+                    art_legacy = art["legacy_warning"] if has_legacy and "legacy_warning" in art.keys() else legacy_val
+                    conn.execute(
+                        """
+                        INSERT INTO articles (
+                            regulation_id, org_name, doc_type, effective_date, category, is_latest, legacy_warning,
+                            chunk_type, article_num, article_title, chapter, content, has_table
+                        ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            new_reg_id,
+                            art["org_name"],
+                            art["doc_type"],
+                            art["effective_date"],
+                            art["category"],
+                            art_legacy,
+                            art["chunk_type"],
+                            art["article_num"],
+                            art["article_title"],
+                            art["chapter"],
+                            art["content"],
+                            art["has_table"],
+                        ),
+                    )
+            preserved_orgs.append(org)
+    finally:
+        fb.close()
+    return preserved_orgs
+
+
 def build_database(
     parsed_json_dir: Path = PARSED_JSON_DIR,
     db_path: Path = DB_PATH,
+    fallback_db_path: Path | None = None,
 ) -> dict[str, Any]:
     """parsed_json 디렉터리의 모든 JSON을 읽어 SQLite(FTS5) DB를 재구축합니다."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -217,6 +390,7 @@ def build_database(
         total_chunks = 0
         skipped_non_reg = 0
         recovered_titles = 0
+        recovered_dates = 0
 
         for jf in json_files:
             data = json.loads(jf.read_text(encoding="utf-8"))
@@ -227,7 +401,16 @@ def build_database(
                 continue
 
             chunks = data.get("chunks", [])
-            doc_type = recover_doc_title(data["org_name"], raw_doc_type, chunks)
+            cleaned_doc, effective_date = recover_doc_meta(
+                data["org_name"],
+                raw_doc_type,
+                data["effective_date"],
+                data["source_file"],
+                chunks,
+            )
+            if effective_date != data["effective_date"]:
+                recovered_dates += 1
+            doc_type = recover_doc_title(data["org_name"], cleaned_doc, chunks)
             if doc_type != raw_doc_type:
                 recovered_titles += 1
 
@@ -243,7 +426,7 @@ def build_database(
                 (
                     data["org_name"],
                     doc_type,
-                    data["effective_date"],
+                    effective_date,
                     category,
                     data["source_file"],
                     data.get("file_format", ""),
@@ -271,7 +454,7 @@ def build_database(
                         reg_id,
                         data["org_name"],
                         doc_type,
-                        data["effective_date"],
+                        effective_date,
                         category,
                         legacy_warning,
                         chunk.get("chunk_type", "article"),
@@ -283,6 +466,16 @@ def build_database(
                     ),
                 )
                 total_chunks += 1
+
+        preserved_fallback_orgs: list[str] = []
+        if fallback_db_path and fallback_db_path.resolve() != db_path.resolve():
+            preserved_fallback_orgs = _merge_missing_orgs_from_fallback(conn, fallback_db_path)
+            if preserved_fallback_orgs:
+                logger.warning(
+                    "신규 크롤링에서 누락된 %d개 단체를 기존 DB에서 보존 병합했습니다: %s",
+                    len(preserved_fallback_orgs),
+                    ", ".join(preserved_fallback_orgs),
+                )
 
         # 동일 (org_name, doc_type) 중 최신 effective_date(동률 시 id 최대)에 is_latest=1 자동 태깅
         conn.execute("UPDATE regulations SET is_latest = 0;")
@@ -317,27 +510,33 @@ def build_database(
         conn.execute("INSERT INTO articles_fts(articles_fts) VALUES('rebuild');")
         conn.commit()
 
+        final_regs = conn.execute("SELECT COUNT(*) FROM regulations;").fetchone()[0]
+        final_chunks = conn.execute("SELECT COUNT(*) FROM articles;").fetchone()[0]
         latest_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1;").fetchone()[0]
         cat_rows = conn.execute(
             "SELECT category, COUNT(*) FROM regulations WHERE is_latest = 1 GROUP BY category"
         ).fetchall()
         summary = {
             "db_path": str(db_path),
-            "regulations_count": total_regs,
+            "regulations_count": final_regs,
             "latest_regulations_count": latest_count,
-            "chunks_count": total_chunks,
+            "chunks_count": final_chunks,
             "skipped_non_regulation_count": skipped_non_reg,
             "recovered_title_count": recovered_titles,
+            "recovered_date_count": recovered_dates,
+            "preserved_fallback_orgs": preserved_fallback_orgs,
             "latest_by_category": dict(cat_rows),
         }
         logger.info(
-            "DB 구축 완료: %s (규정 %d건, 최신 %d건, 총 청크 %d건, 비규정 제외 %d건, 제목 복원 %d건, 분류=%s)",
+            "DB 구축 완료: %s (규정 %d건, 최신 %d건, 총 청크 %d건, 비규정 제외 %d건, 제목 복원 %d건, 시행일 복구 %d건, 폴백 보존 %d단체, 분류=%s)",
             db_path,
-            total_regs,
+            final_regs,
             latest_count,
-            total_chunks,
+            final_chunks,
             skipped_non_reg,
             recovered_titles,
+            recovered_dates,
+            len(preserved_fallback_orgs),
             dict(cat_rows),
         )
         return summary

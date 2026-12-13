@@ -429,8 +429,10 @@ RE_ADDENDUM = re.compile(r"^부\s*칙(?:\s*[<(（].*[>)）])?$")
 # 국제연맹(IF) 및 종목별 경기규칙 전용 헤더 정규식
 RE_EN_ARTICLE = re.compile(r"^(?:Article|Art\.?)\s+(\d+(?:\.\d+)?)\s*[:.\-–]?\s*(.*)$", re.IGNORECASE)
 RE_EN_RULE = re.compile(r"^(?:Rule|Law)\s+(\d+(?:\.\d+)?)\s*[:.\-–]?\s*(.*)$", re.IGNORECASE)
-RE_WA_RULE = re.compile(r"^((?:TR|CR)\s*\d+(?:\.\d+)?)\b\s*[:.\-–]?\s*(.*)$")
+RE_EN_SECTION = re.compile(r"^(?:Section|SECTION)\s+(\d+(?:\.\d+)?)\s*[:.\-–]?\s*(.*)$")
+RE_WA_RULE = re.compile(r"^((?:TR|CR|SW|OW|DV|AS|WP|GR|BL|FR)\s*\d+(?:\.\d+)?|D\s+\d+(?:\.\d+)?)\b\s*[:.\-–]?\s*(.*)$")
 RE_FIE_RULE = re.compile(r"^([tom]\.\d+)\b\s*[:.\-–]?\s*(.*)$")
+RE_EN_NUM_HEADING = re.compile(r"^(\d+\.\d+)\s+([A-Z][A-Za-z0-9\s,&/\-()]{2,70})$")
 RE_KO_RULE = re.compile(r"^(규칙\s*[A-Z]?\s*\.?\s*\d+(?:\.\d+)?)\s*(?:\(([^)]+)\)|[:.\-–]?\s*(.*))$")
 RE_NUM_PAREN_TITLE = re.compile(r"^(\d+\s*\.\s*\d+)\s*\(([^)]{1,30})\)\s*$")
 
@@ -486,7 +488,7 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
                 return ("article", raw_num, m_inline.group(1))
             return ("article", raw_num, "")
 
-    # 4. 국제연맹(IF) 및 경기규칙 전용 헤더 (Article/Rule/Law/TR/FIE/규칙 N/1.1 (제목))
+    # 4. 국제연맹(IF) 및 경기규칙 전용 헤더 (Article/Rule/Law/Section/SW/TR/FIE/N.N/규칙 N)
     m_en_art = RE_EN_ARTICLE.match(s)
     if m_en_art and len(s) <= 120:
         num = f"Article {m_en_art.group(1)}"
@@ -502,14 +504,29 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
         if not re.match(r"^(?:of|in|to|and|or|is|are|shall|may|was|were)\b", title, re.IGNORECASE):
             return ("article", num, title[:80])
 
+    m_en_sec = RE_EN_SECTION.match(s)
+    if m_en_sec and len(s) <= 120:
+        num = f"Section {m_en_sec.group(1)}"
+        title = m_en_sec.group(2).strip()
+        if not re.match(r"^(?:of|in|to|and|or|is|are|shall|may|was|were)\b", title, re.IGNORECASE):
+            return ("article", num, title[:80])
+
     m_wa = RE_WA_RULE.match(s)
     if m_wa and len(s) <= 120:
-        num = re.sub(r"\s+", "", m_wa.group(1))
+        num = re.sub(r"\s+", " ", m_wa.group(1)).strip()
+        if re.match(r"^(?:TR|CR)\s+\d+", num):
+            num = num.replace(" ", "")
         return ("article", num, m_wa.group(2).strip()[:80])
 
     m_fie = RE_FIE_RULE.match(s)
     if m_fie and len(s) <= 180:
         return ("article", m_fie.group(1), m_fie.group(2).strip()[:60])
+
+    m_en_num = RE_EN_NUM_HEADING.match(s)
+    if m_en_num and not s.endswith("."):
+        title = m_en_num.group(2).strip()
+        if not re.search(r"\s\d{1,3}$", title) and len(title.split()) <= 10:
+            return ("article", f"Rule {m_en_num.group(1)}", title[:80])
 
     m_ko_rule = RE_KO_RULE.match(s)
     if m_ko_rule and len(s) <= 100:
@@ -594,8 +611,17 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
 
 
 def parse_filename_metadata(filepath: Path) -> tuple[str, str, str]:
-    """정규화 파일명(단체명_규정명_시행일.확장자)에서 메타데이터를 추출합니다."""
+    """정규화 파일명(단체명_규정명_시행일[_해시].확장자)에서 메타데이터를 추출합니다."""
     parts = filepath.stem.split("_")
+    if (
+        len(parts) >= 4
+        and re.fullmatch(r"\d{8}", parts[-2])
+        and re.fullmatch(r"[0-9a-fA-F]{5,12}", parts[-1])
+    ):
+        org_name = parts[0]
+        effective_date = parts[-2]
+        doc_type = "_".join(parts[1:-2])
+        return org_name, doc_type, effective_date
     if len(parts) >= 3 and re.fullmatch(r"\d{8}", parts[-1]):
         org_name = parts[0]
         effective_date = parts[-1]

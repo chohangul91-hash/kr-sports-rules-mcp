@@ -73,8 +73,6 @@ ORG_ALIASES: dict[str, str] = {
     "배드민턴": "대한배드민턴협회",
     "수영": "대한수영연맹",
     "수영연맹": "대한수영연맹",
-    "태권도": "대한태권도협회",
-    "태권도협회": "대한태권도협회",
     "유도": "대한유도회",
     "유도회": "대한유도회",
     "양궁": "대한양궁협회",
@@ -215,6 +213,22 @@ DOC_ALIASES: dict[str, str] = {
     "행동강령": "임직원행동강령",
 }
 
+# 미수록 국내 단체에 대한 명시적 안내 (대체 가능한 국제연맹 포함)
+UNAVAILABLE_ORG_HINTS: dict[str, tuple[str, str]] = {
+    "대한태권도협회": (
+        "대한태권도협회 국내 규정은 아직 미수록 상태입니다. 국제 태권도 경기규칙은 '세계태권도연맹(WT)'에서 조회할 수 있습니다.",
+        'list_available_regulations(org_name="세계태권도연맹(WT)")',
+    ),
+    "태권도": (
+        "대한태권도협회 국내 규정은 아직 미수록 상태입니다. 국제 태권도 경기규칙은 '세계태권도연맹(WT)'에서 조회할 수 있습니다.",
+        'list_available_regulations(org_name="세계태권도연맹(WT)")',
+    ),
+    "태권도협회": (
+        "대한태권도협회 국내 규정은 아직 미수록 상태입니다. 국제 태권도 경기규칙은 '세계태권도연맹(WT)'에서 조회할 수 있습니다.",
+        'list_available_regulations(org_name="세계태권도연맹(WT)")',
+    ),
+}
+
 # 검색어 약칭·동의어 확장 사전 (0건 시 자동 재시도)
 QUERY_ALIASES: dict[str, str] = {
     "공정위": "스포츠공정위원회",
@@ -226,6 +240,39 @@ QUERY_ALIASES: dict[str, str] = {
     "도핑": "도핑방지",
     "승부조작": "승부",
     "이적": "이적동의",
+}
+
+# 국제규칙 한영 교차 검색 사전 (0건 시 한국어 경기 용어를 영문 키워드로 확장 재시도)
+KO_EN_RULE_SYNONYMS: dict[str, str] = {
+    "평영": "breaststroke",
+    "자유형": "freestyle",
+    "배영": "backstroke",
+    "접영": "butterfly",
+    "개인혼영": "individual medley",
+    "계영": "relay",
+    "오프사이드": "offside",
+    "실격": "disqualification",
+    "반칙": "foul",
+    "파울": "foul",
+    "경고": "warning",
+    "퇴장": "red card",
+    "부정출발": "false start",
+    "도핑": "doping",
+    "계체": "weigh-in",
+    "서브": "service",
+    "타임아웃": "timeout",
+    "페널티": "penalty",
+    "심판": "referee",
+    "장비": "equipment",
+    "복장": "uniform",
+    "채점": "scoring",
+    "연장전": "extra time",
+    "교체": "substitution",
+    "턴": "turn",
+    "스타트": "start",
+    "징계": "discipline",
+    "항의": "protest",
+    "이의신청": "protest",
 }
 
 
@@ -344,6 +391,32 @@ def _expand_query_alias(query: str) -> str | None:
             replaced = replaced.replace(alias, full)
             changed = True
     return replaced if changed else None
+
+
+def _expand_ko_to_en_query(query: str) -> str | None:
+    """한국어 경기규칙 용어를 영문 키워드로 변환해 국제규칙 교차 검색에 사용합니다."""
+    if not re.search(r"[가-힣]", query):
+        return None
+    matched_en: list[str] = []
+    for ko in sorted(KO_EN_RULE_SYNONYMS.keys(), key=len, reverse=True):
+        if ko in query:
+            en = KO_EN_RULE_SYNONYMS[ko]
+            if en not in matched_en:
+                matched_en.append(en)
+    if not matched_en:
+        return None
+    ascii_tokens = re.findall(r"[A-Za-z0-9]+", query)
+    return " ".join(ascii_tokens + matched_en)
+
+
+def _unavailable_org_error(raw_org: str | None) -> ServiceResult | None:
+    if not raw_org:
+        return None
+    key = re.sub(r"\s+", "", raw_org.strip()).lower()
+    hit = UNAVAILABLE_ORG_HINTS.get(key)
+    if not hit:
+        return None
+    return _error_result("NOT_FOUND", hit[0], hit[1])
 
 
 def _build_fts_query(query: str, operator: str = "AND") -> str:
@@ -609,6 +682,9 @@ def svc_list_available_regulations(
         ).fetchall()
 
         if not rows:
+            unavail = _unavailable_org_error(org_name)
+            if unavail:
+                return unavail
             if resolved_org:
                 suggestions = _suggest_orgs(conn, resolved_org)
                 if suggestions:
@@ -701,7 +777,7 @@ def svc_search_regulations(
             limit=clamped_limit,
         )
 
-        # 0건 시 약칭/동의어 확장 자동 재시도 (Ch 1)
+        # 0건 시 약칭/동의어 확장 및 한영 교차 검색 자동 재시도
         if not rows:
             expanded = _expand_query_alias(effective_query)
             if expanded and expanded != effective_query:
@@ -718,6 +794,24 @@ def svc_search_regulations(
                     effective_query = expanded
 
         if not rows:
+            en_expanded = _expand_ko_to_en_query(effective_query)
+            if en_expanded:
+                rows = _hybrid_search_rows(
+                    conn,
+                    query=en_expanded,
+                    org_name=resolved_org,
+                    category=resolved_cat,
+                    only_latest=only_latest,
+                    limit=clamped_limit,
+                )
+                if rows:
+                    retry_note = f" (한영 교차 확장: '{effective_query}' -> '{en_expanded}')"
+                    effective_query = en_expanded
+
+        if not rows:
+            unavail = _unavailable_org_error(org_name)
+            if unavail:
+                return unavail
             # 고칠 곳 하나만 짚어 안내 (단체명 오류 vs 검색어)
             if resolved_org:
                 org_exists = conn.execute(
@@ -835,6 +929,9 @@ def svc_get_exact_article(
                 [f"%{resolved_org}%"],
             ).fetchall()
         if not org_rows:
+            unavail = _unavailable_org_error(org_name)
+            if unavail:
+                return unavail
             suggestions = _suggest_orgs(conn, resolved_org)
             hint = (
                 f'list_available_regulations(org_name="{suggestions[0]}") (유사 단체: {", ".join(suggestions)})'
@@ -982,6 +1079,7 @@ def svc_compare_provisions(
                 only_latest=only_latest,
                 limit=2,
             )
+            snippet_query = effective_topic
             if not rows:
                 expanded = _expand_query_alias(effective_topic)
                 if expanded and expanded != effective_topic:
@@ -992,6 +1090,20 @@ def svc_compare_provisions(
                         only_latest=only_latest,
                         limit=2,
                     )
+                    if rows:
+                        snippet_query = expanded
+            if not rows:
+                en_expanded = _expand_ko_to_en_query(effective_topic)
+                if en_expanded:
+                    rows = _hybrid_search_rows(
+                        conn,
+                        query=en_expanded,
+                        org_name=resolved_org,
+                        only_latest=only_latest,
+                        limit=2,
+                    )
+                    if rows:
+                        snippet_query = en_expanded
 
             sections.append(f"## {resolved_org}")
             if not rows:
@@ -1006,7 +1118,7 @@ def svc_compare_provisions(
                 first_hit = rows[0]
             for r in rows:
                 title_part = f"({r['article_title']})" if r["article_title"] else ""
-                excerpt, _ = _extract_keyword_snippet(r["content"], effective_topic, COMPARE_EXCERPT_MAX_CHARS)
+                excerpt, _ = _extract_keyword_snippet(r["content"], snippet_query, COMPARE_EXCERPT_MAX_CHARS)
                 wrapped = wrap_external_data(excerpt)
                 legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
                 warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""

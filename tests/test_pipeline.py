@@ -368,3 +368,116 @@ def test_international_federations_and_legacy_warning() -> None:
     wdsf_search = search_regulations(query="competition", org_name="wdsf", limit=2)
     assert wdsf_search.is_error is False
     assert "[구버전 주의]" in _text(wdsf_search)
+
+
+def test_fallback_merge_date_recovery_cross_lingual_and_telemetry(tmp_path: Path) -> None:
+    """단체별 폴백 병합, 시행일 역추출, 빈 태권도 약칭 안내, 한영 교차 검색, 헬스 텔레메트리 검증."""
+    from src.db_builder import recover_doc_meta
+    from src.mcp_server import _get_health_payload
+
+    # 1) 단체별 폴백 병합: 신규 크롤링에서 빠진 단체가 기존 DB에서 보존되고 FTS5 검색되어야 함
+    fb_parsed = tmp_path / "fb_parsed"
+    fb_parsed.mkdir()
+    new_parsed = tmp_path / "new_parsed"
+    new_parsed.mkdir()
+    fb_db = tmp_path / "fb.db"
+    new_db = tmp_path / "new.db"
+
+    doc_a = {
+        "org_name": "장애단체협회",
+        "doc_type": "정관",
+        "effective_date": "20260101",
+        "source_file": "장애단체협회_정관_20260101.hwp",
+        "file_format": ".hwp",
+        "kordoc_converted": True,
+        "article_count": 1,
+        "annex_count": 0,
+        "chunks": [
+            {
+                "chunk_type": "article",
+                "article_num": "제1조",
+                "article_title": "목적",
+                "chapter": "",
+                "content": "제1조(목적) 폴백보존테스트 고유키워드입니다.",
+                "has_table": False,
+            }
+        ],
+    }
+    doc_b = {
+        "org_name": "정상단체협회",
+        "doc_type": "정관",
+        "effective_date": "20260501",
+        "source_file": "정상단체협회_정관_20260501.hwp",
+        "file_format": ".hwp",
+        "kordoc_converted": True,
+        "article_count": 1,
+        "annex_count": 0,
+        "chunks": [
+            {
+                "chunk_type": "article",
+                "article_num": "제1조",
+                "article_title": "목적",
+                "chapter": "",
+                "content": "제1조(목적) 정상단체 정관입니다.",
+                "has_table": False,
+            }
+        ],
+    }
+    (fb_parsed / "a.json").write_text(json.dumps(doc_a, ensure_ascii=False), encoding="utf-8")
+    (fb_parsed / "b.json").write_text(json.dumps(doc_b, ensure_ascii=False), encoding="utf-8")
+    (new_parsed / "b.json").write_text(json.dumps(doc_b, ensure_ascii=False), encoding="utf-8")
+
+    build_database(parsed_json_dir=fb_parsed, db_path=fb_db)
+    summary = build_database(parsed_json_dir=new_parsed, db_path=new_db, fallback_db_path=fb_db)
+    assert summary["preserved_fallback_orgs"] == ["장애단체협회"]
+    assert summary["latest_regulations_count"] == 2
+    conn = sqlite3.connect(str(new_db))
+    fts_hits = conn.execute(
+        "SELECT COUNT(*) FROM articles_fts WHERE articles_fts MATCH '\"폴백보존테스트\"*'"
+    ).fetchone()[0]
+    conn.close()
+    assert fts_hits == 1
+
+    # 2) 해시 파일명 및 본문 부칙 시행일 역추출
+    clean_doc, clean_date = recover_doc_meta(
+        "대한롤러스포츠연맹",
+        "대한롤러스포츠연맹_스피드경기규정_20250101_7238e5",
+        "00000000",
+        "대한롤러스포츠연맹_스피드경기규정_20250101_7238e5.pdf",
+        [],
+    )
+    assert clean_doc == "스피드경기규정" and clean_date == "20250101"
+
+    _, body_date = recover_doc_meta(
+        "테스트협회",
+        "테스트규정",
+        "20261213",
+        "테스트협회_테스트규정_20261213.hwp",
+        [{"chunk_type": "addendum", "content": "부칙 제1조(시행일) 이 규정은 2025. 6. 2.부터 시행한다."}],
+    )
+    assert body_date == "20250602"
+
+    # 3) 빈 태권도 약칭 제거 후: '태권도'는 세계태권도연맹(WT) 조회, '대한태권도협회'는 WT 대체 안내
+    tkd_res = list_available_regulations(org_name="태권도")
+    assert tkd_res.is_error is False
+    assert "세계태권도연맹(WT)" in _text(tkd_res)
+
+    kta_res = list_available_regulations(org_name="대한태권도협회")
+    assert kta_res.is_error is True
+    assert "세계태권도연맹(WT)" in _text(kta_res)
+
+    # 4) 한영 교차 검색 (한국어 질의로 영문 국제규칙 1회 호출 검색)
+    ko_swim = search_regulations(query="평영 실격", org_name="worldaquatics", limit=3)
+    assert ko_swim.is_error is False
+    assert "breaststroke" in _text(ko_swim).lower()
+
+    ko_offside = search_regulations(query="오프사이드", org_name="ifab", limit=2)
+    assert ko_offside.is_error is False
+    assert "offside" in _text(ko_offside).lower()
+
+    # 5) 헬스체크 경량 텔레메트리 포함 확인
+    payload, code = _get_health_payload()
+    assert code == 200
+    assert "telemetry" in payload
+    assert payload["telemetry"]["calls"] >= 3
+

@@ -33,22 +33,23 @@ jobs:
           python -m playwright install chromium
           npm install -g kordoc
 
-      - name: Record baseline regulation count before crawl
+      - name: Record baseline regulation count and preserve fallback DB
         run: |
           python - <<'PY'
-          import gzip, os, shutil, sqlite3, tempfile
+          import gzip, os, shutil, sqlite3
           prev_count = 0
+          fallback_path = "/tmp/prev_sports_rules.db"
           if os.path.exists("db/sports_rules.db.gz"):
-              with tempfile.NamedTemporaryFile(suffix=".db") as tmp:
-                  with gzip.open("db/sports_rules.db.gz", "rb") as src:
-                      shutil.copyfileobj(src, tmp)
-                  tmp.flush()
-                  conn = sqlite3.connect(tmp.name)
-                  prev_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
-                  conn.close()
+              with gzip.open("db/sports_rules.db.gz", "rb") as src, open(fallback_path, "wb") as dst:
+                  shutil.copyfileobj(src, dst)
+              conn = sqlite3.connect(fallback_path)
+              prev_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
+              conn.close()
           print(f"Baseline latest regulations: {prev_count}")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
               env_f.write(f"PREV_LATEST_COUNT={prev_count}\n")
+              if os.path.exists(fallback_path):
+                  env_f.write(f"FALLBACK_DB_PATH={fallback_path}\n")
           PY
 
       - name: Run crawl -> parse -> DB rebuild pipeline

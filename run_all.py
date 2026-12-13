@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+from pathlib import Path
 
 from src.crawler import run_crawler
 from src.db_builder import build_database
@@ -42,7 +44,9 @@ def main() -> None:
         )
 
     logger.info("3/3. SQLite(FTS5) DB 재구축 시작")
-    summary = build_database()
+    fb_env = os.environ.get("FALLBACK_DB_PATH", "").strip()
+    fallback_db = Path(fb_env) if fb_env else None
+    summary = build_database(fallback_db_path=fallback_db)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
 

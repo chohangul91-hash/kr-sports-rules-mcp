@@ -64,7 +64,32 @@ READONLY_ANNOTATIONS = ToolAnnotations(
 mcp = FastMCP("sports-rules-mcp", instructions=SERVER_INSTRUCTIONS)
 
 
-def _to_call_tool_result(result: ServiceResult) -> CallToolResult:
+_TELEMETRY_TOTAL: dict[str, int] = {"calls": 0, "errors": 0, "not_found": 0}
+_TELEMETRY_BY_TOOL: dict[str, dict[str, int]] = {}
+_NOT_FOUND_ORGS: collections.Counter[str] = collections.Counter()
+
+
+def _record_telemetry(tool_name: str, result: ServiceResult, org_hint: str | None = None) -> None:
+    """개인정보 없이 도구 호출·[NOT_FOUND] 빈도만 메모리에 경량 집계합니다."""
+    _TELEMETRY_TOTAL["calls"] += 1
+    slot = _TELEMETRY_BY_TOOL.setdefault(tool_name, {"calls": 0, "not_found": 0})
+    slot["calls"] += 1
+    if result.is_error:
+        _TELEMETRY_TOTAL["errors"] += 1
+        if result.error_code == "NOT_FOUND":
+            _TELEMETRY_TOTAL["not_found"] += 1
+            slot["not_found"] += 1
+            if org_hint and org_hint.strip():
+                _NOT_FOUND_ORGS[org_hint.strip()[:40]] += 1
+
+
+def _to_call_tool_result(
+    result: ServiceResult,
+    tool_name: str = "",
+    org_hint: str | None = None,
+) -> CallToolResult:
+    if tool_name:
+        _record_telemetry(tool_name, result, org_hint=org_hint)
     return CallToolResult(
         content=[TextContent(type="text", text=result.text)],
         is_error=result.is_error,
@@ -102,6 +127,11 @@ def _get_health_payload() -> tuple[dict[str, Any], int]:
                 "regulations": regs,
                 "latest_regulations": latest,
                 "chunks": articles,
+                "telemetry": {
+                    **_TELEMETRY_TOTAL,
+                    "by_tool": dict(_TELEMETRY_BY_TOOL),
+                    "top_not_found_orgs": dict(_NOT_FOUND_ORGS.most_common(5)),
+                },
             },
             200,
         )
@@ -140,7 +170,9 @@ def list_available_regulations(
             category=category,
             only_latest=only_latest,
             limit=limit,
-        )
+        ),
+        tool_name="list_available_regulations",
+        org_hint=org_name,
     )
 
 
@@ -160,7 +192,9 @@ def search_regulations(
             category=category,
             only_latest=only_latest,
             limit=limit,
-        )
+        ),
+        tool_name="search_regulations",
+        org_hint=org_name,
     )
 
 
@@ -180,7 +214,9 @@ def get_exact_article(
             article_num=article_num,
             only_latest=only_latest,
             full=full,
-        )
+        ),
+        tool_name="get_exact_article",
+        org_hint=org_name,
     )
 
 
@@ -196,7 +232,9 @@ def compare_provisions(
             topic=topic,
             org_list=org_list,
             only_latest=only_latest,
-        )
+        ),
+        tool_name="compare_provisions",
+        org_hint=",".join(org_list[:3]) if org_list else None,
     )
 
 

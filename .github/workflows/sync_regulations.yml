@@ -39,25 +39,26 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release download db-latest -p sports_rules.db.gz -O /tmp/prev_sports_rules.db.gz || true
+          # 기준 DB 없이는 규정 보존과 급감 방지가 동작하지 않으므로, 내려받지 못하면 갱신을 중단
+          for attempt in 1 2 3; do
+            if gh release download db-latest -p sports_rules.db.gz -D /tmp/prev_db --clobber; then break; fi
+            if [ "$attempt" = 3 ]; then echo "::error::기존 DB(db-latest)를 내려받지 못해 갱신을 중단합니다."; exit 1; fi
+            sleep 20
+          done
           python - <<'PY'
-          import gzip, os, shutil, sqlite3
-          prev_count = 0
+          import gzip, os, shutil, sqlite3, sys
           fallback_path = "/tmp/prev_sports_rules.db"
-          prev_gz = "/tmp/prev_sports_rules.db.gz"
-          if not os.path.exists(prev_gz) and os.path.exists("db/sports_rules.db.gz"):
-              prev_gz = "db/sports_rules.db.gz"
-          if os.path.exists(prev_gz):
-              with gzip.open(prev_gz, "rb") as src, open(fallback_path, "wb") as dst:
-                  shutil.copyfileobj(src, dst)
-              conn = sqlite3.connect(fallback_path)
-              prev_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
-              conn.close()
+          with gzip.open("/tmp/prev_db/sports_rules.db.gz", "rb") as src, open(fallback_path, "wb") as dst:
+              shutil.copyfileobj(src, dst)
+          conn = sqlite3.connect(fallback_path)
+          prev_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
+          conn.close()
           print(f"Baseline latest regulations: {prev_count}")
+          if prev_count == 0:
+              sys.exit("ERROR: 기존 DB에 규정이 없어 갱신을 중단합니다.")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
               env_f.write(f"PREV_LATEST_COUNT={prev_count}\n")
-              if os.path.exists(fallback_path):
-                  env_f.write(f"FALLBACK_DB_PATH={fallback_path}\n")
+              env_f.write(f"FALLBACK_DB_PATH={fallback_path}\n")
           PY
 
       - name: Run crawl -> parse -> DB rebuild pipeline
@@ -100,12 +101,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           NOTES="자동 갱신 기준: $(date -u +'%Y-%m-%d %H:%M UTC') | 단체 ${NEW_ORGS_COUNT}개 · 최신 규정 ${NEW_LATEST_COUNT}건 · 청크 ${NEW_CHUNKS_COUNT}개"
-          if gh release view db-latest >/dev/null 2>&1; then
-            gh release upload db-latest db/sports_rules.db.gz db/sports_rules.db.gz.sha256 --clobber
-            gh release edit db-latest --notes "$NOTES"
-          else
-            gh release create db-latest db/sports_rules.db.gz db/sports_rules.db.gz.sha256               --title "Latest Sports Rules DB (Rolling Asset)"               --notes "$NOTES"
-          fi
+          # 덮어쓰기 전에 직전 DB를 같은 릴리즈에 백업 (되돌릴 때 사용)
+          cp /tmp/prev_db/sports_rules.db.gz /tmp/prev_db/sports_rules.previous.db.gz
+          gh release upload db-latest /tmp/prev_db/sports_rules.previous.db.gz --clobber
+          gh release upload db-latest db/sports_rules.db.gz db/sports_rules.db.gz.sha256 --clobber
+          gh release edit db-latest --notes "$NOTES"
 
       - name: Trigger Render redeploy if hook configured
         if: env.RENDER_DEPLOY_HOOK_URL != ''
@@ -120,5 +120,12 @@ jobs:
             echo "No metadata changes detected."
           else
             git commit -m "chore: sync crawler metadata ($(date -u +'%Y-%m-%d'))"
-            git push
+            # 갱신하는 동안 main에 다른 커밋이 올라와도 거절되지 않도록 최신 위에 다시 얹어 푸시
+            for attempt in 1 2 3; do
+              if git pull --rebase --autostash origin main && git push origin HEAD:main; then exit 0; fi
+              git rebase --abort 2>/dev/null || true
+              sleep 10
+            done
+            echo "::error::수집 메타데이터를 main에 푸시하지 못했습니다."
+            exit 1
           fi

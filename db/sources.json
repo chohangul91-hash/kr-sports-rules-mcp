@@ -899,6 +899,34 @@
       ],
       "max_files": 100,
       "enabled": true
+    },
+    {
+      "org_name": "한국도핑방지위원회",
+      "adapter": "generic_direct",
+      "url": "https://www.kada-ad.or.kr/kadaList?where=data/data_rule_rule&board_kind=ruleData&paging_limit=100",
+      "priority_keywords": [
+        "한국도핑방지규정",
+        "프로스포츠도핑방지규정",
+        "도핑방지",
+        "규정"
+      ],
+      "max_files": 100,
+      "max_pages": 2,
+      "enabled": true
+    },
+    {
+      "org_name": "한국도핑방지위원회",
+      "adapter": "generic_direct",
+      "url": "https://www.kada-ad.or.kr/kadaList?where=data/data_rule_standard&board_kind=isData&paging_limit=100",
+      "priority_keywords": [
+        "금지목록",
+        "치료목적사용면책",
+        "검사및조사",
+        "국제표준"
+      ],
+      "max_files": 100,
+      "max_pages": 2,
+      "enabled": true
     }
   ]
 }

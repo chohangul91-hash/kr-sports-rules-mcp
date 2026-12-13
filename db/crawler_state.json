@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-13T22:11:53",
+  "updated_at": "2026-12-13T22:27:17",
   "files": {
     "https://www.sports.or.kr/sports/cmmn/file/fileDown.do?menuNo=200224&atchFileId=4c5274c8c1d74c9481e4e62d7f52d625&fileSn=1": {
       "org_name": "대한체육회",
@@ -27966,6 +27966,160 @@
       "size_bytes": 675197,
       "downloaded_at": "2026-12-13T13:12:00.266239+00:00",
       "category": "international_rule"
+    },
+    "https://www.kada-ad.or.kr/static/kada/file/2021 한국도핑방지규정 주요 개정내용 및 신_구조문 대비표.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "*2021 한국도핑방지규정 주요 개정내용 및 신·구조문 대비표",
+      "original_filename": "",
+      "saved_filename": "한국도핑방지위원회_2021한국도핑방지규정주요개정내용및신구조문대비표_20260529.pdf",
+      "effective_date": "20260529",
+      "ext": ".pdf",
+      "size_bytes": 117315,
+      "sha256": "77bb2d2827a23e999cda1f19ea8dbba19699b4b1052f68adeb2d85ccb11250f0",
+      "updated_at": "2026-12-13T22:27:11"
+    },
+    "https://www.kada-ad.or.kr/static/kada/file/2021프로스포츠도핑방지규정일부개정신구조문대비표.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "*2021 프로스포츠 도핑방지규정 일부개정 신구조문 대비표",
+      "original_filename": "",
+      "saved_filename": "한국도핑방지위원회_2021프로스포츠도핑방지규정일부개정신구조문대비표_20260529.pdf",
+      "effective_date": "20260529",
+      "ext": ".pdf",
+      "size_bytes": 138445,
+      "sha256": "f2b928fe7bccd3523b5e47295c771c4e307840e7ec00a7053ca63cb25084868d",
+      "updated_at": "2026-12-13T22:27:12"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=20220609222829f0775793-8914-4057-a5e5-60bcbe27af7b&getName=WEB_세계도핑방지규약_통합본.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "세계도핑방지규약",
+      "original_filename": "WEB_세계도핑방지규약_통합본.pdf",
+      "saved_filename": "한국도핑방지위원회_세계도핑방지규약_20220609.pdf",
+      "effective_date": "20220609",
+      "ext": ".pdf",
+      "size_bytes": 1985657,
+      "sha256": "3799ab5a5410ee33550e6fabb6a897a36c144510f1b695a9eca8373919b06f5b",
+      "updated_at": "2026-12-13T22:27:12"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=20220609222600edd3bf84-d093-4094-8e89-e76b858c9c80&getName=2021 한국도핑방지규정 개정안 전문(220308 개정).pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "한국도핑방지규정(2022.3.8. 일부개정)",
+      "original_filename": "2021 한국도핑방지규정 개정안 전문(220308 개정).pdf",
+      "saved_filename": "한국도핑방지위원회_한국도핑방지규정_20220308.pdf",
+      "effective_date": "20220308",
+      "ext": ".pdf",
+      "size_bytes": 1542327,
+      "sha256": "ac6f07544ce7e3b45b19f5979f5ee019b0c7251c1c97879e0e9d067a81d4155a",
+      "updated_at": "2026-12-13T22:27:12"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=20220728152916b2f93302-767a-4d9e-a63c-6dbbd0b5f074&getName=2021 프로스포츠 도핑방지규정 일부개정안 전문(220726 승인).pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "프로스포츠 도핑방지규정(2022.7.27. 일부개정)",
+      "original_filename": "2021 프로스포츠 도핑방지규정 일부개정안 전문(220726 승인).pdf",
+      "saved_filename": "한국도핑방지위원회_프로스포츠도핑방지규정_20220726.pdf",
+      "effective_date": "20220726",
+      "ext": ".pdf",
+      "size_bytes": 624990,
+      "sha256": "56e7ee519115f054ab8308cb8d01b6434e6e48421c0a5f10b17340cb9f262eb4",
+      "updated_at": "2026-12-13T22:27:12"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=20260105090840215836df-0255-48ff-8e24-52206aac8035&getName=★ 2026 금지목록 국제표준.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "금지목록 국제표준",
+      "original_filename": "★ 2026 금지목록 국제표준.pdf",
+      "saved_filename": "한국도핑방지위원회_금지목록국제표준_20260105.pdf",
+      "effective_date": "20260105",
+      "ext": ".pdf",
+      "size_bytes": 4200500,
+      "sha256": "dd899abb37eb5dae1418433b0c328c0053bfa377a0dcf518ea13c7a2fcbb5303",
+      "updated_at": "2026-12-13T22:27:13"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=2026110514323979c25882-738a-4dbb-a8d8-4094a54f47fd&getName=치료목적사용면책 국제표준(2023) 한영 대역본.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "치료목적사용면책 국제표준",
+      "original_filename": "치료목적사용면책 국제표준(2023) 한영 대역본.pdf",
+      "saved_filename": "한국도핑방지위원회_치료목적사용면책국제표준_20261105.pdf",
+      "effective_date": "20261105",
+      "ext": ".pdf",
+      "size_bytes": 1028130,
+      "sha256": "1743fb02fec4e555d0d0ca79e3939a1b68c1a3857fcbfa8bccc8ef3967d3a635",
+      "updated_at": "2026-12-13T22:27:13"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=20261105143035db01b68a-90f2-421c-aa68-d5e74baac627&getName=검사 및 조사 국제표준(2026) 한영 대역본.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "검사 및 조사 국제표준",
+      "original_filename": "검사 및 조사 국제표준(2026) 한영 대역본.pdf",
+      "saved_filename": "한국도핑방지위원회_검사및조사국제표준_20261105.pdf",
+      "effective_date": "20261105",
+      "ext": ".pdf",
+      "size_bytes": 2105794,
+      "sha256": "1f0cc69e7cb48c68dd20060ffe0d4b10f81bbcfa73533e51530e600817785341",
+      "updated_at": "2026-12-13T22:27:13"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=2022060922382939bf39be-cd42-4b36-b3a2-9417ac58279f&getName=WEB_2021_ISE 교육 국제표준 한영번역.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "교육 국제표준",
+      "original_filename": "WEB_2021_ISE 교육 국제표준 한영번역.pdf",
+      "saved_filename": "한국도핑방지위원회_교육국제표준_20220609.pdf",
+      "effective_date": "20220609",
+      "ext": ".pdf",
+      "size_bytes": 726280,
+      "sha256": "58e24b6802d201be0a1e54b4372d52f1a4bb7e49535c69f91be8f07cb1e8b7c2",
+      "updated_at": "2026-12-13T22:27:13"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=20261105143111602cdeab-0bc4-4f1e-9d56-53c7c9e85926&getName=결과관리 국제표준(2023) 한영 대역본.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "결과관리 국제표준",
+      "original_filename": "결과관리 국제표준(2023) 한영 대역본.pdf",
+      "saved_filename": "한국도핑방지위원회_결과관리국제표준_20261105.pdf",
+      "effective_date": "20261105",
+      "ext": ".pdf",
+      "size_bytes": 1133515,
+      "sha256": "25846b1497f97998d174dc1422bef9ed8ebf1f6696f96812ecf674ae555eee33",
+      "updated_at": "2026-12-13T22:27:13"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=20261105142751a4178cb2-5779-4fd6-a0d6-af5ac219bb51&getName=개인정보보호 국제표준(2021) 한영 대역본.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "개인정보보호 국제표준",
+      "original_filename": "개인정보보호 국제표준(2021) 한영 대역본.pdf",
+      "saved_filename": "한국도핑방지위원회_개인정보보호국제표준_20261105.pdf",
+      "effective_date": "20261105",
+      "ext": ".pdf",
+      "size_bytes": 907295,
+      "sha256": "04d63dd662e933248b4dbf1056e45c9f9555e51add67851f33528c84448ee43d",
+      "updated_at": "2026-12-13T22:27:13"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=20261105143323fb1f97bf-6be3-4aa4-9de6-a31b52c4aee7&getName=가맹기구 규약준수 국제표준(2024) 한영 대역본.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "가맹기구 규약준수 국제표준",
+      "original_filename": "가맹기구 규약준수 국제표준(2024) 한영 대역본.pdf",
+      "saved_filename": "한국도핑방지위원회_가맹기구규약준수국제표준_20261105.pdf",
+      "effective_date": "20261105",
+      "ext": ".pdf",
+      "size_bytes": 3402746,
+      "sha256": "21e056a1b70b8266d3320febac5d65bf05749b647c0c3a9d7dfa1018ed305cbc",
+      "updated_at": "2026-12-13T22:27:14"
+    },
+    "https://www.kada-ad.or.kr/cmn/fileDownLoad?getHash=202206092233389c63746c-1769-40d0-bbf4-1d173fb2f478&getName=2021_ISL-aha6.pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "분석기관 국제표준",
+      "original_filename": "2021_ISL-aha6.pdf",
+      "saved_filename": "한국도핑방지위원회_분석기관국제표준_20220609.pdf",
+      "effective_date": "20220609",
+      "ext": ".pdf",
+      "size_bytes": 12454953,
+      "sha256": "ca4ae36fb60ecaa7281b2c190c421e2182df972efc153fb2770a1262a3a6725d",
+      "updated_at": "2026-12-13T22:27:17"
+    },
+    "https://www.kada-ad.or.kr/static/kada/file/2024 가맹기구 규약준수 국제표준(원문).pdf": {
+      "org_name": "한국도핑방지위원회",
+      "title": "* 2024 가맹기구 규약준수 국제표준(원문)",
+      "original_filename": "",
+      "saved_filename": "한국도핑방지위원회_2024가맹기구규약준수국제표준_20260529.pdf",
+      "effective_date": "20260529",
+      "ext": ".pdf",
+      "size_bytes": 690818,
+      "sha256": "a6687809f43342246acc92e2f0c375820910beb7673182c5d39b7c562fb14a75",
+      "updated_at": "2026-12-13T22:27:17"
     }
   }
 }

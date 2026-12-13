@@ -1,11 +1,11 @@
 # sports-rules-mcp 원격 서버 연동 및 배포 가이드
 
-국내 89개 체육·장애인체육 종목단체(대한체육회·대한장애인체육회 포함) 및 국제연맹·기구 59곳(패럴림픽·장애인 국제연맹·WADA 포함) 공식 규정집을 SQLite FTS5 DB로 제공하는 원격 MCP 서버(`streamable-http` / `sse` / `stdio`)입니다.
+국내 90개 체육·장애인체육·반도핑 단체(대한체육회·대한장애인체육회·한국도핑방지위원회 포함) 및 국제연맹·기구 59곳(패럴림픽·장애인 국제연맹·WADA 포함) 공식 규정집을 SQLite FTS5 DB로 제공하는 원격 MCP 서버(`streamable-http` / `sse` / `stdio`)입니다.
 
 ## 적재 현황
-- 대상 단체: 국내 체육단체 68개 + 국내 장애인체육단체 21개 + 국제연맹·기구 59곳 (총 148개)
-- 적재 규정: 2,345건 (최신 규정 2,236건)
-- 총 청크: 79,577개 (조항 67,509개 · 별표 1,334개 · 표 포함 청크 3,466개)
+- 대상 단체: 국내 체육·반도핑 단체 69개 + 국내 장애인체육단체 21개 + 국제연맹·기구 59곳 (총 149개)
+- 적재 규정: 2,359건 (최신 규정 2,250건)
+- 총 청크: 80,228개 (조항 68,132개 · 별표 1,339개 · 표 포함 청크 3,476개)
 
 ## 1. 로컬 HTTP 서버 실행 및 헬스체크
 
@@ -31,7 +31,7 @@ chmod +x deploy/run_local_server.sh
 - **Render**: `render.yaml` (Docker 블루프린트, `/health` 헬스체크 및 경량 호출 텔레메트리 제공 — 무료 플랜 15분 유휴 슬립 완화가 필요하면 외부 업타임 모니터로 `GET /health`를 10~14분 간격으로 호출)
 - **Google Cloud Run**: `Dockerfile` 기반 배포 (`PORT` 환경변수 및 `MCP_STATELESS_HTTP=true` 자동 지원)
 
-> `db/sports_rules.db` 용량이 약 156MB(압축본 `db/sports_rules.db.gz` 약 57MB)이므로 Git 저장소에는 압축본을 관리하거나 Git LFS / GitHub Releases / 외부 스토리지(S3/GCS/R2) 연동 구성을 권장합니다.
+> `db/sports_rules.db` 용량이 약 161MB(압축본 `db/sports_rules.db.gz` 약 58MB)이므로 Git 저장소에는 압축본을 관리하거나 Git LFS / GitHub Releases / 외부 스토리지(S3/GCS/R2) 연동 구성을 권장합니다.
 
 ## 4. 검증 및 자동 동기화
 

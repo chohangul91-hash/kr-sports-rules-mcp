@@ -667,7 +667,7 @@ def _infer_title_and_date(a_tag: Any, href: str) -> tuple[str, str | None]:
     basename = Path(decoded_href.split("?", 1)[0]).stem
     if re.search(r"[가-힣]{2,}", basename):
         return basename, date_str
-    m_file = re.search(r"file=([^&]+)", decoded_href)
+    m_file = re.search(r"(?:file|getName)=([^&]+)", decoded_href, re.I)
     if m_file:
         return Path(m_file.group(1)).stem, date_str
     return "", date_str

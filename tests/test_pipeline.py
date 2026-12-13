@@ -7,6 +7,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from gates.project_gate import run_gate
 from src.crawler import (
     RAW_DOCS_DIR,
@@ -53,6 +55,7 @@ def test_filename_normalization_and_date_extraction() -> None:
     )
 
 
+@pytest.mark.crawl_integration
 def test_crawler_downloaded_files_and_state() -> None:
     assert STATE_PATH.exists(), "db/crawler_state.json이 존재해야 합니다."
     state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
@@ -85,6 +88,7 @@ def test_parser_chunking_and_markdown_table() -> None:
     assert "[별표 1]" in by_num and by_num["[별표 1]"].has_table is True
 
 
+@pytest.mark.crawl_integration
 def test_parsed_json_outputs_exist_and_valid() -> None:
     json_files = sorted(PARSED_JSON_DIR.glob("*.json"))
     assert len(json_files) >= 4

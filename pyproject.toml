@@ -15,3 +15,6 @@ dependencies = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = [
+  "crawl_integration: tests requiring local raw_docs and parsed_json after full crawl",
+]

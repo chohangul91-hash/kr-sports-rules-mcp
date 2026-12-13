@@ -11,6 +11,8 @@ services:
         value: streamable-http
       - key: MCP_HOST
         value: 0.0.0.0
+      - key: MCP_TRUST_PROXY
+        value: "true"
       - key: MCP_STATELESS_HTTP
         value: "true"
       - key: MCP_RATE_LIMIT_RPM

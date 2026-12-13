@@ -2096,6 +2096,13 @@ def download_candidate(
         )
 
 
+def _resolve_source_tls_verify(source: dict[str, Any]) -> bool:
+    """소스별 TLS 인증서 검증 여부를 반환합니다 (기본 True, 명시적 verify_tls=False만 예외)."""
+    if "verify_tls" in source:
+        return bool(source["verify_tls"])
+    return True
+
+
 def _crawl_single_source(
     source: dict[str, Any],
     state: dict[str, Any],
@@ -2107,8 +2114,15 @@ def _crawl_single_source(
     if not adapter:
         logger.warning("알 수 없는 어댑터: %s", adapter_name)
         return []
+    verify_tls = _resolve_source_tls_verify(source)
+    if not verify_tls:
+        logger.warning(
+            "TLS 인증서 검증 예외 적용 (%s): %s",
+            source.get("org_name", "unknown"),
+            source.get("verify_tls_reason", "explicit verify_tls=false"),
+        )
     org_results: list[CrawlResult] = []
-    with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=25.0, verify=False) as client:
+    with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=25.0, verify=verify_tls) as client:
         logger.info("수집 시작: %s (%s)", source["org_name"], source["url"])
         try:
             candidates = adapter(source, client)

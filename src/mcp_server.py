@@ -471,12 +471,17 @@ class _RateLimitASGI:
         self._hits: dict[str, collections.deque[float]] = {}
 
     def _client_ip(self, scope: dict[str, Any]) -> str:
-        headers = {k.lower(): v for k, v in scope.get("headers", [])}
-        xff = headers.get(b"x-forwarded-for", b"").decode("latin-1").strip()
-        if xff:
-            return xff.split(",")[0].strip()
         client = scope.get("client")
-        return client[0] if client else "unknown"
+        peer_ip = client[0] if client else "unknown"
+        trust_proxy = _env_bool("MCP_TRUST_PROXY", False)
+        raw_trusted = os.environ.get("MCP_TRUSTED_PROXY_IPS", "").strip()
+        trusted_ips = {ip.strip() for ip in raw_trusted.split(",") if ip.strip()} if raw_trusted else set()
+        if trust_proxy or (trusted_ips and peer_ip in trusted_ips):
+            headers = {k.lower(): v for k, v in scope.get("headers", [])}
+            xff = headers.get(b"x-forwarded-for", b"").decode("latin-1").strip()
+            if xff:
+                return xff.split(",")[0].strip()
+        return peer_ip
 
     def _prune_stale_ips(self, now: float) -> None:
         stale = [k for k, dq in self._hits.items() if not dq or now - dq[-1] > 60.0]
@@ -509,7 +514,7 @@ class _RateLimitASGI:
 
 def create_http_app(
     transport: str = "streamable-http",
-    host: str = "0.0.0.0",
+    host: str = "127.0.0.1",
     stateless_http: bool | None = None,
     auth_token: str | None = None,
     rate_limit_rpm: int | None = None,
@@ -558,7 +563,7 @@ def main() -> None:
         return
     _ensure_db_ready()
     transport = os.environ.get("MCP_TRANSPORT", "streamable-http").strip().lower()
-    host = os.environ.get("MCP_HOST", "0.0.0.0").strip()
+    host = os.environ.get("MCP_HOST", "127.0.0.1").strip()
     port = int(os.environ.get("PORT") or os.environ.get("MCP_PORT") or "8000")
 
     if transport == "stdio":

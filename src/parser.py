@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import json
 import logging
 import os
@@ -32,6 +33,7 @@ RAW_DOCS_DIR = BASE_DIR / "raw_docs"
 PARSED_JSON_DIR = BASE_DIR / "parsed_json"
 CONVERTED_HWPX_DIR = BASE_DIR / "db" / "converted_hwpx"
 OCR_CACHE_DIR = BASE_DIR / "db" / "ocr_cache"
+OCR_INDEX_NAME = "index.json"
 
 
 @dataclass
@@ -328,6 +330,40 @@ def _extract_blocks_via_pdfkit(pdf_path: Path) -> list[tuple[str, bool]]:
     return [(ln, False) for ln in lines if ln and not re.fullmatch(r"[-–—\s]*\d+[-–—\s]*", ln)]
 
 
+def _load_ocr_index() -> dict[str, str]:
+    """원본 PDF의 SHA-256 -> OCR 캐시 파일명 색인을 읽습니다."""
+    index_path = OCR_CACHE_DIR / OCR_INDEX_NAME
+    if not index_path.exists():
+        return {}
+    return json.loads(index_path.read_text(encoding="utf-8"))
+
+
+def find_ocr_cache_file(pdf_path: Path) -> Path | None:
+    """파일명에 수집일이 섞여도 찾을 수 있도록 OCR 캐시를 원본 내용(SHA-256)으로 조회합니다."""
+    index = _load_ocr_index()
+    cache_name = index.get(hashlib.sha256(pdf_path.read_bytes()).hexdigest())
+    if cache_name is None:
+        # 색인에 등록된 캐시는 내용이 다른 PDF이므로, 파일명 일치는 미등록 캐시에만 허용
+        cache_name = f"{pdf_path.name}.txt"
+        if cache_name in index.values():
+            return None
+    cache_file = OCR_CACHE_DIR / cache_name
+    return cache_file if cache_file.exists() else None
+
+
+def save_ocr_cache(pdf_path: Path, text: str) -> Path:
+    """OCR 결과를 저장하고 원본 SHA-256 색인을 갱신합니다."""
+    OCR_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_file = OCR_CACHE_DIR / f"{pdf_path.name}.txt"
+    cache_file.write_text(text.strip() + "\n", encoding="utf-8")
+    index = {k: v for k, v in _load_ocr_index().items() if v != cache_file.name}
+    index[hashlib.sha256(pdf_path.read_bytes()).hexdigest()] = cache_file.name
+    (OCR_CACHE_DIR / OCR_INDEX_NAME).write_text(
+        json.dumps(index, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    return cache_file
+
+
 def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
     """PDF 파일에서 표와 일반 텍스트를 시각적 (y, x) 읽기 순서대로 추출합니다."""
     blocks: list[tuple[str, bool]] = []
@@ -412,11 +448,11 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
         except Exception:
             pass
 
-    # 스캔 이미지 PDF 등 텍스트가 거의 추출되지 않으면 db/ocr_cache/<filename>.txt 폴백 사용 (CI/Linux 호환)
+    # 스캔 이미지 PDF 등 텍스트가 거의 추출되지 않으면 db/ocr_cache 폴백 사용 (CI/Linux 호환)
     total_chars = sum(len(text.strip()) for text, _ in blocks)
     if total_chars < 30:
-        cache_file = OCR_CACHE_DIR / f"{pdf_path.name}.txt"
-        if cache_file.exists():
+        cache_file = find_ocr_cache_file(pdf_path)
+        if cache_file is not None:
             cached_lines = [
                 _normalize_line_chars(ln).strip()
                 for ln in cache_file.read_text(encoding="utf-8").splitlines()

@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import sqlite3
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -279,6 +280,40 @@ def recover_doc_meta(
     return clean_doc, clean_date
 
 
+RE_SOURCE_DOC_KEY = re.compile(r"^([^_]+)_(.+?)_\d{8}(?:_[0-9a-fA-F]{5,12})?\.[^.]+$")
+
+
+def _copy_fallback_regulation(conn: sqlite3.Connection, fb: sqlite3.Connection, reg: sqlite3.Row) -> bool:
+    """기존 DB의 규정 1건과 조항을 신규 DB로 복사합니다. 같은 원본 파일이 이미 있으면 건너뜁니다."""
+    reg_data = {k: reg[k] for k in reg.keys() if k != "id"}
+    reg_data["is_latest"] = 0
+    reg_data.setdefault("legacy_warning", "")
+    cols = list(reg_data)
+    cur = conn.execute(
+        f"INSERT OR IGNORE INTO regulations ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+        [reg_data[c] for c in cols],
+    )
+    if cur.rowcount == 0:
+        return False
+    new_reg_id = cur.lastrowid
+    for art in fb.execute("SELECT * FROM articles WHERE regulation_id = ? ORDER BY id ASC", [reg["id"]]):
+        art_data = {k: art[k] for k in art.keys() if k != "id"}
+        art_data.update(regulation_id=new_reg_id, is_latest=0)
+        art_data.setdefault("legacy_warning", reg_data["legacy_warning"])
+        art_cols = list(art_data)
+        conn.execute(
+            f"INSERT INTO articles ({', '.join(art_cols)}) VALUES ({', '.join('?' * len(art_cols))})",
+            [art_data[c] for c in art_cols],
+        )
+    return True
+
+
+def _open_fallback(fallback_db_path: Path) -> sqlite3.Connection:
+    fb = sqlite3.connect(f"file:{fallback_db_path}?mode=ro", uri=True)
+    fb.row_factory = sqlite3.Row
+    return fb
+
+
 def _merge_missing_orgs_from_fallback(
     conn: sqlite3.Connection,
     fallback_db_path: Path,
@@ -289,87 +324,74 @@ def _merge_missing_orgs_from_fallback(
     current_orgs = {
         r[0] for r in conn.execute("SELECT DISTINCT org_name FROM regulations").fetchall()
     }
-    fb = sqlite3.connect(f"file:{fallback_db_path}?mode=ro", uri=True)
-    fb.row_factory = sqlite3.Row
+    fb = _open_fallback(fallback_db_path)
     preserved_orgs: list[str] = []
     try:
-        fb_orgs = [
-            r[0] for r in fb.execute("SELECT DISTINCT org_name FROM regulations ORDER BY org_name ASC").fetchall()
-        ]
-        missing_orgs = [o for o in fb_orgs if o not in current_orgs]
-        if not missing_orgs:
-            return []
-
-        fb_reg_cols = {r[1] for r in fb.execute("PRAGMA table_info(regulations)").fetchall()}
-        has_legacy = "legacy_warning" in fb_reg_cols
-
-        for org in missing_orgs:
-            fb_regs = fb.execute("SELECT * FROM regulations WHERE org_name = ?", [org]).fetchall()
-            if not fb_regs:
+        for reg in fb.execute("SELECT * FROM regulations ORDER BY org_name ASC, id ASC").fetchall():
+            org = reg["org_name"]
+            if org in current_orgs:
                 continue
-            for reg in fb_regs:
-                legacy_val = reg["legacy_warning"] if has_legacy else ""
-                cur = conn.execute(
-                    """
-                    INSERT OR IGNORE INTO regulations (
-                        org_name, doc_type, effective_date, category, source_file,
-                        file_format, kordoc_converted, article_count, annex_count, is_latest, legacy_warning
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-                    """,
-                    (
-                        reg["org_name"],
-                        reg["doc_type"],
-                        reg["effective_date"],
-                        reg["category"],
-                        reg["source_file"],
-                        reg["file_format"],
-                        reg["kordoc_converted"],
-                        reg["article_count"],
-                        reg["annex_count"],
-                        legacy_val,
-                    ),
-                )
-                if cur.rowcount == 0:
-                    continue
-                new_reg_id = cur.lastrowid
-                fb_arts = fb.execute(
-                    "SELECT * FROM articles WHERE regulation_id = ? ORDER BY id ASC",
-                    [reg["id"]],
-                ).fetchall()
-                for art in fb_arts:
-                    art_legacy = art["legacy_warning"] if has_legacy and "legacy_warning" in art.keys() else legacy_val
-                    conn.execute(
-                        """
-                        INSERT INTO articles (
-                            regulation_id, org_name, doc_type, effective_date, category, is_latest, legacy_warning,
-                            chunk_type, article_num, article_title, chapter, content, has_table
-                        ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            new_reg_id,
-                            art["org_name"],
-                            art["doc_type"],
-                            art["effective_date"],
-                            art["category"],
-                            art_legacy,
-                            art["chunk_type"],
-                            art["article_num"],
-                            art["article_title"],
-                            art["chapter"],
-                            art["content"],
-                            art["has_table"],
-                        ),
-                    )
-            preserved_orgs.append(org)
+            if _copy_fallback_regulation(conn, fb, reg) and org not in preserved_orgs:
+                preserved_orgs.append(org)
     finally:
         fb.close()
     return preserved_orgs
+
+
+def _merge_failed_regulations_from_fallback(
+    conn: sqlite3.Connection,
+    fallback_db_path: Path,
+    failed_source_files: Iterable[str] = (),
+) -> list[str]:
+    """파싱에 실패했거나 본문이 비어 있는 규정을 기존 DB의 정상본으로 보존합니다.
+
+    단체 홈페이지에서 실제로 내려간(폐지된) 규정까지 되살리지 않도록 실패 근거가 있는 규정만 대상으로 합니다.
+    """
+    if not fallback_db_path.exists():
+        return []
+    target_files = set(failed_source_files)
+    target_docs = {m.groups() for f in target_files if (m := RE_SOURCE_DOC_KEY.match(f))}
+    empty_ids: dict[str, int] = {}
+    for reg_id, org, doc_type, source_file in conn.execute(
+        """
+        SELECT id, org_name, doc_type, source_file FROM regulations r
+        WHERE NOT EXISTS (SELECT 1 FROM articles a WHERE a.regulation_id = r.id)
+        """
+    ).fetchall():
+        empty_ids[source_file] = reg_id
+        target_files.add(source_file)
+        target_docs.add((org, doc_type))
+    if not target_files:
+        return []
+
+    fb = _open_fallback(fallback_db_path)
+    preserved: list[str] = []
+    try:
+        fb_regs = fb.execute(
+            """
+            SELECT * FROM regulations r
+            WHERE EXISTS (SELECT 1 FROM articles a WHERE a.regulation_id = r.id)
+            ORDER BY org_name ASC, id ASC
+            """
+        ).fetchall()
+        for reg in fb_regs:
+            source_file = reg["source_file"]
+            if source_file not in target_files and (reg["org_name"], reg["doc_type"]) not in target_docs:
+                continue
+            if source_file in empty_ids:
+                conn.execute("DELETE FROM regulations WHERE id = ?", [empty_ids[source_file]])
+            if _copy_fallback_regulation(conn, fb, reg):
+                preserved.append(source_file)
+    finally:
+        fb.close()
+    return preserved
 
 
 def build_database(
     parsed_json_dir: Path = PARSED_JSON_DIR,
     db_path: Path = DB_PATH,
     fallback_db_path: Path | None = None,
+    failed_source_files: Iterable[str] = (),
 ) -> dict[str, Any]:
     """parsed_json 디렉터리의 모든 JSON을 읽어 SQLite(FTS5) DB를 재구축합니다."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -474,6 +496,7 @@ def build_database(
                 total_chunks += 1
 
         preserved_fallback_orgs: list[str] = []
+        preserved_fallback_regs: list[str] = []
         if fallback_db_path and fallback_db_path.resolve() != db_path.resolve():
             preserved_fallback_orgs = _merge_missing_orgs_from_fallback(conn, fallback_db_path)
             if preserved_fallback_orgs:
@@ -481,6 +504,15 @@ def build_database(
                     "신규 크롤링에서 누락된 %d개 단체를 기존 DB에서 보존 병합했습니다: %s",
                     len(preserved_fallback_orgs),
                     ", ".join(preserved_fallback_orgs),
+                )
+            preserved_fallback_regs = _merge_failed_regulations_from_fallback(
+                conn, fallback_db_path, failed_source_files
+            )
+            if preserved_fallback_regs:
+                logger.warning(
+                    "파싱 실패·빈 본문 규정 %d건을 기존 DB에서 보존 병합했습니다: %s",
+                    len(preserved_fallback_regs),
+                    ", ".join(preserved_fallback_regs),
                 )
 
         # 동일 (org_name, doc_type) 중 본문 청크가 존재하는 최신 effective_date(동률 시 id 최대)에 is_latest=1 자동 태깅
@@ -534,6 +566,7 @@ def build_database(
             "recovered_title_count": recovered_titles,
             "recovered_date_count": recovered_dates,
             "preserved_fallback_orgs": preserved_fallback_orgs,
+            "preserved_fallback_regulations": preserved_fallback_regs,
             "latest_by_category": dict(cat_rows),
         }
         logger.info(

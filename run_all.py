@@ -38,10 +38,10 @@ def main() -> None:
 
     logger.info("2/3. 규정 문서 파싱 시작")
     parsed_results = parse_all_raw_docs()
-    parse_errors = 0
+    failed_files: list[str] = []
     for p in parsed_results:
         if "error" in p:
-            parse_errors += 1
+            failed_files.append(p.get("source_file", "unknown"))
             logger.warning("  [파싱실패] %s -> %s", p.get("source_file", "unknown"), p["error"])
             continue
         logger.info(
@@ -52,13 +52,13 @@ def main() -> None:
             p["table_chunk_count"],
             p["kordoc_converted"],
         )
-    if parse_errors:
-        logger.warning("파싱 실패 건수: %d/%d건 (나머지 정상 문서로 DB 구축 진행)", parse_errors, len(parsed_results))
+    if failed_files:
+        logger.warning("파싱 실패 건수: %d/%d건 (나머지 정상 문서로 DB 구축 진행)", len(failed_files), len(parsed_results))
 
     logger.info("3/3. SQLite(FTS5) DB 재구축 시작")
     fb_env = os.environ.get("FALLBACK_DB_PATH", "").strip()
     fallback_db = Path(fb_env) if fb_env else None
-    summary = build_database(fallback_db_path=fallback_db)
+    summary = build_database(fallback_db_path=fallback_db, failed_source_files=failed_files)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
 

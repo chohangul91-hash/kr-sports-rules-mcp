@@ -16,7 +16,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
 from src.db_builder import build_database  # noqa: E402
-from src.parser import OCR_CACHE_DIR, RAW_DOCS_DIR, parse_single_file  # noqa: E402
+from src.parser import RAW_DOCS_DIR, parse_single_file, save_ocr_cache  # noqa: E402
 
 
 def main() -> None:
@@ -43,7 +43,6 @@ def main() -> None:
         print("0청크 최신 PDF가 없습니다.")
         return
 
-    OCR_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     print(f"스캔 PDF OCR 대상: {len(rows)}건")
 
     ok_count = 0
@@ -63,8 +62,7 @@ def main() -> None:
         if proc.returncode != 0 or len(text) < 20:
             print(f"    -> OCR 실패/빈 결과 (rc={proc.returncode}, chars={len(text)}, stderr={proc.stderr.strip()[:120]})")
             continue
-        cache_path = OCR_CACHE_DIR / f"{src.name}.txt"
-        cache_path.write_text(text + "\n", encoding="utf-8")
+        save_ocr_cache(src, text)
         parsed = parse_single_file(src)
         print(
             f"    -> 캐시 저장 ({len(text):,}자) | 조항 {parsed['article_count']}개, 별표 {parsed['annex_count']}개, 총 청크 {parsed['total_chunks']}개"

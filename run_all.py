@@ -7,7 +7,7 @@ import logging
 import os
 from pathlib import Path
 
-from src.crawler import run_crawler
+from src.crawler import STATE_PATH, collect_failed_fallback_targets, run_crawler
 from src.db_builder import build_database
 from src.intl_crawler import crawl_international_rules
 from src.kpc_crawler import crawl_kpc_rules
@@ -55,10 +55,28 @@ def main() -> None:
     if failed_files:
         logger.warning("파싱 실패 건수: %d/%d건 (나머지 정상 문서로 DB 구축 진행)", len(failed_files), len(parsed_results))
 
+    dl_failed_files, dl_failed_orgs = collect_failed_fallback_targets(
+        crawl_results,
+        state_path=STATE_PATH,
+        intl_results=intl_results,
+        kpc_results=kpc_results,
+    )
+    combined_failed_files = list(dict.fromkeys([*dl_failed_files, *failed_files]))
+    if dl_failed_files or dl_failed_orgs:
+        logger.warning(
+            "수집 실패 폴백 대상: 파일 %d건, 목록 실패 단체 %d곳",
+            len(dl_failed_files),
+            len(dl_failed_orgs),
+        )
+
     logger.info("3/3. SQLite(FTS5) DB 재구축 시작")
     fb_env = os.environ.get("FALLBACK_DB_PATH", "").strip()
     fallback_db = Path(fb_env) if fb_env else None
-    summary = build_database(fallback_db_path=fallback_db, failed_source_files=failed_files)
+    summary = build_database(
+        fallback_db_path=fallback_db,
+        failed_source_files=combined_failed_files,
+        failed_orgs=dl_failed_orgs,
+    )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
 

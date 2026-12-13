@@ -352,14 +352,16 @@ def _merge_failed_regulations_from_fallback(
     conn: sqlite3.Connection,
     fallback_db_path: Path,
     failed_source_files: Iterable[str] = (),
+    failed_orgs: Iterable[str] = (),
 ) -> list[str]:
-    """파싱에 실패했거나 본문이 비어 있는 규정을 기존 DB의 정상본으로 보존합니다.
+    """수집·파싱에 실패했거나 본문이 비어 있는 규정을 기존 DB의 정상본으로 보존합니다.
 
-    단체 홈페이지에서 실제로 내려간(폐지된) 규정까지 되살리지 않도록 실패 근거가 있는 규정만 대상으로 합니다.
+    단체 홈페이지에서 실제로 내려간(폐지된) 규정까지 되살리지 않도록 실패 근거가 있는 규정·단체만 대상으로 합니다.
     """
     if not fallback_db_path.exists():
         return []
     target_files = set(failed_source_files)
+    target_orgs = {o.strip() for o in failed_orgs if o and o.strip()}
     target_docs = {m.groups() for f in target_files if (m := RE_SOURCE_DOC_KEY.match(f))}
     empty_ids: dict[str, int] = {}
     for reg_id, org, doc_type, source_file in conn.execute(
@@ -371,9 +373,12 @@ def _merge_failed_regulations_from_fallback(
         empty_ids[source_file] = reg_id
         target_files.add(source_file)
         target_docs.add((org, doc_type))
-    if not target_files:
+    if not target_files and not target_orgs:
         return []
 
+    existing_docs = {
+        (r[0], r[1]) for r in conn.execute("SELECT DISTINCT org_name, doc_type FROM regulations").fetchall()
+    }
     fb = _open_fallback(fallback_db_path)
     preserved: list[str] = []
     try:
@@ -386,7 +391,9 @@ def _merge_failed_regulations_from_fallback(
         ).fetchall()
         for reg in fb_regs:
             source_file = reg["source_file"]
-            if source_file not in target_files and (reg["org_name"], reg["doc_type"]) not in target_docs:
+            doc_key = (reg["org_name"], reg["doc_type"])
+            in_failed_org = reg["org_name"] in target_orgs and doc_key not in existing_docs
+            if source_file not in target_files and doc_key not in target_docs and not in_failed_org:
                 continue
             if source_file in empty_ids:
                 conn.execute("DELETE FROM regulations WHERE id = ?", [empty_ids[source_file]])
@@ -465,6 +472,7 @@ def build_database(
     db_path: Path = DB_PATH,
     fallback_db_path: Path | None = None,
     failed_source_files: Iterable[str] = (),
+    failed_orgs: Iterable[str] = (),
     as_of: str | None = None,
 ) -> dict[str, Any]:
     """parsed_json 디렉터리의 모든 JSON을 읽어 SQLite(FTS5) DB를 재구축합니다."""
@@ -580,11 +588,11 @@ def build_database(
                     ", ".join(preserved_fallback_orgs),
                 )
             preserved_fallback_regs = _merge_failed_regulations_from_fallback(
-                conn, fallback_db_path, failed_source_files
+                conn, fallback_db_path, failed_source_files, failed_orgs
             )
             if preserved_fallback_regs:
                 logger.warning(
-                    "파싱 실패·빈 본문 규정 %d건을 기존 DB에서 보존 병합했습니다: %s",
+                    "수집·파싱 실패·빈 본문 규정 %d건을 기존 DB에서 보존 병합했습니다: %s",
                     len(preserved_fallback_regs),
                     ", ".join(preserved_fallback_regs),
                 )

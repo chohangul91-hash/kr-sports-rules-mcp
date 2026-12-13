@@ -79,6 +79,18 @@ jobs:
           if prev_count > 0 and new_count < min_allowed:
               print(f"ERROR: Latest regulation count dropped too sharply ({prev_count} -> {new_count}). Aborting update.", file=sys.stderr)
               sys.exit(1)
+          fb_path = os.environ.get("FALLBACK_DB_PATH", "")
+          if fb_path and os.path.exists(fb_path):
+              fb_conn = sqlite3.connect(fb_path)
+              prev_by_org = dict(fb_conn.execute("SELECT org_name, COUNT(*) FROM regulations WHERE is_latest = 1 GROUP BY org_name").fetchall())
+              fb_conn.close()
+              cur_conn = sqlite3.connect("db/sports_rules.db")
+              new_by_org = dict(cur_conn.execute("SELECT org_name, COUNT(*) FROM regulations WHERE is_latest = 1 GROUP BY org_name").fetchall())
+              cur_conn.close()
+              for org, pcnt in sorted(prev_by_org.items()):
+                  ncnt = new_by_org.get(org, 0)
+                  if pcnt >= 3 and ncnt < pcnt * 0.7:
+                      print(f"::warning::단체별 규정 수 30% 이상 급감: {org} ({pcnt} -> {ncnt})")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
               env_f.write(f"NEW_ORGS_COUNT={orgs}\n")
               env_f.write(f"NEW_LATEST_COUNT={new_count}\n")

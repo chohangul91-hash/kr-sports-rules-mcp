@@ -68,6 +68,7 @@ class CrawlResult:
     sha256: str
     status: str  # "downloaded" | "updated" | "skipped" | "failed"
     error: str | None = None
+    state_key: str = ""
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -2002,6 +2003,7 @@ def download_candidate(
                 size_bytes=len(content),
                 sha256=digest,
                 status="downloaded",
+                state_key=state_key,
             )
 
         if ext not in (".hwp", ".hwpx", ".pdf"):
@@ -2047,6 +2049,7 @@ def download_candidate(
                 size_bytes=len(content),
                 sha256=digest,
                 status="skipped",
+                state_key=state_key,
             )
 
         status = "updated" if prev else "downloaded"
@@ -2076,6 +2079,7 @@ def download_candidate(
             size_bytes=len(content),
             sha256=digest,
             status=status,
+            state_key=state_key,
         )
     except Exception as exc:
         logger.error("다운로드 실패 (%s - %s): %s", cand.org_name, cand.title, exc)
@@ -2088,6 +2092,7 @@ def download_candidate(
             sha256="",
             status="failed",
             error=str(exc),
+            state_key=state_key,
         )
 
 
@@ -2166,6 +2171,53 @@ def run_crawler(
 
     save_state(state, state_path)
     return results
+
+
+def collect_failed_fallback_targets(
+    crawl_results: list[CrawlResult],
+    state_path: Path = STATE_PATH,
+    intl_results: list[dict[str, Any]] | None = None,
+    kpc_results: list[dict[str, Any]] | None = None,
+) -> tuple[list[str], list[str]]:
+    """다운로드·목록 수집 실패 결과를 기존 DB 폴백 복원 대상(파일명 목록, 단체명 목록)으로 매핑합니다."""
+    state = load_state(state_path)
+    files_map: dict[str, Any] = state.get("files", {})
+    failed_files: list[str] = []
+    failed_orgs: list[str] = []
+    seen_files: set[str] = set()
+    seen_orgs: set[str] = set()
+
+    for r in crawl_results:
+        if r.status != "failed":
+            continue
+        if r.title in ("(목록 조회 실패)", "(다운로드 후보 없음)"):
+            if r.org_name and r.org_name not in seen_orgs:
+                seen_orgs.add(r.org_name)
+                failed_orgs.append(r.org_name)
+            continue
+        prev = files_map.get(r.state_key) if r.state_key else None
+        if prev and prev.get("saved_filename"):
+            for fn in str(prev["saved_filename"]).split(", "):
+                fn_clean = fn.strip()
+                if fn_clean and fn_clean not in seen_files:
+                    seen_files.add(fn_clean)
+                    failed_files.append(fn_clean)
+
+    for item in (intl_results or []):
+        if item.get("status") in ("failed", "error"):
+            fn = str(item.get("file") or item.get("filename") or "").strip()
+            if fn and fn not in seen_files:
+                seen_files.add(fn)
+                failed_files.append(fn)
+
+    for item in (kpc_results or []):
+        if item.get("status") in ("failed", "error"):
+            fn = str(item.get("file") or item.get("filename") or "").strip()
+            if fn and fn not in seen_files:
+                seen_files.add(fn)
+                failed_files.append(fn)
+
+    return failed_files, failed_orgs
 
 
 if __name__ == "__main__":

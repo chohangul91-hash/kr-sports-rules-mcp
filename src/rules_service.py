@@ -279,6 +279,33 @@ def _truncate_text(text: str, max_chars: int) -> tuple[str, bool]:
     return text[:max_chars].rstrip() + "\n...(생략)", True
 
 
+def _extract_keyword_snippet(text: str, query: str, max_chars: int) -> tuple[str, bool]:
+    """긴 본문에서도 검색어가 실제로 등장하는 구간을 중심으로 스니펫을 발췌합니다."""
+    if len(text) <= max_chars:
+        return text, False
+    low_text = text.lower()
+    q_clean = query.strip().lower()
+    pos = low_text.find(q_clean) if q_clean else -1
+    if pos == -1:
+        tokens = sorted(
+            [t.lower() for t in re.findall(r"[0-9A-Za-z가-힣]{2,}", query)],
+            key=len,
+            reverse=True,
+        )
+        for tok in tokens:
+            idx = low_text.find(tok)
+            if idx != -1:
+                pos = idx
+                break
+    if pos == -1 or pos <= max_chars - 80:
+        return _truncate_text(text, max_chars)
+    start = max(0, pos - 90)
+    end = min(len(text), start + max_chars)
+    prefix = "..." if start > 0 else ""
+    suffix = "\n...(생략)" if end < len(text) else ""
+    return f"{prefix}{text[start:end].strip()}{suffix}", True
+
+
 def _truncate_article_smart(text: str) -> tuple[str, bool]:
     """긴 조항·별표 원문을 앞/뒤 핵심만 남기고 가운데를 축약합니다."""
     if len(text) <= ARTICLE_TRUNCATE_THRESHOLD:
@@ -319,12 +346,12 @@ def _expand_query_alias(query: str) -> str | None:
     return replaced if changed else None
 
 
-def _build_fts_query(query: str) -> str:
+def _build_fts_query(query: str, operator: str = "AND") -> str:
     """FTS5 MATCH용 안전 쿼리 문자열을 생성합니다."""
     tokens = [t for t in re.findall(r"[0-9A-Za-z가-힣]+", query) if t]
     if not tokens:
         return ""
-    return " OR ".join(f'"{tok}"*' for tok in tokens)
+    return f" {operator} ".join(f'"{tok}"*' for tok in tokens)
 
 
 def _normalize_article_num(article_num: str) -> list[str]:
@@ -440,17 +467,21 @@ def _hybrid_search_rows(
     results: list[sqlite3.Row] = []
     seen_ids: set[int] = set()
 
-    fts_expr = _build_fts_query(q_clean)
-    if fts_expr:
+    sql_fts = f"""
+        SELECT a.*, bm25(articles_fts) AS rank_score
+        FROM articles_fts
+        JOIN articles a ON a.id = articles_fts.rowid
+        WHERE articles_fts MATCH ? {extra_where}
+        ORDER BY rank_score ASC
+        LIMIT ?
+    """
+    for op in ("AND", "OR"):
+        if len(results) >= limit:
+            break
+        fts_expr = _build_fts_query(q_clean, operator=op)
+        if not fts_expr:
+            break
         try:
-            sql_fts = f"""
-                SELECT a.*, bm25(articles_fts) AS rank_score
-                FROM articles_fts
-                JOIN articles a ON a.id = articles_fts.rowid
-                WHERE articles_fts MATCH ? {extra_where}
-                ORDER BY rank_score ASC
-                LIMIT ?
-            """
             for row in conn.execute(sql_fts, [fts_expr, *base_params, limit * 2]).fetchall():
                 if row["id"] not in seen_ids:
                     seen_ids.add(row["id"])
@@ -517,7 +548,8 @@ def svc_list_available_regulations(
             latest_sql = "WHERE is_latest = 1" if only_latest else ""
             org_rows = conn.execute(
                 f"""
-                SELECT org_name, COUNT(*) AS cnt, MAX(effective_date) AS latest_date
+                SELECT org_name, COUNT(*) AS cnt,
+                       SUM(CASE WHEN category = 'international_rule' THEN 1 ELSE 0 END) AS intl_cnt
                 FROM regulations
                 {latest_sql}
                 GROUP BY org_name
@@ -527,14 +559,20 @@ def svc_list_available_regulations(
             if not org_rows:
                 return _error_result("NOT_FOUND", "DB에 등록된 규정이 없습니다.")
 
+            domestic = [r for r in org_rows if r["intl_cnt"] < r["cnt"]]
+            intl = [r for r in org_rows if r["intl_cnt"] == r["cnt"]]
             total_regs = sum(r["cnt"] for r in org_rows)
             lines = [
-                f"총 {len(org_rows)}개 단체, {total_regs}건의 규정이 등록되어 있습니다"
+                f"총 {len(org_rows)}개 단체(국내 {len(domestic)}·국제 {len(intl)}), {total_regs}건의 규정이 등록되어 있습니다"
                 + (" (최신 기준)." if only_latest else " (전체 이력 기준).")
                 + "\n"
             ]
-            for r in org_rows:
-                lines.append(f"- {r['org_name']}: {r['cnt']}건 (최근 시행일: {r['latest_date']})")
+            if domestic:
+                lines.append("## 국내 단체")
+                lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in domestic))
+            if intl:
+                lines.append("\n## 국제연맹(IF)")
+                lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in intl))
             sample_org = "대한체육회" if any(r["org_name"] == "대한체육회" for r in org_rows) else org_rows[0]["org_name"]
             lines.append(
                 f"\n{HINT_PREFIX} list_available_regulations(org_name=\"{sample_org}\") 로 특정 단체의 규정 목록을 확인하거나, "
@@ -607,9 +645,19 @@ def svc_list_available_regulations(
             lines.append(f"\n(추가 {total_matched - len(rows)}건 생략 — keyword 인자로 좁히거나 limit={min(total_matched, MAX_LIST_LIMIT)} 지정)")
 
         top = rows[0]
+        first_art = conn.execute(
+            """
+            SELECT article_num FROM articles
+            WHERE org_name = ? AND doc_type = ? AND is_latest = 1
+            ORDER BY CASE WHEN chunk_type = 'article' THEN 0 ELSE 1 END, id ASC
+            LIMIT 1
+            """,
+            [top["org_name"], top["doc_type"]],
+        ).fetchone()
+        sample_num = first_art["article_num"] if first_art else "제1조"
         lines.append(
             f'\n{HINT_PREFIX} search_regulations(query="핵심키워드", org_name="{top["org_name"]}") 또는 '
-            f'get_exact_article(org_name="{top["org_name"]}", doc_type="{top["doc_type"]}", article_num="제1조")'
+            f'get_exact_article(org_name="{top["org_name"]}", doc_type="{top["doc_type"]}", article_num="{sample_num}")'
         )
         return ServiceResult(text="\n".join(lines), is_error=False)
 
@@ -710,7 +758,7 @@ def svc_search_regulations(
     blocks = [f"검색어 '{effective_query}' 결과 {len(rows)}건{scope}{retry_note}:\n"]
     for idx, r in enumerate(rows, start=1):
         title_part = f"({r['article_title']})" if r["article_title"] else ""
-        snippet, _ = _truncate_text(r["content"], SNIPPET_MAX_CHARS)
+        snippet, _ = _extract_keyword_snippet(r["content"], effective_query, SNIPPET_MAX_CHARS)
         wrapped = wrap_external_data(snippet)
         legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
         warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""
@@ -958,7 +1006,7 @@ def svc_compare_provisions(
                 first_hit = rows[0]
             for r in rows:
                 title_part = f"({r['article_title']})" if r["article_title"] else ""
-                excerpt, _ = _truncate_text(r["content"], COMPARE_EXCERPT_MAX_CHARS)
+                excerpt, _ = _extract_keyword_snippet(r["content"], effective_topic, COMPARE_EXCERPT_MAX_CHARS)
                 wrapped = wrap_external_data(excerpt)
                 legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
                 warn_line = f"[구버전 주의] {legacy_warn}\n" if legacy_warn else ""

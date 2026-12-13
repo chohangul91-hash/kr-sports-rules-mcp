@@ -9,6 +9,7 @@ MCP 전송/등록 계층(`src/mcp_server.py`)과 분리된 순수 비즈니스 �
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -422,6 +423,49 @@ def _future_warning_text(effective_date: str, has_current: bool) -> str:
 
 def get_db_path() -> Path:
     return Path(os.environ.get("SPORTS_RULES_DB_PATH", str(DEFAULT_DB_PATH)))
+
+
+def _db_fingerprint(db_path: Path | None = None) -> str:
+    """커서 무효화 검증용 DB 파일 버전 지문(크기:mtime_ns)을 반환합니다."""
+    path = db_path or get_db_path()
+    try:
+        st = path.stat()
+        return f"{st.st_size}:{st.st_mtime_ns}"
+    except OSError:
+        return "missing"
+
+
+def _encode_cursor(payload: dict[str, Any]) -> str:
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _decode_cursor(
+    token: str,
+    expected_kind: str,
+    db_ver: str,
+    retry_hint: str,
+) -> tuple[dict[str, Any] | None, ServiceResult | None]:
+    cleaned = token.strip()
+    if not cleaned:
+        return None, _error_result("INVALID_INPUT", "비어 있는 cursor 값입니다.", retry_hint)
+    try:
+        pad = "=" * (-len(cleaned) % 4)
+        data = json.loads(base64.urlsafe_b64decode(cleaned + pad).decode("utf-8"))
+    except Exception:
+        return None, _error_result("INVALID_INPUT", "유효하지 않은 cursor 형식입니다.", retry_hint)
+    if not isinstance(data, dict) or data.get("k") != expected_kind:
+        return None, _error_result("INVALID_INPUT", "현재 도구에 맞지 않는 cursor 값입니다.", retry_hint)
+    if data.get("v") != db_ver:
+        return None, _error_result(
+            "STALE_CURSOR",
+            "DB가 갱신되어 이전 cursor를 사용할 수 없습니다. 처음부터 다시 조회하세요.",
+            retry_hint,
+        )
+    offset = data.get("o")
+    if not isinstance(offset, int) or offset < 0:
+        return None, _error_result("INVALID_INPUT", "cursor 위치 정보가 올바르지 않습니다.", retry_hint)
+    return data, None
 
 
 def _connect(db_path: Path | None = None) -> sqlite3.Connection:
@@ -859,6 +903,7 @@ def svc_list_available_regulations(
     category: str | None = None,
     only_latest: bool = True,
     limit: int = DEFAULT_LIST_LIMIT,
+    cursor: str | None = None,
     db_path: Path | None = None,
     as_of: str | None = None,
 ) -> ServiceResult:
@@ -868,6 +913,27 @@ def svc_list_available_regulations(
     resolved_org = _resolve_org_alias(org_name)
     resolved_kw = _resolve_doc_alias(keyword) if keyword and keyword.strip() else None
     resolved_cat = _normalize_category(category)
+    db_ver = _db_fingerprint(db_path)
+    offset = 0
+    if cursor and cursor.strip():
+        cur_data, cur_err = _decode_cursor(
+            cursor,
+            expected_kind="list",
+            db_ver=db_ver,
+            retry_hint="list_available_regulations() 로 처음부터 다시 조회하세요.",
+        )
+        if cur_err is not None:
+            return cur_err
+        assert cur_data is not None
+        offset = int(cur_data["o"])
+        if not resolved_org and cur_data.get("org"):
+            resolved_org = str(cur_data["org"])
+        if not resolved_kw and cur_data.get("kw"):
+            resolved_kw = str(cur_data["kw"])
+        if not resolved_cat and cur_data.get("cat"):
+            resolved_cat = str(cur_data["cat"])
+        if "lat" in cur_data and only_latest is True:
+            only_latest = bool(cur_data["lat"])
     if resolved_cat and resolved_cat not in VALID_CATEGORIES:
         return _error_result(
             "INVALID_INPUT",
@@ -947,12 +1013,18 @@ def svc_list_available_regulations(
             FROM regulations
             {where_sql}
             ORDER BY org_name ASC, doc_type ASC, effective_date DESC
-            LIMIT ?
+            LIMIT ? OFFSET ?
             """,
-            [*params, clamped_limit],
+            [*params, clamped_limit, offset],
         ).fetchall()
 
         if not rows:
+            if offset > 0 and total_matched > 0:
+                return _error_result(
+                    "INVALID_INPUT",
+                    f"요청한 cursor 위치({offset})가 전체 결과({total_matched}건) 범위를 벗어났습니다.",
+                    "list_available_regulations() 로 처음부터 다시 조회하세요.",
+                )
             unavail = _unavailable_org_error(org_name)
             if unavail:
                 return unavail
@@ -979,7 +1051,11 @@ def svc_list_available_regulations(
             scope_parts.append(f"분류: {resolved_cat}")
         scope_str = ", ".join(scope_parts)
 
-        lines = [f"조건({scope_str}) 일치 규정 총 {total_matched}건 중 {len(rows)}건 표시:\n"]
+        if offset > 0:
+            header = f"조건({scope_str}) 일치 규정 총 {total_matched}건 중 {offset + 1}~{offset + len(rows)}번째({len(rows)}건) 표시:\n"
+        else:
+            header = f"조건({scope_str}) 일치 규정 총 {total_matched}건 중 {len(rows)}건 표시:\n"
+        lines = [header]
         for r in rows:
             legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
             is_future = _is_future_effective_date(r["effective_date"], ref_date)
@@ -997,8 +1073,33 @@ def svc_list_available_regulations(
                 f"- {latest_tag}[{r['category']}] {r['org_name']} | {r['doc_type']} "
                 f"(시행일: {r['effective_date']}, 조항 {r['article_count']}개, 별표 {r['annex_count']}개){warn_suffix}"
             )
-        if total_matched > len(rows):
-            lines.append(f"\n(추가 {total_matched - len(rows)}건 생략 — keyword 인자로 좁히거나 limit={min(total_matched, MAX_LIST_LIMIT)} 지정)")
+
+        next_offset = offset + len(rows)
+        remaining = total_matched - next_offset
+        if remaining > 0:
+            cur_payload: dict[str, Any] = {"k": "list", "v": db_ver, "o": next_offset}
+            if resolved_org:
+                cur_payload["org"] = resolved_org
+            if resolved_kw:
+                cur_payload["kw"] = resolved_kw
+            if resolved_cat:
+                cur_payload["cat"] = resolved_cat
+            if not only_latest:
+                cur_payload["lat"] = False
+            next_cur = _encode_cursor(cur_payload)
+            next_parts: list[str] = []
+            if resolved_org:
+                next_parts.append(f"org_name={_q(resolved_org)}")
+            if resolved_kw:
+                next_parts.append(f"keyword={_q(resolved_kw)}")
+            if resolved_cat:
+                next_parts.append(f"category={_q(resolved_cat)}")
+            if not only_latest:
+                next_parts.append("only_latest=False")
+            next_parts.append(f"limit={clamped_limit}")
+            next_parts.append(f"cursor={_q(next_cur)}")
+            next_list_call = f"list_available_regulations({', '.join(next_parts)})"
+            lines.append(f"\n(남은 {remaining}건 — 다음 페이지: {next_list_call})")
 
         top = rows[0]
         first_art = conn.execute(
@@ -1183,31 +1284,30 @@ def _match_doc_type_tier(norm_query: str, norm_doc: str) -> int | None:
     return None
 
 
-def _cap_full_article(text: str, around: str | None = None) -> str:
-    """full=True 요청 시 응답 크기 상한(MAX_FULL_ARTICLE_CHARS)을 적용합니다.
+def _slice_full_article(
+    text: str,
+    around: str | None = None,
+    start_offset: int | None = None,
+) -> tuple[str, int, int, int]:
+    """full=True 요청 시 원문을 MAX_FULL_ARTICLE_CHARS 단위로 무손실 분할합니다.
 
-    around가 주어지고 상한 밖에 위치하면 해당 일치 구간을 포함하는 창을 우선 반환합니다.
+    반환값: (slice_text, start, end, total_len)
     """
-    if len(text) <= MAX_FULL_ARTICLE_CHARS:
-        return text
+    total = len(text)
+    if start_offset is not None:
+        start = max(0, min(start_offset, total))
+        end = min(total, start + MAX_FULL_ARTICLE_CHARS)
+        return text[start:end], start, end, total
+    if total <= MAX_FULL_ARTICLE_CHARS:
+        return text, 0, total, total
     pos = _find_around_pos(text, around)
     if pos >= MAX_FULL_ARTICLE_CHARS - 500:
         start = max(0, pos - 3000)
-        end = min(len(text), start + MAX_FULL_ARTICLE_CHARS)
+        end = min(total, start + MAX_FULL_ARTICLE_CHARS)
         if end - start < MAX_FULL_ARTICLE_CHARS:
             start = max(0, end - MAX_FULL_ARTICLE_CHARS)
-        prefix = f"...(앞 {start:,}자 생략 — '{around.strip()}' 일치 구간 우선 표시)...\n\n" if start > 0 else ""
-        suffix = (
-            f"\n\n...(이하 {len(text) - end:,}자 생략 — 응답 크기 상한 {MAX_FULL_ARTICLE_CHARS:,}자 적용)"
-            if end < len(text)
-            else ""
-        )
-        return f"{prefix}{text[start:end].strip()}{suffix}"
-    omitted = len(text) - MAX_FULL_ARTICLE_CHARS
-    return (
-        text[:MAX_FULL_ARTICLE_CHARS].rstrip()
-        + f"\n\n...(이하 {omitted:,}자 생략 — 응답 크기 상한 {MAX_FULL_ARTICLE_CHARS:,}자 적용)"
-    )
+        return text[start:end], start, end, total
+    return text[:MAX_FULL_ARTICLE_CHARS], 0, MAX_FULL_ARTICLE_CHARS, total
 
 
 def _format_exact_article_rows(
@@ -1218,6 +1318,8 @@ def _format_exact_article_rows(
     multi_header: str | None = None,
     ref_date: str | None = None,
     future_notes: dict[tuple[str, str, str], str] | None = None,
+    char_offset: int | None = None,
+    db_ver: str | None = None,
 ) -> ServiceResult:
     """확정된 1~3건의 조항 행을 출력 문자열로 조립합니다."""
     eff_ref = ref_date or _today_kst_yyyymmdd()
@@ -1226,12 +1328,36 @@ def _format_exact_article_rows(
     if multi_header:
         parts.append(multi_header)
     any_truncated = False
+    next_page_hint: str | None = None
     for r in rows:
         title_part = f"({r['article_title']})" if r["article_title"] else ""
         ev_id = _row_evidence_id(r)
         ev_part = f" [evidence_id: {ev_id}]" if ev_id else ""
+        range_note = ""
         if full:
-            body_text, truncated = _cap_full_article(r["content"], around=around), False
+            body_text, start, end, total = _slice_full_article(
+                r["content"], around=around, start_offset=char_offset
+            )
+            truncated = False
+            if start > 0 or end < total:
+                rem = total - end
+                range_note = f"\n(구간 {start + 1:,}~{end:,}자 / 전체 {total:,}자, 남은 {rem:,}자)"
+                if rem > 0 and db_ver:
+                    cur_payload: dict[str, Any] = {"k": "art", "v": db_ver, "o": end}
+                    if ev_id:
+                        cur_payload["e"] = ev_id
+                    else:
+                        cur_payload["r"] = int(r["id"])
+                    next_cur = _encode_cursor(cur_payload)
+                    if ev_id:
+                        next_call_str = f"get_exact_article(evidence_id={_q(ev_id)}, full=True, cursor={_q(next_cur)})"
+                    else:
+                        next_call_str = (
+                            f"get_exact_article(org_name={_q(r['org_name'])}, "
+                            f"doc_type={_q(r['doc_type'])}, article_num={_q(r['article_num'])}, "
+                            f"full=True, cursor={_q(next_cur)})"
+                        )
+                    next_page_hint = f"{next_call_str} 로 다음 구간을 이어 읽으세요."
         else:
             body_text, truncated = _truncate_article_smart(r["content"], around=around)
         if truncated:
@@ -1249,11 +1375,13 @@ def _format_exact_article_rows(
         warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
         parts.append(
             f"## [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
-            f"{warn_prefix}{wrapped}"
+            f"{warn_prefix}{wrapped}{range_note}"
         )
 
     top = rows[0]
-    if any_truncated:
+    if next_page_hint:
+        parts.append(f"{HINT_PREFIX} {next_page_hint}")
+    elif any_truncated:
         next_call = _build_exact_hint_call(
             top,
             around=around,
@@ -1307,6 +1435,7 @@ def svc_get_exact_article(
     full: bool = False,
     evidence_id: str | None = None,
     around: str | None = None,
+    cursor: str | None = None,
     db_path: Path | None = None,
     as_of: str | None = None,
 ) -> ServiceResult:
@@ -1316,12 +1445,31 @@ def svc_get_exact_article(
     불일치하면 오류를 반환합니다.
     """
     ref_date = _today_kst_yyyymmdd(as_of)
+    db_ver = _db_fingerprint(db_path)
     ev_clean = evidence_id.strip() if evidence_id and evidence_id.strip() else ""
     org_clean = org_name.strip() if org_name and org_name.strip() else ""
     doc_clean = doc_type.strip() if doc_type and doc_type.strip() else ""
     num_clean = article_num.strip() if article_num and article_num.strip() else ""
+    char_offset: int | None = None
+    cursor_row_id: int | None = None
+    if cursor and cursor.strip():
+        cur_data, cur_err = _decode_cursor(
+            cursor,
+            expected_kind="art",
+            db_ver=db_ver,
+            retry_hint='search_regulations(query="핵심키워드") 로 처음부터 다시 조회하세요.',
+        )
+        if cur_err is not None:
+            return cur_err
+        assert cur_data is not None
+        char_offset = int(cur_data["o"])
+        full = True
+        if not ev_clean and cur_data.get("e"):
+            ev_clean = str(cur_data["e"])
+        if cur_data.get("r") is not None:
+            cursor_row_id = int(cur_data["r"])
 
-    if not ev_clean and (not org_clean or not doc_clean or not num_clean):
+    if not ev_clean and cursor_row_id is None and (not org_clean or not doc_clean or not num_clean):
         return _error_result(
             "INVALID_INPUT",
             "evidence_id를 지정하거나 org_name, doc_type, article_num 세 인자를 모두 입력해야 합니다.",
@@ -1393,6 +1541,8 @@ def svc_get_exact_article(
                     only_latest=bool(row["is_latest"]),
                     ref_date=ref_date,
                     future_notes=fnotes,
+                    char_offset=char_offset,
+                    db_ver=db_ver,
                 )
 
         # 경로 B: 단체·규정·조항번호 조회
@@ -1506,7 +1656,14 @@ def svc_get_exact_article(
     # 1건이면 그대로 본문 반환
     if len(rows) == 1:
         return _format_exact_article_rows(
-            rows, full=full, around=around, only_latest=only_latest, ref_date=ref_date, future_notes=fnotes_b
+            rows,
+            full=full,
+            around=around,
+            only_latest=only_latest,
+            ref_date=ref_date,
+            future_notes=fnotes_b,
+            char_offset=char_offset,
+            db_ver=db_ver,
         )
 
     # 복수 건: 서로 다른 판본이면 건수와 무관하게 후보 목록 반환
@@ -1521,6 +1678,8 @@ def svc_get_exact_article(
             multi_header=f"같은 판본 내 '{num_clean}' 일치 항목 총 {len(rows)}건:",
             ref_date=ref_date,
             future_notes=fnotes_b,
+            char_offset=char_offset,
+            db_ver=db_ver,
         )
 
     primary = rows[0]

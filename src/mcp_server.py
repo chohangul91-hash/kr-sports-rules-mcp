@@ -205,8 +205,9 @@ def list_available_regulations(
     category: str | None = None,
     only_latest: bool = True,
     limit: int = DEFAULT_LIST_LIMIT,
+    cursor: str | None = None,
 ) -> CallToolResult:
-    """단체별 규정 보유 요약(인자 생략 시) 또는 단체·키워드·카테고리(admin|game_rule|international_rule)별 규정 목록 조회."""
+    """단체별 규정 보유 요약(인자 생략 시) 또는 단체·키워드·카테고리(admin|game_rule|international_rule)별 규정 목록 조회(cursor 이어 읽기 지원)."""
     return _to_call_tool_result(
         svc_list_available_regulations(
             org_name=org_name,
@@ -214,6 +215,7 @@ def list_available_regulations(
             category=category,
             only_latest=only_latest,
             limit=limit,
+            cursor=cursor,
         ),
         tool_name="list_available_regulations",
         org_hint=org_name,
@@ -251,8 +253,9 @@ def get_exact_article(
     full: bool = False,
     evidence_id: str | None = None,
     around: str | None = None,
+    cursor: str | None = None,
 ) -> CallToolResult:
-    """지정된 조항·별표 원문을 조회합니다(evidence_id 우선, 긴 조항은 full=True·around로 확인)."""
+    """지정된 조항·별표 원문을 조회합니다(evidence_id 우선, 긴 조항은 full=True·around·cursor로 이어서 확인)."""
     return _to_call_tool_result(
         svc_get_exact_article(
             org_name=org_name,
@@ -262,6 +265,7 @@ def get_exact_article(
             full=full,
             evidence_id=evidence_id,
             around=around,
+            cursor=cursor,
         ),
         tool_name="get_exact_article",
         org_hint=org_name,

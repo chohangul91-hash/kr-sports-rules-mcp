@@ -77,6 +77,7 @@ jobs:
         run: |
           python gates/project_gate.py
           pytest -v
+          python -m tests.eval_harness
 
       - name: Commit compressed DB and state if changed
         run: |

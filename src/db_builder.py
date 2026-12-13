@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +27,7 @@ DB_PATH = BASE_DIR / "db" / "sports_rules.db"
 INTL_SOURCES_PATH = BASE_DIR / "db" / "intl_sources.json"
 
 RE_INTL_ORG = re.compile(
-    r"^(?:국제|세계|영국왕립)|\((?:FIBA|FIVB|ITTF|BWF|WorldAthletics|ITF|WorldArchery|FIE|IFAB|IHF|FIH|WorldRugby|WBSC|IIHF|WorldCurling|WSF|WPA|IJF|UWW|WorldBoxing|WT|FIK|IWUF|JJIF|IWF|UIPM|WorldAquatics|WorldRowing|WorldSailing|CMAS|IWWF|ISU|FIS|IBU|IBSF|WorldTriathlon|R&A|ISSF|UCI|FIG|FEI|IFSC|WorldSkate|IBF|ISTF|WDSF|IFBB|FAI)\)"
+    r"^(?:국제|세계|영국왕립)|\((?:FIBA|FIVB|ITTF|BWF|WorldAthletics|ITF|WorldArchery|FIE|IFAB|IHF|FIH|WorldRugby|WBSC|IIHF|WorldCurling|WSF|WPA|IJF|UWW|WorldBoxing|WT|FIK|IWUF|JJIF|IWF|UIPM|WorldAquatics|WorldRowing|WorldSailing|CMAS|IWWF|ISU|FIS|IBU|IBSF|WorldTriathlon|R&A|ISSF|UCI|FIG|FEI|IFSC|WorldSkate|IBF|ISTF|WDSF|IFBB|FAI|IPC|WorldParaAthletics|WPS|WPPO|WSPS|WorldBoccia|IBSA|IWBF|WWR|WorldParaVolley)\)"
 )
 RE_INTL_DOC = re.compile(
     r"국제경기규정|국제수영연맹|WDSF|LawsOf|Official.*Rules|TechnicalRules|RulesOfTennis|TargetArchery"
@@ -204,27 +205,29 @@ RE_EN_DATE_MY = re.compile(
 )
 
 
-def _extract_dates_from_text(text: str, max_date: str = "20261213") -> list[str]:
+def _extract_dates_from_text(text: str, max_date: str | None = None) -> list[str]:
     """텍스트에서 유효한 YYYYMMDD 날짜 후보를 추출합니다."""
+    effective_max = max_date or datetime.now().strftime("%Y%m%d")
+    max_year = int(effective_max[:4])
     found: list[str] = []
     for y_s, m_s, d_s in RE_KO_DATE.findall(text):
         y, m, d = int(y_s), int(m_s), int(d_s)
-        if 1990 <= y <= 2026 and 1 <= m <= 12 and 1 <= d <= 31:
+        if 1990 <= y <= max_year and 1 <= m <= 12 and 1 <= d <= 31:
             cand = f"{y:04d}{m:02d}{d:02d}"
-            if cand <= max_date:
+            if cand <= effective_max:
                 found.append(cand)
     for d_s, mon_s, y_s in RE_EN_DATE_DMY.findall(text):
         y, m, d = int(y_s), _EN_MONTHS[mon_s.lower()], int(d_s)
-        if 1990 <= y <= 2026 and 1 <= d <= 31:
+        if 1990 <= y <= max_year and 1 <= d <= 31:
             cand = f"{y:04d}{m:02d}{d:02d}"
-            if cand <= max_date:
+            if cand <= effective_max:
                 found.append(cand)
     if not found:
         for mon_s, y_s in RE_EN_DATE_MY.findall(text):
             y, m = int(y_s), _EN_MONTHS[mon_s.lower()]
-            if 1990 <= y <= 2026:
+            if 1990 <= y <= max_year:
                 cand = f"{y:04d}{m:02d}01"
-                if cand <= max_date:
+                if cand <= effective_max:
                     found.append(cand)
     return found
 
@@ -248,23 +251,26 @@ def recover_doc_meta(
         if clean_doc.startswith(f"{org_name}_") and m_hash.group(3) in clean_doc:
             clean_doc = m_hash.group(2)
 
-    # 2) 시행일 미상(00000000) 또는 수집일 대체(20261213)인 경우 본문에서 실제 시행/개정일 역추출
-    if clean_date in ("00000000", "20261213") and chunks:
+    # 2) 시행일 미상(00000000) 또는 수집일 대체(당일/초기 수집일)인 경우 본문에서 실제 시행/개정일 역추출
+    today_str = datetime.now().strftime("%Y%m%d")
+    crawl_placeholder_dates = {"00000000", "20261213", today_str}
+    if clean_date in crawl_placeholder_dates and chunks:
         addendum_texts = [c.get("content", "") for c in chunks if c.get("chunk_type") == "addendum"]
         scan_texts = addendum_texts if addendum_texts else [
             chunks[0].get("content", "")[:2000],
             chunks[-1].get("content", "")[-2000:] if len(chunks) > 1 else "",
         ]
+        bound_date = today_str if clean_date == "00000000" else max(clean_date, today_str)
         all_dates: list[str] = []
         for t in scan_texts:
-            all_dates.extend(_extract_dates_from_text(t))
+            all_dates.extend(_extract_dates_from_text(t, max_date=bound_date))
         if not all_dates and addendum_texts:
-            all_dates.extend(_extract_dates_from_text(chunks[0].get("content", "")[:2000]))
+            all_dates.extend(_extract_dates_from_text(chunks[0].get("content", "")[:2000], max_date=bound_date))
 
         if all_dates:
-            if clean_date == "20261213":
-                if "20261213" not in all_dates:
-                    past = [d for d in all_dates if d < "20261213"]
+            if clean_date != "00000000":
+                if clean_date not in all_dates:
+                    past = [d for d in all_dates if d < clean_date]
                     if past:
                         clean_date = max(past)
             else:

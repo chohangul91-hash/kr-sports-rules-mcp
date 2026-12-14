@@ -216,7 +216,7 @@ def is_non_regulation_doc(
 
 
 def _load_crawler_state_meta(state_path: Path = CRAWLER_STATE_PATH) -> dict[str, dict[str, str]]:
-    """crawler_state.json에서 saved_filename -> {title, original_filename} 메타를 읽습니다."""
+    """crawler_state.json에서 saved_filename -> {title, original_filename, crawl_date} 메타를 읽습니다."""
     if not state_path.exists():
         return {}
     try:
@@ -233,6 +233,7 @@ def _load_crawler_state_meta(state_path: Path = CRAWLER_STATE_PATH) -> dict[str,
         meta[sf] = {
             "title": unicodedata.normalize("NFC", str(rec.get("title") or "").strip()),
             "original_filename": unicodedata.normalize("NFC", str(rec.get("original_filename") or "").strip()),
+            "crawl_date": str(rec.get("updated_at") or "")[:10].replace("-", ""),
         }
     return meta
 
@@ -637,8 +638,12 @@ def recover_doc_meta(
     effective_date: str,
     source_file: str,
     chunks: list[dict[str, Any]],
+    crawl_date: str = "",
 ) -> tuple[str, str]:
-    """해시 접미사 파일명 정리 및 본문 부칙/개정일 기반 시행일 역추출."""
+    """해시 접미사 파일명 정리 및 본문 부칙/개정일 기반 시행일 역추출.
+
+    crawl_date는 파일을 받은 날(YYYYMMDD)로, DB를 다른 날 다시 만들어도 수집일을 시행일로 굳히지 않게 합니다.
+    """
     clean_doc = doc_type
     clean_date = effective_date
 
@@ -650,9 +655,11 @@ def recover_doc_meta(
         if clean_doc.startswith(f"{org_name}_") and m_hash.group(3) in clean_doc:
             clean_doc = m_hash.group(2)
 
-    # 2) 시행일 미상(00000000) 또는 수집일 대체(당일/초기 수집일)인 경우 본문에서 실제 시행/개정일 역추출
+    # 2) 시행일 미상(00000000) 또는 수집일 대체(파일 수집일/당일/초기 수집일)인 경우 본문에서 실제 시행/개정일 역추출
     today_str = datetime.now().strftime("%Y%m%d")
     crawl_placeholder_dates = {"00000000", "20261213", today_str}
+    if crawl_date:
+        crawl_placeholder_dates.add(crawl_date)
     if clean_date in crawl_placeholder_dates and chunks:
         addendum_texts = [c.get("content", "") for c in chunks if c.get("chunk_type") == "addendum"]
         scan_texts = addendum_texts if addendum_texts else [
@@ -1108,6 +1115,7 @@ def build_database(
                 data["effective_date"],
                 data["source_file"],
                 chunks,
+                crawl_date=state_meta.get(data["source_file"], {}).get("crawl_date", ""),
             )
             if effective_date != data["effective_date"]:
                 recovered_dates += 1

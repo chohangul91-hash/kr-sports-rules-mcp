@@ -383,3 +383,43 @@ def test_run_crawler_includes_regional_sources_and_fallback_mapping(
     assert failed_orgs == ["경기도체육회"]
 
 
+def test_crawl_date_is_not_kept_as_effective_date_on_later_rebuild(tmp_path: Path) -> None:
+    """수집일로 채워진 시행일은 DB를 며칠 뒤 다시 만들어도 본문 날짜로 복구되어야 한다."""
+    import sqlite3
+
+    from src.db_builder import build_database
+
+    def doc(source_file: str, date: str, addendum: str) -> dict:
+        chunk = {"article_num": "제1조", "article_title": "목적", "chapter": "", "has_table": False}
+        return {
+            "org_name": "가상시축구협회", "doc_type": "규약", "effective_date": date,
+            "source_file": source_file, "file_format": ".pdf", "kordoc_converted": True,
+            "article_count": 1, "annex_count": 0,
+            "chunks": [
+                {**chunk, "chunk_type": "article", "content": f"제1조(목적) 이 규약은 협회 운영을 정한다. {date}"},
+                {**chunk, "chunk_type": "addendum", "article_num": "부칙", "content": addendum},
+            ],
+        }
+
+    parsed = tmp_path / "parsed"
+    parsed.mkdir()
+    old_file, new_file = "가상시축구협회_구규약_20240601.pdf", "가상시축구협회_규약_20240213.pdf"
+    old = doc(old_file, "20240601", "부칙 이 규약은 2022. 2. 25.부터 시행한다.")
+    new = doc(new_file, "20240213", "부칙 이 규약은 2024. 2. 13.부터 시행한다.")
+    for name, data in (("old", old), ("new", new)):
+        (parsed / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    state = tmp_path / "state.json"
+    state.write_text(
+        json.dumps({"files": {
+            "a": {"saved_filename": old_file, "updated_at": "2024-06-01T10:00:00"},
+            "b": {"saved_filename": new_file, "updated_at": "2024-06-01T10:00:00"},
+        }}),
+        encoding="utf-8",
+    )
+    db = tmp_path / "out.db"
+    build_database(parsed_json_dir=parsed, db_path=db, crawler_state_path=state)
+    conn = sqlite3.connect(str(db))
+    rows = dict((r[0], (r[1], r[2])) for r in conn.execute("SELECT source_file, effective_date, is_latest FROM regulations"))
+    conn.close()
+    assert rows[old_file] == ("20220225", 0)
+    assert rows[new_file] == ("20240213", 1)

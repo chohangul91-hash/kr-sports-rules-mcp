@@ -56,6 +56,7 @@ NON_REG_UNCONDITIONAL_KW = (
     "후보자공모안내", "후보자추천안내", "참가신청안내", "등록절차안내",
     "협조요청사항안내", "유예안내", "공식적안내", "수정안내",
     "결과보고안내", "양식안내", "개인정보처리방침", "기본동작",
+    "설명자료", "교육자료", "사례집",
 )
 # 공시·공고·안내·신청서·회의록 등 비규정 문서 필터 (조항 5개 미만 문서에만 적용)
 NON_REG_STRONG_KW = (
@@ -173,7 +174,9 @@ def is_non_regulation_doc(
         return True
     if orig_filename:
         norm_orig_always = re.sub(r"[\s\-_.각]+", "", unicodedata.normalize("NFC", orig_filename))
-        if any(kw in norm_orig_always for kw in NON_REG_ALWAYS_KW):
+        if any(kw in norm_orig_always for kw in NON_REG_ALWAYS_KW) or any(
+            kw in norm_orig_always for kw in NON_REG_UNCONDITIONAL_KW
+        ):
             return True
     if RE_EVENT_NONREG.match(dt) and not RE_TITLE_SUFFIX.search(dt):
         return True
@@ -663,15 +666,18 @@ def recover_doc_meta(
 
 
 RE_EDITION_CYCLE_PREFIX = re.compile(r"^((?:19|20)\d{2})((?:19|20)\d{2})(?=[가-힣A-Za-z])")
+RE_EDITION_ORDINAL_PREFIX = re.compile(r"^제\d{1,3}차_?(?=[가-힣A-Za-z])")
+RE_EDITION_ORDINAL_SUFFIX = re.compile(r"(?<=(?:정관|규정|규칙|지침|세칙|내규|요강|규약))_?제?\d{1,3}차$")
 RE_EDITION_REV_SUFFIX = re.compile(
-    r"(?:_?최종|(?<!\d)\d{4}년(?:\d{1,2}월)?(?:일부|전부|전면)?개정본|(?:일부|전부|전면)?개정안전문[\d.\-_]*)$"
+    r"(?:_?최종|(?<!\d)\d{4}년(?:\d{1,2}월)?(?:일부|전부|전면)?개정본|"
+    r"_?(?:일부|전부|전면)?개정안(?:_?전문)?(?:_?문체부_?승인)?[\d.\-_]*)$"
 )
 RE_EDITION_AMEND_CHARTER = re.compile(r"^개정(정관)_?전문[\d.\-_]*$")
 RE_LEADING_YEAR_PREFIX = re.compile(r"^(?:19|20)\d{2}(?:년도?)?(?=[가-힣])")
 
 
 def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str, str]:
-    """규정명 끝에 붙은 판본·개정본·최종 표기와 선두 연도 주기를 정규화합니다 (R02)."""
+    """규정명 앞뒤에 붙은 판본·차수·개정본·개정안·최종 표기와 선두 연도 주기를 정규화합니다 (R01/R02)."""
     dt = unicodedata.normalize("NFC", doc_type or "").strip()
     eff = effective_date
     if not dt:
@@ -681,9 +687,17 @@ def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str
     if m_charter:
         dt = m_charter.group(1)
 
+    stripped_ord_prefix = RE_EDITION_ORDINAL_PREFIX.sub("", dt).strip(" _-")
+    if stripped_ord_prefix and len(stripped_ord_prefix) >= 2:
+        dt = stripped_ord_prefix
+
     stripped_suffix = RE_EDITION_REV_SUFFIX.sub("", dt).strip(" _-")
     if stripped_suffix and len(stripped_suffix) >= 2:
         dt = stripped_suffix
+
+    stripped_ord_suffix = RE_EDITION_ORDINAL_SUFFIX.sub("", dt).strip(" _-")
+    if stripped_ord_suffix and len(stripped_ord_suffix) >= 2:
+        dt = stripped_ord_suffix
 
     m_cycle = RE_EDITION_CYCLE_PREFIX.match(dt)
     if m_cycle:
@@ -700,27 +714,54 @@ def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str
 
 
 def _merge_edition_year_prefixed_docs(conn: sqlite3.Connection) -> int:
-    """같은 단체에 연도 없는 기본 규정명(예: '가맹기구규약준수국제표준')이 이미 있으면 선두 연도 판본('2024...')을 합칩니다."""
+    """같은 단체에 표준 기본 규정명이 이미 있을 때 선두 연도·구명칭 정관·구두점 변형 판본을 하나로 통합합니다 (R01)."""
     rows = conn.execute("SELECT id, org_name, doc_type FROM regulations").fetchall()
     existing_by_org: dict[str, set[str]] = {}
     for _, org_name, doc_type in rows:
         existing_by_org.setdefault(org_name, set()).add(doc_type)
 
+    def _org_sport_stem(org: str) -> str:
+        s = re.sub(r"^(?:사단법인|재단법인)?(?:대한장애인|대한|한국|대한민국)", "", org)
+        s = re.sub(r"(?:경기연맹|연맹|협회|체육회|회)$", "", s)
+        return s.strip()
+
     merged = 0
     for r_id, org_name, doc_type in rows:
+        org_docs = existing_by_org.get(org_name, set())
+        target_doc: str | None = None
+
+        # 1) 선두 연도 판본 ('2024가맹기구규약준수국제표준' -> '가맹기구규약준수국제표준')
         m = RE_LEADING_YEAR_PREFIX.match(doc_type)
-        if not m:
-            continue
-        base_doc = doc_type[m.end():].strip(" _-")
-        if base_doc and base_doc != doc_type and base_doc in existing_by_org.get(org_name, set()):
-            new_cat = classify_regulation_category(org_name, base_doc)
+        if m:
+            base_doc = doc_type[m.end():].strip(" _-")
+            if base_doc and base_doc != doc_type and base_doc in org_docs:
+                target_doc = base_doc
+
+        # 2) 동일 단체의 구 명칭/종목 접두 정관 ('대한컬링경기연맹정관', '역도정관' -> '정관'; 세계/국제 정관은 제외)
+        if target_doc is None and doc_type != "정관" and doc_type.endswith("정관") and "정관" in org_docs:
+            prefix = doc_type[:-2].strip(" _-")
+            if prefix and not prefix.startswith(("세계", "국제", "아시아")):
+                stem = _org_sport_stem(org_name)
+                if stem and len(stem) >= 2 and stem in prefix:
+                    target_doc = "정관"
+
+        # 3) 구두점/접미사('규정')만 다른 동일 규정명 ('K3.K4리그' -> 'K3K4리그규정')
+        if target_doc is None:
+            compact = re.sub(r"[\s._\-·]+", "", doc_type)
+            for cand in (compact, f"{compact}규정"):
+                if cand != doc_type and cand in org_docs:
+                    target_doc = cand
+                    break
+
+        if target_doc:
+            new_cat = classify_regulation_category(org_name, target_doc)
             conn.execute(
                 "UPDATE regulations SET doc_type = ?, category = ? WHERE id = ?",
-                [base_doc, new_cat, r_id],
+                [target_doc, new_cat, r_id],
             )
             conn.execute(
                 "UPDATE articles SET doc_type = ?, category = ? WHERE regulation_id = ?",
-                [base_doc, new_cat, r_id],
+                [target_doc, new_cat, r_id],
             )
             merged += 1
     return merged

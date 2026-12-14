@@ -5,7 +5,7 @@
 ## 적재 현황
 - 대상 단체: 국내 체육·반도핑 단체 69개 + 국내 장애인체육단체 21개 + 국제연맹·기구 59곳 (총 149개)
 - 적재 규정: 2,359건 (최신 규정 2,249건)
-- 총 청크: 87,737개 (조항 76,827개 · 별표 1,326개 · 표 포함 청크 3,933개)
+- 총 청크: 89,481개 (조항 78,534개 · 별표 1,358개 · 표 포함 청크 3,922개)
 
 ## 1. 로컬 HTTP 서버 실행 및 헬스체크
 
@@ -14,9 +14,11 @@ chmod +x deploy/run_local_server.sh
 ./deploy/run_local_server.sh
 ```
 
+- 기본 바인딩: `127.0.0.1:8000` (외부 노출 필요 시 `MCP_HOST=0.0.0.0` 명시)
 - MCP 엔드포인트: `http://localhost:8000/mcp` (`streamable-http`)
 - 헬스체크: `GET http://localhost:8000/health`
 - 선택적 Bearer 인증: `MCP_AUTH_TOKEN` 환경변수 설정 시 `/health`를 제외한 모든 요청에 `Authorization: Bearer <토큰>` 헤더 필요
+- 리버스 프록시 IP 제한 설정: `MCP_TRUST_PROXY=true` 환경에서는 `X-Forwarded-For` 우측 신뢰 홉 수(`MCP_TRUSTED_PROXY_HOPS`, 기본 `1`) 기준으로 클라이언트 IP를 추출하며, 플랫폼 전용 단일 헤더(`True-Client-IP` 등)가 있으면 `MCP_CLIENT_IP_HEADER`로 우선 지정할 수 있습니다.
 
 ## 2. 클라이언트 연동 설정 파일
 

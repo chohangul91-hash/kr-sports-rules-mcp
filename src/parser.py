@@ -952,8 +952,14 @@ def _extract_table_from_html_elem(table_tag: Tag) -> tuple[str, bool]:
     return rows_to_markdown_table(matrix), True
 
 
+_HTML_CHROME_ID_CLASS_RE = re.compile(
+    r"(?:^|[\s_-])(sh_hd|top_nav|gnb|lnb|snb|sh_ft|footer|header|quick_menu|sitemap|breadcrumb|location)(?:$|[\s_-])",
+    re.IGNORECASE,
+)
+
+
 def extract_blocks_from_html(html_path: Path) -> list[tuple[str, bool]]:
-    """규정관리시스템 HTML 파일에서 문단과 표를 읽기 순서대로 추출합니다."""
+    """규정관리시스템 및 시·도 단체 HTML 파일에서 웹 껍데기를 제거하고 본문 문단·표를 추출합니다."""
     raw_bytes = html_path.read_bytes()
     html_text = ""
     for enc in ("utf-8", "cp949", "euc-kr"):
@@ -966,15 +972,30 @@ def extract_blocks_from_html(html_path: Path) -> list[tuple[str, bool]]:
         html_text = raw_bytes.decode("utf-8", errors="replace")
 
     soup = BeautifulSoup(html_text, "html.parser")
-    for tag in soup.find_all(["script", "style", "noscript", "head", "title", "caption"]):
+    for tag in soup.find_all(["script", "style", "noscript", "head", "title", "caption", "header", "nav", "footer", "aside"]):
         tag.decompose()
     for tag in list(soup.find_all(True)):
+        if tag.attrs is None:
+            continue
         classes = " ".join(tag.get("class") or []).lower()
+        el_id = str(tag.get("id") or "").lower()
         style = (tag.get("style") or "").replace(" ", "").lower()
-        if any(k in classes for k in ("blind", "skip", "sr-only")) or "display:none" in style:
+        if (
+            any(k in classes for k in ("blind", "skip", "sr-only"))
+            or "display:none" in style
+            or _HTML_CHROME_ID_CLASS_RE.search(el_id)
+            or _HTML_CHROME_ID_CLASS_RE.search(classes)
+        ):
             tag.decompose()
 
+    # 일반 홈페이지 HTML은 본문 컨테이너(.cont_wrap, #sh_content, main, article)를 우선 선택
     root = soup.body or soup
+    for selector in (".cont_wrap", "#sh_content", "main", "article"):
+        cand = root.select_one(selector)
+        if cand is not None and len(cand.get_text(strip=True)) >= 300:
+            root = cand
+            break
+
     blocks: list[tuple[str, bool]] = []
     inline_buf: list[str] = []
 

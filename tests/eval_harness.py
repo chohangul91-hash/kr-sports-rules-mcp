@@ -15,6 +15,7 @@ import ast
 import asyncio
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -271,6 +272,9 @@ def main() -> None:
     args = parser.parse_args()
     report = asyncio.run(run_deterministic_eval(args.dataset))
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    ev = report["eval"]
+    if ev["passed"] != ev["total"] or ev["chain_completed"] != ev["chain_total"]:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

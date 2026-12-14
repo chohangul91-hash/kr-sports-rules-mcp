@@ -2,8 +2,8 @@
 
 - MCPServer (mcp 2.x) / FastMCP (mcp 1.x) 자동 호환
 - 기본 전송 프로토콜: streamable-http (MCP_TRANSPORT=streamable-http|sse|stdio)
-- 기본 바인딩: host=0.0.0.0, port=8000 (클라우드 PaaS의 PORT 환경변수 자동 인식)
-- 헬스체크 엔드포인트: GET /health (DB 연결·적재 건수 확인)
+- 기본 바인딩: host=127.0.0.1, port=8000 (컨테이너·PaaS에서는 MCP_HOST=0.0.0.0, PORT 환경변수 자동 인식)
+- 헬스체크 엔드포인트: GET /health (DB 연결·적재 건수·FTS5 색인 확인)
 - 선택적 Bearer 토큰 인증: MCP_AUTH_TOKEN 설정 시 /health 제외 모든 요청 인증 강제
 - 모든 업무 규칙·입력 검증·약칭 보정·프롬프트 인젝션 완화는 `src/rules_service.py`에 위임
 """
@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -75,11 +76,10 @@ mcp = FastMCP("sports-rules-mcp", instructions=SERVER_INSTRUCTIONS)
 
 _TELEMETRY_TOTAL: dict[str, int] = {"calls": 0, "errors": 0, "not_found": 0}
 _TELEMETRY_BY_TOOL: dict[str, dict[str, int]] = {}
-_NOT_FOUND_ORGS: collections.Counter[str] = collections.Counter()
 
 
-def _record_telemetry(tool_name: str, result: ServiceResult, org_hint: str | None = None) -> None:
-    """개인정보 없이 도구 호출·[NOT_FOUND] 빈도만 메모리에 경량 집계합니다."""
+def _record_telemetry(tool_name: str, result: ServiceResult) -> None:
+    """사용자 입력을 저장하지 않고 도구 호출·오류·[NOT_FOUND] 빈도만 메모리에 경량 집계합니다."""
     _TELEMETRY_TOTAL["calls"] += 1
     slot = _TELEMETRY_BY_TOOL.setdefault(tool_name, {"calls": 0, "not_found": 0})
     slot["calls"] += 1
@@ -88,19 +88,14 @@ def _record_telemetry(tool_name: str, result: ServiceResult, org_hint: str | Non
         if result.error_code == "NOT_FOUND":
             _TELEMETRY_TOTAL["not_found"] += 1
             slot["not_found"] += 1
-            if org_hint and org_hint.strip():
-                key = org_hint.strip()[:40]
-                if key in _NOT_FOUND_ORGS or len(_NOT_FOUND_ORGS) < 500:
-                    _NOT_FOUND_ORGS[key] += 1
 
 
 def _to_call_tool_result(
     result: ServiceResult,
     tool_name: str = "",
-    org_hint: str | None = None,
 ) -> CallToolResult:
     if tool_name:
-        _record_telemetry(tool_name, result, org_hint=org_hint)
+        _record_telemetry(tool_name, result)
     return CallToolResult(
         content=[TextContent(type="text", text=result.text)],
         is_error=result.is_error,
@@ -118,6 +113,23 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _verify_fts_populated(conn: sqlite3.Connection) -> None:
+    """articles_fts 인덱스가 비어 있지 않고 실제 MATCH 조회 결과를 반환하는지 검증합니다."""
+    sample = conn.execute(
+        "SELECT id, content FROM articles WHERE TRIM(COALESCE(content, '')) != '' LIMIT 1"
+    ).fetchone()
+    if sample is None:
+        raise ValueError("articles 테이블이 비어 있습니다.")
+    tokens = re.findall(r"[0-9A-Za-z가-힣]{2,}", str(sample[1] or ""))
+    probe_token = tokens[0] if tokens else "정관"
+    hit = conn.execute(
+        "SELECT rowid FROM articles_fts WHERE articles_fts MATCH ? LIMIT 1",
+        [f'"{probe_token}"*'],
+    ).fetchone()
+    if hit is None:
+        raise ValueError("articles_fts 인덱스가 비어 있습니다.")
+
+
 def _read_db_stats(db_path: Path) -> dict[str, Any]:
     """DB 메타 통계·버전·FTS5 동작을 읽기 전용으로 조회하고 mtime/size 기준으로 캐시합니다."""
     st = db_path.stat()
@@ -130,8 +142,8 @@ def _read_db_stats(db_path: Path) -> dict[str, Any]:
         latest = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
         orgs = conn.execute("SELECT COUNT(DISTINCT org_name) FROM regulations WHERE is_latest = 1").fetchone()[0]
         articles = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
-        # FTS5 인덱스 실제 조회 점검
-        conn.execute("SELECT rowid FROM articles_fts WHERE articles_fts MATCH '\"정관\"' LIMIT 1").fetchall()
+        # FTS5 인덱스 실제 색인·조회 점검
+        _verify_fts_populated(conn)
     finally:
         conn.close()
     db_version = _sha256_file(db_path)[:12]
@@ -218,7 +230,6 @@ def list_available_regulations(
             cursor=cursor,
         ),
         tool_name="list_available_regulations",
-        org_hint=org_name,
     )
 
 
@@ -240,7 +251,6 @@ def search_regulations(
             limit=limit,
         ),
         tool_name="search_regulations",
-        org_hint=org_name,
     )
 
 
@@ -268,7 +278,6 @@ def get_exact_article(
             cursor=cursor,
         ),
         tool_name="get_exact_article",
-        org_hint=org_name,
     )
 
 
@@ -286,7 +295,6 @@ def compare_provisions(
             only_latest=only_latest,
         ),
         tool_name="compare_provisions",
-        org_hint=",".join(org_list[:3]) if org_list else None,
     )
 
 
@@ -382,10 +390,7 @@ def _validate_sqlite_db(tmp_path: Path, min_regulations: int | None = None) -> N
         latest_cnt = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
         if latest_cnt < min_regulations:
             raise ValueError(f"최소 규정 수({min_regulations}) 미달입니다: {latest_cnt}건")
-        art_sample = conn.execute("SELECT id FROM articles LIMIT 1").fetchone()
-        if art_sample is None:
-            raise ValueError("articles 테이블이 비어 있습니다.")
-        conn.execute("SELECT rowid FROM articles_fts WHERE articles_fts MATCH '\"정관\"' LIMIT 1").fetchall()
+        _verify_fts_populated(conn)
     finally:
         conn.close()
 
@@ -469,6 +474,8 @@ def _ensure_db_decompressed() -> None:
 class _RateLimitASGI:
     """공개 오픈소스 서버 보호용 IP당 분당 요청 수(RPM) 제한 미들웨어."""
 
+    MAX_TRACKED_IPS = 10000
+
     def __init__(self, app: Any, rpm: int) -> None:
         self.app = app
         self.rpm = rpm
@@ -482,9 +489,20 @@ class _RateLimitASGI:
         trusted_ips = {ip.strip() for ip in raw_trusted.split(",") if ip.strip()} if raw_trusted else set()
         if trust_proxy or (trusted_ips and peer_ip in trusted_ips):
             headers = {k.lower(): v for k, v in scope.get("headers", [])}
+            custom_header = os.environ.get("MCP_CLIENT_IP_HEADER", "").strip().lower()
+            if custom_header:
+                hdr_val = headers.get(custom_header.encode("latin-1"), b"").decode("latin-1").strip()
+                if hdr_val:
+                    return hdr_val.split(",")[0].strip()
             xff = headers.get(b"x-forwarded-for", b"").decode("latin-1").strip()
             if xff:
-                return xff.split(",")[0].strip()
+                parts = [p.strip() for p in xff.split(",") if p.strip()]
+                if parts:
+                    try:
+                        hops = max(1, int(os.environ.get("MCP_TRUSTED_PROXY_HOPS", "1")))
+                    except ValueError:
+                        hops = 1
+                    return parts[-hops] if len(parts) >= hops else parts[0]
         return peer_ip
 
     def _prune_stale_ips(self, now: float) -> None:
@@ -501,6 +519,11 @@ class _RateLimitASGI:
                 now = time.monotonic()
                 if len(self._hits) > 1000:
                     self._prune_stale_ips(now)
+                if ip not in self._hits and len(self._hits) >= self.MAX_TRACKED_IPS:
+                    self._prune_stale_ips(now)
+                    while len(self._hits) >= self.MAX_TRACKED_IPS:
+                        oldest_key = next(iter(self._hits))
+                        del self._hits[oldest_key]
                 q = self._hits.setdefault(ip, collections.deque())
                 while q and now - q[0] > 60.0:
                     q.popleft()

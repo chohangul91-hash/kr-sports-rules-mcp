@@ -8,23 +8,47 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
+import pdfplumber
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
 from src.db_builder import build_database  # noqa: E402
-from src.parser import RAW_DOCS_DIR, find_ocr_cache_file, parse_single_file, save_ocr_cache  # noqa: E402
+from src.parser import (  # noqa: E402
+    OCR_CACHE_DIR,
+    RAW_DOCS_DIR,
+    find_ocr_cache_file,
+    parse_single_file,
+    save_ocr_cache,
+)
+
+# 크롤링 일자 폴백 해시 파일명(예: *_20261213_f11595.pdf) — 구판 스캔본 대량 재OCR 방지
+_CRAWL_DATE_DUP_RE = re.compile(r"_202612\d{2}_[0-9a-f]{6}\.pdf$", re.IGNORECASE)
 
 
-def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool]]:
-    """OCR이 필요한 최신 PDF 목록 [(org_name, doc_type, source_file, force_ocr)]을 수집합니다."""
+def _pdf_page_stats(pdf_path: Path) -> tuple[int, bool]:
+    """PDF의 (페이지 수, 0이 아닌 회전 페이지 존재 여부)를 반환합니다."""
+    try:
+        with pdfplumber.open(pdf_path) as pdf:
+            pages = len(pdf.pages)
+            has_rot = any(((pg.rotation or 0) % 360) != 0 for pg in pdf.pages)
+            return pages, has_rot
+    except Exception:
+        return 0, False
+
+
+def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool, bool]]:
+    """OCR이 필요한 PDF 목록 [(org_name, doc_type, source_file, force_ocr, must_overwrite)]을 수집합니다."""
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     try:
+        # 1) 최신판 0청크 PDF
         zero_rows = conn.execute(
             """
             SELECT r.org_name, r.doc_type, r.source_file
@@ -36,6 +60,26 @@ def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool]]:
             ORDER BY r.org_name, r.doc_type
             """
         ).fetchall()
+
+        # 2) 더 최신 시행일인데 0청크라서 구판이 is_latest=1을 점유 중인 비최신 PDF (R03: 대한체스연맹 정관 20240305 등)
+        newer_zero_rows = conn.execute(
+            """
+            SELECT r.org_name, r.doc_type, r.source_file, r.effective_date
+            FROM regulations r
+            LEFT JOIN articles a ON a.regulation_id = r.id
+            WHERE r.is_latest = 0 AND r.file_format = '.pdf'
+              AND r.effective_date > COALESCE(
+                  (SELECT MAX(r2.effective_date) FROM regulations r2
+                   WHERE r2.org_name = r.org_name AND r2.doc_type = r.doc_type AND r2.is_latest = 1),
+                  ''
+              )
+            GROUP BY r.id
+            HAVING COUNT(a.id) = 0
+            ORDER BY r.org_name, r.doc_type
+            """
+        ).fetchall()
+
+        # 3) 빈 조항·기호만 있는 최신 PDF
         empty_body_rows = conn.execute(
             """
             SELECT r.org_name, r.doc_type, r.source_file
@@ -55,27 +99,79 @@ def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool]]:
             ORDER BY r.org_name, r.doc_type
             """
         ).fetchall()
+
+        # 4) 다중 페이지(2p+)인데 페이지당 텍스트 밀도가 극도로 낮은 PDF (기호·쪽번호·윤곽선·CID-only PDF)
+        low_density_candidates = conn.execute(
+            """
+            SELECT r.org_name, r.doc_type, r.source_file, r.is_latest,
+                   COALESCE(SUM(LENGTH(a.content)), 0) AS total_chars
+            FROM regulations r
+            LEFT JOIN articles a ON a.regulation_id = r.id
+            WHERE r.file_format = '.pdf'
+              AND (r.is_latest = 1 OR r.doc_type LIKE '%올림픽참가규정%')
+            GROUP BY r.id
+            HAVING total_chars < 3000
+            ORDER BY r.org_name, r.doc_type, r.source_file
+            """
+        ).fetchall()
     finally:
         conn.close()
 
-    targets: list[tuple[str, str, str, bool]] = []
+    targets: list[tuple[str, str, str, bool, bool]] = []
     seen: set[str] = set()
+
+    def _add(org: str, doc: str, sf: str, force: bool, overwrite: bool = False) -> None:
+        if sf in seen:
+            return
+        seen.add(sf)
+        targets.append((org, doc, sf, force, overwrite))
+
+    # 0) 기존 OCR 캐시 중 회전 페이지가 있는 PDF는 수정된 Swift 헬퍼로 강제 재생성 (R03: 대한테니스협회 인사규정)
+    idx_path = OCR_CACHE_DIR / "index.json"
+    if idx_path.exists():
+        try:
+            idx_map = json.loads(idx_path.read_text(encoding="utf-8"))
+        except Exception:
+            idx_map = {}
+        for txt_name in idx_map.values():
+            pdf_name = txt_name[:-4] if isinstance(txt_name, str) and txt_name.endswith(".txt") else str(txt_name)
+            pdf_path = RAW_DOCS_DIR / pdf_name
+            if pdf_path.exists() and pdf_path.suffix.lower() == ".pdf":
+                _, has_rot = _pdf_page_stats(pdf_path)
+                if has_rot:
+                    parts = pdf_name.split("_")
+                    _add(parts[0], parts[1] if len(parts) > 1 else pdf_name, pdf_name, True, True)
+
     for r in zero_rows:
+        _add(r["org_name"], r["doc_type"], r["source_file"], False)
+    for r in newer_zero_rows:
         sf = r["source_file"]
-        if sf not in seen:
-            seen.add(sf)
-            targets.append((r["org_name"], r["doc_type"], sf, False))
+        if _CRAWL_DATE_DUP_RE.search(sf):
+            continue
+        _add(r["org_name"], r["doc_type"], sf, False)
     for r in empty_body_rows:
+        _add(r["org_name"], r["doc_type"], r["source_file"], True)
+    for r in low_density_candidates:
         sf = r["source_file"]
-        if sf not in seen:
-            seen.add(sf)
-            targets.append((r["org_name"], r["doc_type"], sf, True))
+        if sf in seen:
+            continue
+        # 설명자료 등 비규정 PDF 제외
+        if "설명자료" in sf or "cc4718" in sf:
+            continue
+        pdf_path = RAW_DOCS_DIR / sf
+        if not pdf_path.exists():
+            continue
+        pages, _ = _pdf_page_stats(pdf_path)
+        if pages >= 2 and (int(r["total_chars"]) / pages) < 120:
+            _add(r["org_name"], r["doc_type"], sf, True)
+
     return targets
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="스캔·본문 이미지 PDF 대상 macOS Vision OCR 캐시 생성")
     parser.add_argument("--no-build", action="store_true", help="OCR 후 DB 재구축 생략")
+    parser.add_argument("--cache-only", action="store_true", help="OCR 캐시만 저장하고 파싱·DB 재구축 생략")
     parser.add_argument("--overwrite", action="store_true", help="이미 OCR 캐시가 있는 PDF도 재생성")
     args = parser.parse_args()
 
@@ -85,18 +181,18 @@ def main() -> None:
 
     targets = _collect_targets(BASE_DIR / "db" / "sports_rules.db")
     if not targets:
-        print("OCR 대상 최신 PDF가 없습니다.")
+        print("OCR 대상 PDF가 없습니다.")
         return
 
-    print(f"OCR 대상 최신 PDF: {len(targets)}건 (0청크 + 본문 이미지·윤곽선)")
+    print(f"OCR 대상 PDF: {len(targets)}건 (회전 재생성 + 0청크 + 저밀도/본문 이미지)")
 
     ok_count = 0
-    for org_name, doc_type, source_file, force_ocr in targets:
+    for org_name, doc_type, source_file, force_ocr, must_overwrite in targets:
         src = RAW_DOCS_DIR / source_file
         if not src.exists():
             print(f"  [SKIP] 원본 없음: {source_file}")
             continue
-        if not args.overwrite and find_ocr_cache_file(src) is not None:
+        if not (args.overwrite or must_overwrite) and find_ocr_cache_file(src) is not None:
             print(f"  [CACHED] {org_name} | {doc_type} ({source_file}) — 기존 캐시 사용")
             ok_count += 1
             continue
@@ -106,21 +202,24 @@ def main() -> None:
             [str(helper), str(src), flag],
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=900,
         )
         text = (proc.stdout or "").strip()
         if proc.returncode != 0 or len(text) < 20:
             print(f"    -> OCR 실패/빈 결과 (rc={proc.returncode}, chars={len(text)}, stderr={proc.stderr.strip()[:120]})")
             continue
         save_ocr_cache(src, text)
-        parsed = parse_single_file(src)
-        print(
-            f"    -> 캐시 저장 ({len(text):,}자) | 조항 {parsed['article_count']}개, 별표 {parsed['annex_count']}개, 총 청크 {parsed['total_chunks']}개"
-        )
+        if args.cache_only:
+            print(f"    -> 캐시 저장 ({len(text):,}자)")
+        else:
+            parsed = parse_single_file(src)
+            print(
+                f"    -> 캐시 저장 ({len(text):,}자) | 조항 {parsed['article_count']}개, 별표 {parsed['annex_count']}개, 총 청크 {parsed['total_chunks']}개"
+            )
         ok_count += 1
 
     print(f"\nOCR 완료: {ok_count}/{len(targets)}건")
-    if not args.no_build:
+    if not args.no_build and not args.cache_only:
         summary = build_database()
         print(json.dumps(summary, ensure_ascii=False, indent=2))
 

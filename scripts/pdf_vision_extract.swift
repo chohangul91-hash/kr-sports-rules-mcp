@@ -19,10 +19,14 @@ guard let doc = PDFDocument(url: url) else {
 }
 
 func ocrPage(_ page: PDFPage) -> String {
-    let mediaBox = page.bounds(for: .mediaBox)
+    let cropBox = page.bounds(for: .cropBox)
+    let rot = ((page.rotation % 360) + 360) % 360
+    let isRotated90 = (rot == 90 || rot == 270)
+    let outW = isRotated90 ? cropBox.height : cropBox.width
+    let outH = isRotated90 ? cropBox.width : cropBox.height
     let scale: CGFloat = 2.0
-    let width = max(1, Int(mediaBox.width * scale))
-    let height = max(1, Int(mediaBox.height * scale))
+    let width = max(1, Int(ceil(outW * scale)))
+    let height = max(1, Int(ceil(outH * scale)))
 
     guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
           let ctx = CGContext(
@@ -40,7 +44,7 @@ func ocrPage(_ page: PDFPage) -> String {
     ctx.setFillColor(NSColor.white.cgColor)
     ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
     ctx.scaleBy(x: scale, y: scale)
-    page.draw(with: .mediaBox, to: ctx)
+    page.draw(with: .cropBox, to: ctx)
 
     guard let cgImage = ctx.makeImage() else {
         return ""

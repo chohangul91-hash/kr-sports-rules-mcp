@@ -16,6 +16,7 @@ import json
 import logging
 import re
 import threading
+import unicodedata
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -2010,8 +2011,10 @@ def download_candidate(
             raise ValueError(f"지원하지 않는 파일 포맷입니다 (ext={ext}, orig={orig_name})")
 
         eff_title = cand.title
-        if (len(sanitize_token(eff_title)) <= 2 or eff_title.strip() in GENERIC_SKIP_LABELS) and orig_name:
-            eff_title = Path(orig_name).stem
+        clean_eff = sanitize_token(eff_title)
+        if (len(clean_eff) <= 3 or clean_eff in ("규정제", "규정개정", "제개정") or eff_title.strip() in GENERIC_SKIP_LABELS) and orig_name:
+            eff_title = unicodedata.normalize("NFC", Path(orig_name).stem)
+            eff_title = re.sub(r"^\d+(?:-\d+)?\.\s*[-_]?", "", eff_title).strip() or eff_title
         filename = normalize_filename(cand.org_name, eff_title, effective_date, ext)
         filepath = raw_docs_dir / filename
 
@@ -2022,12 +2025,24 @@ def download_candidate(
                 prev_fp = raw_docs_dir / prev_rec["saved_filename"]
                 if prev_fp.exists():
                     return prev_rec, prev_rec["saved_filename"], prev_fp
-            # 서로 다른 state_key가 동일 파일명에 다른 바이너리를 쓰려는 경우 충돌 방지
+            # 서로 다른 state_key가 동일 파일명에 다른 바이너리를 쓰려는 경우 충돌 방지:
+            # Content-Disposition 원본 파일명(orig_name)이 있으면 별도 규정명으로 저장해 병합·은폐 차단 (R02)
             fn = filename
             fp = filepath
             if fp.exists():
                 existing_digest = sha256_bytes(fp.read_bytes())
                 if existing_digest != digest:
+                    if orig_name:
+                        orig_stem = unicodedata.normalize("NFC", Path(orig_name).stem)
+                        orig_stem = re.sub(r"^\d+(?:-\d+)?\.\s*[-_]?", "", orig_stem).strip()
+                        if len(sanitize_token(orig_stem)) >= 2:
+                            alt_fn = normalize_filename(cand.org_name, orig_stem, effective_date, ext)
+                            alt_fp = raw_docs_dir / alt_fn
+                            if alt_fn != fn:
+                                if not alt_fp.exists() or sha256_bytes(alt_fp.read_bytes()) == digest:
+                                    return prev_rec, alt_fn, alt_fp
+                                alt_fn = f"{alt_fp.stem}_{digest[:6]}{alt_fp.suffix}"
+                                return prev_rec, alt_fn, raw_docs_dir / alt_fn
                     stem, sfx = fp.stem, fp.suffix
                     fn = f"{stem}_{digest[:6]}{sfx}"
                     fp = raw_docs_dir / fn

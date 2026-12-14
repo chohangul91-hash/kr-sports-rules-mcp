@@ -15,6 +15,7 @@ import json
 import logging
 import re
 import sqlite3
+import unicodedata
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -35,6 +36,7 @@ PARSED_JSON_DIR = BASE_DIR / "parsed_json"
 DB_PATH = BASE_DIR / "db" / "sports_rules.db"
 
 INTL_SOURCES_PATH = BASE_DIR / "db" / "intl_sources.json"
+CRAWLER_STATE_PATH = BASE_DIR / "db" / "crawler_state.json"
 
 RE_INTL_ORG = re.compile(
     r"^(?:국제|세계|영국왕립)|\((?:FIBA|FIVB|ITTF|BWF|WorldAthletics|ITF|WorldArchery|FIE|IFAB|IHF|FIH|WorldRugby|WBSC|IIHF|WorldCurling|WSF|WPA|IJF|UWW|WorldBoxing|WT|FIK|IWUF|JJIF|IWF|UIPM|WorldAquatics|WorldRowing|WorldSailing|CMAS|IWWF|ISU|FIS|IBU|IBSF|WorldTriathlon|R&A|ISSF|UCI|FIG|FEI|IFSC|WorldSkate|IBF|ISTF|WDSF|IFBB|FAI|IPC|WorldParaAthletics|WPS|WPPO|WSPS|WorldBoccia|IBSA|IWBF|WWR|WorldParaVolley|WADA|FIL|ISA)\)"
@@ -59,22 +61,259 @@ NON_REG_STRONG_KW = (
     "선정안내", "캠프안내", "교육안내", "장려금안내", "이용권안내", "동시신청안내",
     "챌린지안내", "검정안내", "안전매뉴얼안내", "강사모집", "심판변경", "어르신페스티벌",
     "강습회", "워크숍", "랭킹목록", "선수권대회", "AmateurLatin", "필기교재",
-    "코드목록", "불소사용금지관련정보", "안전관리대책",
+    "코드목록", "불소사용금지관련정보", "안전관리대책", "설명자료", "교육자료", "사례집",
 )
 NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회"})
-RE_BROKEN_TITLE = re.compile(r"^(?:PDF|.+_PDF_\d{8}_[0-9a-f]+|admin_\d+)$", re.IGNORECASE)
+RE_BROKEN_TITLE = re.compile(r"^(?:PDF|.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$", re.IGNORECASE)
 RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
 RE_TITLE_SUFFIX = re.compile(r"(?:규정|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|별지목록)$")
 
 
-def is_non_regulation_doc(doc_type: str, article_count: int) -> bool:
-    """경영공시·예산·감사보고서·공고·안내·신청서 등 비규정 문서를 판별합니다."""
+def is_non_regulation_doc(
+    doc_type: str,
+    article_count: int,
+    orig_filename: str = "",
+    chunks: list[dict[str, Any]] | None = None,
+) -> bool:
+    """경영공시·예산·감사보고서·공고·안내·신청서·설명자료 등 비규정 문서를 판별합니다."""
     dt = doc_type.strip()
     if dt in NON_REG_EXACT:
         return True
     if article_count >= 5:
         return False
-    return any(kw in dt for kw in NON_REG_STRONG_KW)
+    if any(kw in dt for kw in NON_REG_STRONG_KW):
+        return True
+    if orig_filename:
+        norm_orig = re.sub(r"[\s\-_.]+", "", unicodedata.normalize("NFC", orig_filename))
+        if any(kw in norm_orig for kw in NON_REG_STRONG_KW):
+            return True
+    if article_count == 0 and chunks:
+        head = (chunks[0].get("content", "") or "")[:400]
+        if ("청탁방지담당관 지정" in head and "청탁금지법 교육" in head) or (
+            "공무원 행동강령" in head and "부패방지 및 국민권익위원회" in head
+        ):
+            return True
+    return False
+
+
+def _load_crawler_state_meta(state_path: Path = CRAWLER_STATE_PATH) -> dict[str, dict[str, str]]:
+    """crawler_state.json에서 saved_filename -> {title, original_filename} 메타를 읽습니다."""
+    if not state_path.exists():
+        return {}
+    try:
+        raw = json.loads(state_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    meta: dict[str, dict[str, str]] = {}
+    for rec in (raw.get("files") or {}).values():
+        if not isinstance(rec, dict):
+            continue
+        sf = str(rec.get("saved_filename") or "").strip()
+        if not sf:
+            continue
+        meta[sf] = {
+            "title": unicodedata.normalize("NFC", str(rec.get("title") or "").strip()),
+            "original_filename": unicodedata.normalize("NFC", str(rec.get("original_filename") or "").strip()),
+        }
+    return meta
+
+
+_IGNORE_QUALIFIER_RE = re.compile(
+    r"^(?:\d{4,8}|\d{4}[.\-/]\d{1,2}(?:[.\-/]\d{1,2})?|현행|개정|제정|전면개정|전부개정|최종|수정|안|해설|"
+    r"국문|영문|한글|국문,\s*영문|영문,\s*국문|pdf|hwp|hwpx|제?\d+차.*|=.*|\d{4}년.*)$",
+    re.IGNORECASE,
+)
+
+
+def _extract_title_qualifiers(title: str) -> list[str]:
+    """게시글 제목의 괄호 속 의미 있는 구분자(예: '(노르딕복합)', '(초등부 저학년)')를 추출합니다."""
+    if not title:
+        return []
+    quals: list[str] = []
+    for raw_inner in re.findall(r"\(([^()]{2,30})\)", unicodedata.normalize("NFC", title)):
+        inner = raw_inner.strip()
+        # '(스키점프/국문, 영문)' -> '스키점프'
+        if "/" in inner:
+            head_part = inner.split("/", 1)[0].strip()
+            if head_part and not _IGNORE_QUALIFIER_RE.match(head_part):
+                inner = head_part
+        if _IGNORE_QUALIFIER_RE.match(inner):
+            continue
+        clean = re.sub(r"[\s,/·]+", "", inner)
+        clean = re.sub(r"[^\w가-힣]", "", clean)
+        if 2 <= len(clean) <= 22:
+            quals.append(clean)
+    return quals
+
+
+def _clean_reg_title_candidate(raw: str, org_name: str) -> str:
+    """원본 파일명이나 본문 첫 줄에서 정규화된 규정명 후보를 추출합니다."""
+    s = unicodedata.normalize("NFC", raw or "").strip()
+    if not s:
+        return ""
+    s = re.sub(r"\.(?:pdf|hwpx?|docx?|html?)$", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"^\d+(?:-\d+)?\.\s*[-_]?", "", s)
+    s = re.sub(r"^(?:사단법인|재단법인)\s*", "", s)
+    s = re.sub(r"^(?:별칙|벌칙)\.\s*", "별칙_", s)
+    # 말미 날짜·버전·현행 표시 제거
+    s = re.sub(r"[\s_\-]*(?:VER\.?\s*[\d.]+|현행|제정|개정|전면개정|전부개정).*$", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"[\s_\-]*\(?20\d{2}[.\-/]?\d{1,2}[.\-/]?\d{1,2}\)?.*$", "", s)
+    s = re.sub(r"[\s_\-]*\d{6,8}.*$", "", s)
+    compact = re.sub(r"[\s\-_]+", "", s)
+    compact = compact.strip("『』「」[]<> ")
+    if compact.startswith(org_name) and len(compact) > len(org_name) + 1:
+        compact = compact[len(org_name):]
+    compact = re.sub(r"^별칙", "별칙_", compact)
+    compact = compact.strip("_")
+    return compact
+
+
+def _extract_preamble_reg_title(first_content: str, org_name: str) -> str:
+    """규정 첫 청크(전문) 상단에서 실제 규정 제목을 추출합니다."""
+    if not first_content:
+        return ""
+    lines = [
+        _collapse_shadow_repeats(unicodedata.normalize("NFC", ln.strip()))
+        for ln in first_content.splitlines()
+        if ln.strip()
+    ]
+    for line in lines[:5]:
+        if RE_DATE_ONLY_LINE.match(line) or line.startswith("|") or "---|" in line:
+            continue
+        if line.startswith(("제정", "개정", "전면개정", "전부개정", "목 차", "목차", "제1장", "제 1장", "제1조")):
+            break
+        cand = _clean_reg_title_candidate(line, org_name)
+        if not cand or cand == org_name:
+            continue
+        if RE_TITLE_SUFFIX.search(cand) and 3 <= len(cand) <= 45:
+            return cand
+    return ""
+
+
+def _subject_key(doc_title: str) -> str:
+    """동일 규정의 판본/표기 변형을 하나로 묶기 위한 정규화 비교 키."""
+    s = unicodedata.normalize("NFC", doc_title or "").strip()
+    s = re.sub(r"_?현행$", "", s)
+    s = re.sub(r"^20\d{2}년도?", "", s)
+    s = re.sub(r"\(해설\)", "", s)
+    s = s.replace("자격검증", "자격검정")
+    s = re.sub(r"[\s_\-.,·()]+", "", s)
+    return s.lower()
+
+
+def _disambiguate_colliding_doc_types(
+    conn: sqlite3.Connection,
+    state_meta: dict[str, dict[str, str]],
+) -> int:
+    """동일 (org_name, doc_type)으로 충돌한 서로 다른 독립 규정들을 자동 분리합니다 (R02).
+
+    동일 규정의 연도별 개정이력(예: 대한태권도협회 겨루기경기규칙, 대한체육회 정관)은 건드리지 않습니다.
+    """
+    groups = conn.execute(
+        """
+        SELECT org_name, doc_type
+        FROM regulations
+        GROUP BY org_name, doc_type
+        HAVING COUNT(*) > 1
+        """
+    ).fetchall()
+    renamed_count = 0
+
+    for org_name, shared_doc_type in groups:
+        rows = conn.execute(
+            """
+            SELECT r.id, r.source_file, r.effective_date, r.article_count,
+                   (SELECT a.content FROM articles a WHERE a.regulation_id = r.id ORDER BY a.id ASC LIMIT 1) AS first_content
+            FROM regulations r
+            WHERE r.org_name = ? AND r.doc_type = ?
+            ORDER BY r.effective_date DESC, r.id DESC
+            """,
+            [org_name, shared_doc_type],
+        ).fetchall()
+
+        # 1) 게시글 제목의 괄호 구분자(종목/부별: 노르딕복합, 초등부저학년 등)가 2종 이상 다르면 괄호 구분자 부여
+        qual_by_id: dict[int, str] = {}
+        for r_id, sf, _, _, _ in rows:
+            rec = state_meta.get(sf, {})
+            quals = _extract_title_qualifiers(rec.get("title", ""))
+            if quals:
+                qual_by_id[r_id] = quals[0]
+        distinct_quals = {q.lower() for q in qual_by_id.values()}
+        if len(distinct_quals) >= 2 and len(qual_by_id) >= len(rows) - 1:
+            for r_id, sf, _, _, _ in rows:
+                q = qual_by_id.get(r_id)
+                if not q:
+                    continue
+                new_doc = f"{shared_doc_type}({q})"
+                new_cat = classify_regulation_category(org_name, new_doc)
+                conn.execute(
+                    "UPDATE regulations SET doc_type = ?, category = ? WHERE id = ?",
+                    [new_doc, new_cat, r_id],
+                )
+                conn.execute(
+                    "UPDATE articles SET doc_type = ?, category = ? WHERE regulation_id = ?",
+                    [new_doc, new_cat, r_id],
+                )
+                renamed_count += 1
+            continue
+
+        # 2) 본문 첫 줄 제목 또는 원본 파일명에서 실제 독립 규정명이 2종 이상 구분되면 분리
+        cand_by_id: dict[int, str] = {}
+        for r_id, sf, _, _, first_content in rows:
+            rec = state_meta.get(sf, {})
+            pre_title = _extract_preamble_reg_title(first_content or "", org_name)
+            orig_title = _clean_reg_title_candidate(rec.get("original_filename", ""), org_name)
+            # 원본 파일명에 유효한 규정 접미사나 종목 괄호((야구)/(소프트볼))가 있으면 보조 참조
+            if pre_title:
+                chosen = pre_title
+            elif orig_title and (RE_TITLE_SUFFIX.search(orig_title) or "(" in orig_title):
+                chosen = orig_title
+            else:
+                chosen = ""
+            if chosen:
+                cand_by_id[r_id] = chosen
+
+        distinct_subjects = {_subject_key(t) for t in cand_by_id.values() if _subject_key(t)}
+        if len(distinct_subjects) < 2:
+            continue
+
+        shared_key = _subject_key(shared_doc_type)
+        # 기존 (org_name, doc_type)과 충돌하지 않도록 현재 단체의 규정명 집합 확인
+        existing_docs = {
+            r[0]
+            for r in conn.execute(
+                "SELECT DISTINCT doc_type FROM regulations WHERE org_name = ?",
+                [org_name],
+            ).fetchall()
+        }
+        for r_id, sf, _, _, _ in rows:
+            cand = cand_by_id.get(r_id)
+            if not cand:
+                continue
+            cand_key = _subject_key(cand)
+            # 그룹 대표 규정명과 본질적으로 같은 주 규정은 원래 doc_type 유지(기존 호출 호환)
+            if cand_key == shared_key:
+                continue
+            # 예: '제107회전국체육대회(일반부·18세이하부)운영규정'처럼 shared_doc_type 핵심을 그대로 포함하면서
+            # 소프트볼 등 이질 키워드가 아닌 경우 주 규정으로 유지
+            if shared_key in cand_key and not any(k in cand for k in ("소프트볼", "별칙", "출장정지", "강화훈련", "상임심판", "여비", "복무", "심판운영")):
+                continue
+            new_doc = cand
+            if new_doc in existing_docs and new_doc != shared_doc_type:
+                continue
+            new_cat = classify_regulation_category(org_name, new_doc)
+            conn.execute(
+                "UPDATE regulations SET doc_type = ?, category = ? WHERE id = ?",
+                [new_doc, new_cat, r_id],
+            )
+            conn.execute(
+                "UPDATE articles SET doc_type = ?, category = ? WHERE regulation_id = ?",
+                [new_doc, new_cat, r_id],
+            )
+            existing_docs.add(new_doc)
+            renamed_count += 1
+
+    return renamed_count
 
 
 def _collapse_shadow_repeats(text: str) -> str:
@@ -523,10 +762,17 @@ def build_database(
     failed_source_files: Iterable[str] = (),
     failed_orgs: Iterable[str] = (),
     as_of: str | None = None,
+    crawler_state_path: Path | None = None,
 ) -> dict[str, Any]:
     """parsed_json 디렉터리의 모든 JSON을 읽어 SQLite(FTS5) DB를 재구축합니다."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     json_files = sorted(parsed_json_dir.glob("*.json"))
+    eff_state_path = (
+        crawler_state_path
+        if crawler_state_path is not None
+        else (CRAWLER_STATE_PATH if parsed_json_dir.resolve() == PARSED_JSON_DIR.resolve() else None)
+    )
+    state_meta = _load_crawler_state_meta(eff_state_path) if eff_state_path else {}
 
     conn = sqlite3.connect(str(db_path))
     try:
@@ -555,11 +801,11 @@ def build_database(
             data = json.loads(jf.read_text(encoding="utf-8"))
             article_count = int(data.get("article_count", 0))
             raw_doc_type = data["doc_type"]
-            if is_non_regulation_doc(raw_doc_type, article_count):
+            chunks = data.get("chunks", [])
+            orig_fn = state_meta.get(data.get("source_file", ""), {}).get("original_filename", "")
+            if is_non_regulation_doc(raw_doc_type, article_count, orig_filename=orig_fn, chunks=chunks):
                 skipped_non_reg += 1
                 continue
-
-            chunks = data.get("chunks", [])
             cleaned_doc, effective_date = recover_doc_meta(
                 data["org_name"],
                 raw_doc_type,
@@ -645,6 +891,11 @@ def build_database(
                     len(preserved_fallback_regs),
                     ", ".join(preserved_fallback_regs),
                 )
+
+        # 충돌하는 (org_name, doc_type) 그룹 중 서로 다른 독립 규정 자동 분리 (R02)
+        disambiguated_regs = _disambiguate_colliding_doc_types(conn, state_meta)
+        if disambiguated_regs:
+            logger.info("충돌 규정명 분리 완료: %d건", disambiguated_regs)
 
         # 동일 (org_name, doc_type) 중 본문 청크가 존재하고 이미 시행된(effective_date <= 기준일) 최신 판본을 우선 is_latest=1 태깅
         ref_date = _today_kst_yyyymmdd(as_of)

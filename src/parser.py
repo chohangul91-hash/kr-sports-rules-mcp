@@ -37,7 +37,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-14.1"
+PARSER_VERSION = "2026-12-14.2"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -86,12 +86,24 @@ def _find_node_and_kordoc_cli() -> tuple[str, str]:
 
 def convert_hwp_to_hwpx(hwp_path: Path, output_hwpx: Path | None = None) -> tuple[Path, dict[str, Any]]:
     """kordoc CLI(`to-hwpx`)를 사용해 .hwp 파일을 .hwpx로 변환합니다."""
-    node, cli = _find_node_and_kordoc_cli()
+    use_default_cache = output_hwpx is None
     if output_hwpx is None:
         CONVERTED_HWPX_DIR.mkdir(parents=True, exist_ok=True)
         output_hwpx = CONVERTED_HWPX_DIR / f"{hwp_path.stem}.hwpx"
     else:
         output_hwpx.parent.mkdir(parents=True, exist_ok=True)
+
+    # 동일 .hwp에 대한 유효한 변환 캐시가 이미 있으면 재사용
+    if (
+        use_default_cache
+        and output_hwpx.exists()
+        and output_hwpx.stat().st_size > 0
+        and output_hwpx.stat().st_mtime >= hwp_path.stat().st_mtime
+        and zipfile.is_zipfile(output_hwpx)
+    ):
+        return output_hwpx, {"cached_hwpx": True}
+
+    node, cli = _find_node_and_kordoc_cli()
 
     # kordoc to-hwpx는 대상 파일이 이미 있으면 덮어쓰지 않고 중단하므로 기존 파일 제거
     if output_hwpx.exists():
@@ -380,7 +392,8 @@ def save_ocr_cache(pdf_path: Path, text: str) -> Path:
 # 표지형 조항 제목(아래 _find_title_page_headings)을 청킹 단계로 넘기는 표식: 표식 + 번호 + 구분자 + 제목
 HEADING_MARK = "\x1e"
 HEADING_SEP = "\x1f"
-RE_TITLE_PAGE_NUM = re.compile(r"^(Law|Rule|Article|Chapter)\s+(\d{1,3})$", re.IGNORECASE)
+RE_TITLE_PAGE_NUM = re.compile(r"^(Law|Rule|Article|Chapter)\s+(\d{1,3})(?:\s+\2)?$", re.IGNORECASE)
+RE_KO_TITLE_NUM = re.compile(r"^제\d{1,3}조$")
 
 
 def _large_text(page: Any, min_size: float, max_size: float = float("inf")) -> str:
@@ -400,6 +413,7 @@ def _find_title_page_headings(pages: list[Any]) -> dict[int, tuple[str, str]]:
     """조항마다 표지 페이지('Law' + 초대형 숫자)를 둔 규정집의 {페이지 순번: (번호, 제목)}을 찾습니다.
 
     1번부터 빠짐없이 이어지는 표지가 5개 이상일 때만 적용해 다른 문서에는 영향을 주지 않습니다.
+    영한 대역본('Law 11 11' + '규칙 | 제11조')도 함께 인식합니다.
     """
     big = {i: text for i, page in enumerate(pages) if (text := _large_text(page, 40))}
     numbered = {i: m for i, text in big.items() if (m := RE_TITLE_PAGE_NUM.match(text))}
@@ -409,8 +423,16 @@ def _find_title_page_headings(pages: list[Any]) -> dict[int, tuple[str, str]]:
     texts = list(big.values())
     for i, text in big.items():
         if m := numbered.get(i):
-            title = _large_text(pages[i + 1], 28, 40) if i + 1 < len(pages) else ""
-            headings[i] = (f"{m.group(1).capitalize()} {m.group(2)}", title)
+            is_ko_bilingual = (
+                len(text.split()) >= 3
+                and "규칙" in _large_text(pages[i], 18, 40)
+            )
+            if is_ko_bilingual:
+                title = _large_text(pages[i + 1], 24, 40) if i + 1 < len(pages) else ""
+                headings[i] = (f"제{m.group(2)}조", title)
+            else:
+                title = _large_text(pages[i + 1], 28, 40) if i + 1 < len(pages) else ""
+                headings[i] = (f"{m.group(1).capitalize()} {m.group(2)}", title)
         elif texts.count(text) == 1:  # 앞뒤 표지처럼 반복되는 책 제목은 제외
             headings[i] = (text, "")
     return headings
@@ -439,89 +461,351 @@ def _words_to_lines(words: list[dict[str, Any]]) -> list[tuple[float, str]]:
     return result
 
 
+_LONE_HANGUL_RE = re.compile(r"^[가-힣]{1,2}$")
+
+
+def _is_substantive_row_segment(seg: list[dict[str, Any]], min_span: float) -> bool:
+    """단 내 한 y행 조각이 자간 제목('부')이 아니라 실제 문장/본문 줄인지 판정합니다."""
+    if not seg:
+        return False
+    span = max(float(w["x1"]) for w in seg) - min(float(w["x0"]) for w in seg)
+    char_cnt = sum(len(str(w.get("text", "")).strip()) for w in seg)
+    if span >= min_span and char_cnt >= 4:
+        return True
+    if len(seg) >= 2 and char_cnt >= 6:
+        return True
+    return char_cnt >= 10
+
+
+def _validate_gutter_pair(
+    left_words: list[dict[str, Any]],
+    right_words: list[dict[str, Any]],
+    min_span: float,
+) -> tuple[bool, int]:
+    """인접한 두 단 사이에 실제 병렬 본문 행이 충분하고 자간 제목('부   칙') 오분할이 아닌지 검사합니다."""
+    left_rows: dict[int, list[dict[str, Any]]] = {}
+    right_rows: dict[int, list[dict[str, Any]]] = {}
+    for w in left_words:
+        left_rows.setdefault(round(float(w["top"]) / 4.0), []).append(w)
+    for w in right_words:
+        right_rows.setdefault(round(float(w["top"]) / 4.0), []).append(w)
+
+    if len(left_rows) < 4 or len(right_rows) < 4:
+        return False, 0
+
+    left_sub = sum(1 for seg in left_rows.values() if _is_substantive_row_segment(seg, min_span))
+    right_sub = sum(1 for seg in right_rows.values() if _is_substantive_row_segment(seg, min_span))
+    if left_sub < 3 or right_sub < 3:
+        return False, 0
+
+    left_ys = [min(float(w["top"]) for w in seg) for seg in left_rows.values()]
+    right_ys = [min(float(w["top"]) for w in seg) for seg in right_rows.values()]
+    overlap_y = min(max(left_ys), max(right_ys)) - max(min(left_ys), min(right_ys))
+    if overlap_y < 35.0:
+        return False, 0
+
+    paired_substantive = 0
+    spaced_label_rows = 0
+    for r_key, l_seg in left_rows.items():
+        r_seg = right_rows.get(r_key) or right_rows.get(r_key - 1) or right_rows.get(r_key + 1)
+        if not r_seg:
+            continue
+        l_is_sub = _is_substantive_row_segment(l_seg, min_span)
+        r_is_sub = _is_substantive_row_segment(r_seg, min_span)
+        if l_is_sub and r_is_sub:
+            paired_substantive += 1
+        else:
+            l_rightmost = max(l_seg, key=lambda w: float(w["x1"]))
+            r_leftmost = min(r_seg, key=lambda w: float(w["x0"]))
+            l_txt = str(l_rightmost.get("text", "")).strip()
+            r_txt = str(r_leftmost.get("text", "")).strip()
+            if _LONE_HANGUL_RE.match(l_txt) and (_LONE_HANGUL_RE.match(r_txt) or len(l_seg) == 1):
+                spaced_label_rows += 1
+
+    if paired_substantive < 3:
+        return False, 0
+    if spaced_label_rows > 0 and spaced_label_rows >= paired_substantive:
+        return False, 0
+    return True, paired_substantive
+
+
+def _detect_column_gutters(
+    words: list[dict[str, Any]],
+    page_width: float,
+    table_bboxes: list[tuple[float, float, float, float]],
+) -> list[float]:
+    """페이지가 3단 또는 2단 편집인지 판별하고 단 사이 여백(gutter) x좌표 목록을 반환합니다.
+
+    - 표가 여백을 가로지르면 해당 단 분할 제외(넓은 표·신구조문대비표 보호)
+    - 자간 제목('부   칙')이나 1단 세로 문서는 병렬 본문 행 검사로 오분할 차단
+    - 3단 편집(좌/중/우)과 2단 편집(좌/우)을 모두 지원
+    """
+    if len(words) < 20 or page_width <= 0:
+        return []
+
+    half_gap = max(5.0, page_width * 0.008)
+
+    def _eval_single_gutter(x: float) -> tuple[list[float], list[dict[str, Any]], list[dict[str, Any]]] | None:
+        if any(tx0 < x + half_gap and tx1 > x - half_gap for tx0, _, tx1, _ in table_bboxes):
+            return None
+        cross_y: list[float] = []
+        left_w: list[dict[str, Any]] = []
+        right_w: list[dict[str, Any]] = []
+        for w in words:
+            wx0, wx1, wtop = float(w["x0"]), float(w["x1"]), float(w["top"])
+            if wx0 < x + half_gap and wx1 > x - half_gap:
+                if not any(abs(wtop - cy) <= 4.0 for cy in cross_y):
+                    cross_y.append(wtop)
+            elif wx1 <= x - half_gap:
+                left_w.append(w)
+            elif wx0 >= x + half_gap:
+                right_w.append(w)
+        return cross_y, left_w, right_w
+
+    # 1) 3단 편집 먼저 탐색 (g1 in [0.24W, 0.42W], g2 in [0.56W, 0.76W])
+    best_3: list[float] = []
+    best_3_score: tuple[int, float] | None = None
+    g1_candidates: list[tuple[float, int]] = []
+    g2_candidates: list[tuple[float, int]] = []
+
+    for x_int in range(int(page_width * 0.24), int(page_width * 0.43) + 1, 4):
+        ev = _eval_single_gutter(float(x_int))
+        if ev is not None and len(ev[0]) <= 3 and len(ev[1]) >= 8 and len(ev[2]) >= 16:
+            g1_candidates.append((float(x_int), len(ev[0])))
+    for x_int in range(int(page_width * 0.56), int(page_width * 0.77) + 1, 4):
+        ev = _eval_single_gutter(float(x_int))
+        if ev is not None and len(ev[0]) <= 3 and len(ev[1]) >= 16 and len(ev[2]) >= 8:
+            g2_candidates.append((float(x_int), len(ev[0])))
+
+    min_span_3 = page_width * 0.10
+    for g1, _ in g1_candidates:
+        for g2, _ in g2_candidates:
+            if g2 - g1 < page_width * 0.20:
+                continue
+            cross_y: list[float] = []
+            c0: list[dict[str, Any]] = []
+            c1: list[dict[str, Any]] = []
+            c2: list[dict[str, Any]] = []
+            for w in words:
+                wx0, wx1, wtop = float(w["x0"]), float(w["x1"]), float(w["top"])
+                if (wx0 < g1 + half_gap and wx1 > g1 - half_gap) or (wx0 < g2 + half_gap and wx1 > g2 - half_gap):
+                    if not any(abs(wtop - cy) <= 4.0 for cy in cross_y):
+                        cross_y.append(wtop)
+                elif wx1 <= g1 - half_gap:
+                    c0.append(w)
+                elif wx0 >= g1 + half_gap and wx1 <= g2 - half_gap:
+                    c1.append(w)
+                elif wx0 >= g2 + half_gap:
+                    c2.append(w)
+            if len(cross_y) > 4:
+                continue
+            ok01, p01 = _validate_gutter_pair(c0, c1, min_span_3)
+            if not ok01:
+                continue
+            ok12, p12 = _validate_gutter_pair(c1, c2, min_span_3)
+            if not ok12:
+                continue
+            total_col_rows = len({round(float(w["top"]) / 4.0) for w in c0 + c1 + c2})
+            if total_col_rows > 0 and len(cross_y) / (total_col_rows + len(cross_y)) > 0.15:
+                continue
+            sym_err = abs(g1 - page_width / 3.0) + abs(g2 - 2.0 * page_width / 3.0)
+            score = (len(cross_y), -(p01 + p12), sym_err)
+            if best_3_score is None or score < best_3_score:
+                best_3_score = score
+                best_3 = [g1, g2]
+
+    if best_3:
+        return best_3
+
+    # 2) 2단 편집 탐색 (g in [0.36W, 0.64W])
+    best_x: float | None = None
+    best_score: tuple[int, int, float] | None = None
+    center = page_width * 0.5
+    min_span_2 = page_width * 0.14
+
+    for x_int in range(int(page_width * 0.36), int(page_width * 0.64) + 1, 4):
+        x = float(x_int)
+        ev = _eval_single_gutter(x)
+        if ev is None:
+            continue
+        cross_y, left_w, right_w = ev
+        if len(cross_y) > 4:
+            continue
+        ok, paired = _validate_gutter_pair(left_w, right_w, min_span_2)
+        if not ok:
+            continue
+        total_lines = len({round(float(w["top"]) / 4.0) for w in left_w}) + len(
+            {round(float(w["top"]) / 4.0) for w in right_w}
+        ) + len(cross_y)
+        if total_lines > 0 and len(cross_y) / total_lines > 0.15:
+            continue
+        score = (len(cross_y), -paired, abs(x - center))
+        if best_score is None or score < best_score:
+            best_score = score
+            best_x = x
+
+    return [best_x] if best_x is not None else []
+
+
 def _detect_two_column_gutter(
     words: list[dict[str, Any]],
     page_width: float,
     table_bboxes: list[tuple[float, float, float, float]],
 ) -> float | None:
-    """페이지가 2단 편집인지 판별하고 가운데 여백(gutter)의 x좌표를 반환합니다.
+    """하위 호환 래퍼: 2단 페이지의 중앙 여백 x좌표를 반환합니다."""
+    gutters = _detect_column_gutters(words, page_width, table_bboxes)
+    return gutters[0] if len(gutters) == 1 else None
 
-    표가 가운데 여백을 가로지르거나 1단 본문인 경우에는 None을 반환해 기존 1단 읽기 순서를 유지합니다.
+
+def _order_multicolumn_page(
+    words: list[dict[str, Any]],
+    table_items: list[tuple[float, float, float, str, bool]],
+    gutters: list[float],
+    page_width: float,
+) -> list[tuple[str, bool]]:
+    """다단(2단·3단) 페이지를 전폭 줄·표 기준 수평 대역으로 나눈 뒤 각 대역 안에서 단 순서대로 정렬합니다.
+
+    중간 전폭 제목은 원래 Y 위치(위쪽 다단 블록과 아래쪽 다단 블록 사이)에 보존됩니다.
     """
-    if len(words) < 20 or page_width <= 0:
-        return None
+    half_gap = max(5.0, page_width * 0.008)
+    num_cols = len(gutters) + 1
 
-    half_gap = max(6.0, page_width * 0.01)
-    x_start = int(page_width * 0.38)
-    x_end = int(page_width * 0.62)
-    best_x: float | None = None
-    best_score: tuple[int, float] | None = None
-    center = page_width * 0.5
+    # 각 y행 단위로 전폭 줄인지 판별
+    y_buckets: dict[int, list[dict[str, Any]]] = {}
+    for w in words:
+        y_buckets.setdefault(round(float(w["top"]) / 4.0), []).append(w)
 
-    for x_int in range(x_start, x_end + 1, 4):
-        x = float(x_int)
-        # 표가 가운데 여백을 가로지르면 2단 분할 제외 (넓은 표·신구대비표 보호)
-        if any(tx0 < x + half_gap and tx1 > x - half_gap for tx0, _, tx1, _ in table_bboxes):
-            continue
+    spanning_words: list[dict[str, Any]] = []
+    col_words: list[dict[str, Any]] = []
+    for seg in y_buckets.values():
+        crosses = any(
+            float(w["x0"]) < g + half_gap and float(w["x1"]) > g - half_gap
+            for w in seg
+            for g in gutters
+        )
+        if crosses:
+            spanning_words.extend(seg)
+        else:
+            col_words.extend(seg)
 
-        cross_y: list[float] = []
-        left_y: list[float] = []
-        right_y: list[float] = []
-        left_words: list[dict[str, Any]] = []
-        right_words: list[dict[str, Any]] = []
+    span_anchors: list[tuple[float, str, bool]] = [
+        (top, line_str, False) for top, line_str in _words_to_lines(spanning_words)
+    ]
+    col_tables: list[tuple[float, int, str, bool]] = []
+    for top, tx0, tx1, text, is_tbl in table_items:
+        crosses_tbl = any(tx0 < g + half_gap and tx1 > g - half_gap for g in gutters)
+        if crosses_tbl:
+            span_anchors.append((top, text, is_tbl))
+        else:
+            cx = (tx0 + tx1) / 2.0
+            col_idx = 0
+            for g in gutters:
+                if cx >= g:
+                    col_idx += 1
+            col_tables.append((top, col_idx, text, is_tbl))
 
-        for w in words:
-            wx0 = float(w["x0"])
-            wx1 = float(w["x1"])
-            wtop = float(w["top"])
-            if wx0 < x + half_gap and wx1 > x - half_gap:
-                if not any(abs(wtop - cy) <= 4.0 for cy in cross_y):
-                    cross_y.append(wtop)
-            elif wx1 <= x - half_gap:
-                left_words.append(w)
-                if not any(abs(wtop - ly) <= 4.0 for ly in left_y):
-                    left_y.append(wtop)
-            elif wx0 >= x + half_gap:
-                right_words.append(w)
-                if not any(abs(wtop - ry) <= 4.0 for ry in right_y):
-                    right_y.append(wtop)
+    span_anchors.sort(key=lambda item: item[0])
 
-        if len(cross_y) > 2:
-            continue
-        if len(left_y) < 4 or len(right_y) < 4:
-            continue
-        total_lines = len(left_y) + len(right_y) + len(cross_y)
-        if total_lines > 0 and len(cross_y) / total_lines > 0.12:
-            continue
+    # N-up(예: 3x3, 2x2) 다단 시트의 전폭 빈 수평 틈(>=25pt, 위아래 모두 2개 이상 단 존재)도 대역 경계로 추가
+    all_y_intervals: list[tuple[float, float]] = [
+        (float(w["top"]), float(w.get("bottom", w["top"]))) for w in words
+    ] + [(top, top + 12.0) for top, _, _, _, _ in table_items]
+    all_y_intervals.sort()
+    merged_y: list[tuple[float, float]] = []
+    for t, b in all_y_intervals:
+        if merged_y and t <= merged_y[-1][1] + 2.0:
+            merged_y[-1] = (merged_y[-1][0], max(merged_y[-1][1], b))
+        else:
+            merged_y.append((t, b))
 
-        overlap_y = min(max(left_y), max(right_y)) - max(min(left_y), min(right_y))
-        if overlap_y < 40.0:
-            continue
+    def _col_index(cx: float) -> int:
+        idx = 0
+        for g in gutters:
+            if cx >= g:
+                idx += 1
+        return idx
 
-        def _substantive_line_count(col_words: list[dict[str, Any]]) -> int:
-            buckets: dict[int, list[dict[str, Any]]] = {}
-            for cw in col_words:
-                buckets.setdefault(round(float(cw["top"]) / 4.0), []).append(cw)
-            cnt = 0
-            for grp in buckets.values():
-                span = max(float(g["x1"]) for g in grp) - min(float(g["x0"]) for g in grp)
-                if len(grp) >= 2 or span >= page_width * 0.12:
-                    cnt += 1
-            return cnt
+    grid_cuts: list[float] = []
+    if len(gutters) >= 2:
+        for i in range(len(merged_y) - 1):
+            gap_top = merged_y[i][1]
+            gap_bot = merged_y[i + 1][0]
+            if gap_bot - gap_top < 25.0:
+                continue
+            mid_y = (gap_top + gap_bot) / 2.0
+            # 이미 인접한 span_anchor가 있으면 중복 컷 생략
+            if any(abs(a[0] - mid_y) < 20.0 for a in span_anchors):
+                continue
+            above_cols = {
+                _col_index((float(w["x0"]) + float(w["x1"])) / 2.0)
+                for w in col_words
+                if float(w["top"]) < mid_y
+            } | {tc for top, tc, _, _ in col_tables if top < mid_y}
+            below_cols = {
+                _col_index((float(w["x0"]) + float(w["x1"])) / 2.0)
+                for w in col_words
+                if float(w["top"]) >= mid_y
+            } | {tc for top, tc, _, _ in col_tables if top >= mid_y}
+            if len(above_cols) >= 2 and len(below_cols) >= 2:
+                grid_cuts.append(mid_y)
 
-        if _substantive_line_count(left_words) < 3 or _substantive_line_count(right_words) < 3:
-            continue
+    # 수평 대역 경계 계산 (span_anchors 및 N-up grid_cuts 사이마다 독립 다단 대역)
+    def _emit_band(band_words: list[dict[str, Any]], band_tables: list[tuple[float, int, str, bool]]) -> list[tuple[str, bool]]:
+        out: list[tuple[str, bool]] = []
+        col_w: list[list[dict[str, Any]]] = [[] for _ in range(num_cols)]
+        for w in band_words:
+            cx = (float(w["x0"]) + float(w["x1"])) / 2.0
+            col_w[_col_index(cx)].append(w)
+        for c_idx in range(num_cols):
+            items: list[tuple[float, str, bool]] = [
+                (top, ln, False) for top, ln in _words_to_lines(col_w[c_idx])
+            ]
+            for top, tc_idx, text, is_tbl in band_tables:
+                if tc_idx == c_idx:
+                    items.append((top, text, is_tbl))
+            items.sort(key=lambda it: it[0])
+            for _, text, is_tbl in items:
+                out.append((text, is_tbl))
+        return out
 
-        score = (len(cross_y), abs(x - center))
-        if best_score is None or score < best_score:
-            best_score = score
-            best_x = x
+    boundaries: list[tuple[float, str | None, bool]] = [
+        (top, text, is_tbl) for top, text, is_tbl in span_anchors
+    ] + [(y, None, False) for y in grid_cuts]
+    boundaries.sort(key=lambda b: b[0])
 
-    return best_x
+    result: list[tuple[str, bool]] = []
+    prev_y = float("-inf")
+    for b_top, b_text, b_is_tbl in boundaries:
+        band_w = [w for w in col_words if prev_y <= float(w["top"]) < b_top]
+        band_t = [t for t in col_tables if prev_y <= t[0] < b_top]
+        result.extend(_emit_band(band_w, band_t))
+        if b_text is not None:
+            result.append((b_text, b_is_tbl))
+        prev_y = b_top
+
+    tail_w = [w for w in col_words if float(w["top"]) >= prev_y]
+    tail_t = [t for t in col_tables if t[0] >= prev_y]
+    result.extend(_emit_band(tail_w, tail_t))
+    return result
 
 
 def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
     """PDF 파일에서 표와 일반 텍스트를 시각적 (y, x) 읽기 순서대로 추출합니다."""
+    # 스캔 이미지 PDF 또는 본문 이미지·윤곽선 PDF는 db/ocr_cache(SHA-256 매칭) 우선 사용 (CI/Linux 호환)
+    cache_file = find_ocr_cache_file(pdf_path)
+    if cache_file is not None:
+        cached_lines = [
+            _normalize_line_chars(ln).strip()
+            for ln in cache_file.read_text(encoding="utf-8").splitlines()
+        ]
+        cached_blocks = [
+            (ln, False)
+            for ln in cached_lines
+            if ln and not re.fullmatch(r"[-–—\s]*\d+[-–—\s]*", ln)
+        ]
+        if cached_blocks:
+            return cached_blocks
+
     blocks: list[tuple[str, bool]] = []
     try:
         with pdfplumber.open(pdf_path) as pdf:
@@ -580,63 +864,9 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                             fallback_items.append((float(idx), ln, False))
                     words = []
 
-                gutter_x = _detect_two_column_gutter(words, float(page.width), table_bboxes) if words else None
-                if gutter_x is not None:
-                    half_gap = max(6.0, float(page.width) * 0.01)
-                    cross_tops: list[float] = [
-                        float(w["top"])
-                        for w in words
-                        if float(w["x0"]) < gutter_x + half_gap and float(w["x1"]) > gutter_x - half_gap
-                    ]
-                    spanning_words: list[dict[str, Any]] = []
-                    left_words: list[dict[str, Any]] = []
-                    right_words: list[dict[str, Any]] = []
-                    for w in words:
-                        wtop = float(w["top"])
-                        if any(abs(wtop - ct) <= 4.0 for ct in cross_tops):
-                            spanning_words.append(w)
-                        elif (float(w["x0"]) + float(w["x1"])) / 2.0 < gutter_x:
-                            left_words.append(w)
-                        else:
-                            right_words.append(w)
-
-                    col_tops = [float(w["top"]) for w in left_words + right_words]
-                    min_col_y = min(col_tops) if col_tops else 0.0
-                    max_col_y = max(col_tops) if col_tops else float(page.height)
-
-                    top_span_items: list[tuple[float, str, bool]] = []
-                    bot_span_items: list[tuple[float, str, bool]] = []
-                    for top, line_str in _words_to_lines(spanning_words):
-                        if top <= min_col_y + 4.0:
-                            top_span_items.append((top, line_str, False))
-                        else:
-                            bot_span_items.append((top, line_str, False))
-
-                    left_items: list[tuple[float, str, bool]] = [
-                        (top, line_str, False) for top, line_str in _words_to_lines(left_words)
-                    ]
-                    right_items: list[tuple[float, str, bool]] = [
-                        (top, line_str, False) for top, line_str in _words_to_lines(right_words)
-                    ]
-                    for top, tx0, tx1, text, is_tbl in table_items:
-                        if tx1 <= gutter_x + half_gap:
-                            left_items.append((top, text, is_tbl))
-                        elif tx0 >= gutter_x - half_gap:
-                            right_items.append((top, text, is_tbl))
-                        elif top <= min_col_y + 4.0:
-                            top_span_items.append((top, text, is_tbl))
-                        elif top >= max_col_y - 4.0:
-                            bot_span_items.append((top, text, is_tbl))
-                        else:
-                            left_items.append((top, text, is_tbl))
-
-                    top_span_items.sort(key=lambda item: item[0])
-                    left_items.sort(key=lambda item: item[0])
-                    right_items.sort(key=lambda item: item[0])
-                    bot_span_items.sort(key=lambda item: item[0])
-                    for group in (top_span_items, left_items, right_items, bot_span_items):
-                        for _, text, is_tbl in group:
-                            blocks.append((text, is_tbl))
+                gutters = _detect_column_gutters(words, float(page.width), table_bboxes) if words else []
+                if gutters:
+                    blocks.extend(_order_multicolumn_page(words, table_items, gutters, float(page.width)))
                 else:
                     page_items: list[tuple[float, str, bool]] = [
                         (top, text, is_tbl) for top, _, _, text, is_tbl in table_items
@@ -660,22 +890,6 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
         except Exception:
             pass
 
-    # 스캔 이미지 PDF 등 텍스트가 거의 추출되지 않으면 db/ocr_cache 폴백 사용 (CI/Linux 호환)
-    total_chars = sum(len(text.strip()) for text, _ in blocks)
-    if total_chars < 30:
-        cache_file = find_ocr_cache_file(pdf_path)
-        if cache_file is not None:
-            cached_lines = [
-                _normalize_line_chars(ln).strip()
-                for ln in cache_file.read_text(encoding="utf-8").splitlines()
-            ]
-            cached_blocks = [
-                (ln, False)
-                for ln in cached_lines
-                if ln and not re.fullmatch(r"[-–—\s]*\d+[-–—\s]*", ln)
-            ]
-            if cached_blocks:
-                return cached_blocks
     return blocks
 
 
@@ -815,13 +1029,25 @@ RE_CHAPTER = re.compile(
     re.IGNORECASE,
 )
 RE_ARTICLE = re.compile(
-    r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?)(?:\s*(?:\(([^)]+)\)|\[([^\]]+)\]|<([^>]+)>|:\s*([^①②③\n]{1,30})))?(.*)$"
+    r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?)(?:\s*(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\)|\[([^\]]+)\]|<([^>]+)>|:\s*([^①②③\n]{1,30})))?(.*)$"
 )
 # 본문 참조 오탐 방지: 제O조 뒤에 조사/어미가 바로 붙으면 조항 헤더가 아님
 RE_ARTICLE_REF_SUFFIX = re.compile(
     r"^(?:에|의|를|을|과|와|은|는|이|가|로|으로|부터|까지|항|호|목|내지|및|또는|규정|~|-|,|\.)"
 )
+# 괄호 제목 직후 공백 없이 한국어 조사가 이어지면 본문 인용(예: '제31조(지정)에 따라', '제245조(공연음란)의 죄')
+RE_TITLE_PARTICLE_SUFFIX = re.compile(
+    r"^(?:에|의|를|을|과|와|은|는|로|으로|부터|까지|항|호|목|내지|및|또는|규정|~|-|,|\.)"
+)
 RE_TOC_LINE = re.compile(r"(?:\.{3,}|…{2,}|·{3,})\s*\d+\s*$")
+RE_TOC_PLAIN_PAGE = re.compile(r"[A-Za-z가-힣\)）\]]\s+(\d{1,3})\s*$")
+RE_EN_CAPS_RULE = re.compile(r"^(\d{1,2})\.\s+([A-Z][A-Z0-9\s,&/\-()]{2,65})$")
+RE_ADDENDUM_ART_TITLE = re.compile(
+    r"(?:시행|경과|적용|효력|폐지|개정|유효|특례|준용|승계|임기|존속|처분|다른\s*규정|부칙)"
+)
+RE_NEW_REG_TITLE_CUE = re.compile(
+    r"^(?:별지\s*\d+|제\s*정\s*\d{4}|전부개정\s*\d{4}|.{2,45}(?:규정|세칙|지침|내규|요강|정관|규칙|준칙)(?:\s*[/(（][^)\n]{1,25}[)）]?|\s*/\s*[^\n]{1,25})?)$"
+)
 RE_ANNEX_BRACKET = re.compile(r"^[\[【<〈]\s*(별\s*표\s*\d*(?:\s*의\s*\d+)?)\s*[\]】>〉]\s*(.*)$")
 RE_ANNEX_PLAIN = re.compile(r"^(별\s*표\s*\d+(?:\s*의\s*\d+)?)\s*[:：\-]?\s*(.*)$")
 RE_ADDENDUM = re.compile(r"^부\s*칙(?:\s*[<(（].*[>)）])?$")
@@ -875,9 +1101,14 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
     m_art = RE_ARTICLE.match(s)
     if m_art:
         raw_num = re.sub(r"\s+", "", m_art.group(1))
+        has_delimited_title = bool(m_art.group(2) or m_art.group(3) or m_art.group(4))
         title = (m_art.group(2) or m_art.group(3) or m_art.group(4) or m_art.group(5) or "").strip()
-        rest = (m_art.group(6) or "").strip()
+        raw_rest = m_art.group(6) or ""
+        rest = raw_rest.strip()
         if title:
+            if has_delimited_title and raw_rest and not raw_rest[0].isspace():
+                if RE_TITLE_PARTICLE_SUFFIX.match(raw_rest):
+                    return None
             return ("article", raw_num, title)
         after_num = s[len(m_art.group(1)):]
         if after_num and not after_num[0].isspace():
@@ -948,6 +1179,88 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
     return None
 
 
+def _scan_toc_and_promoted_rules(
+    blocks: list[tuple[str, bool]],
+) -> tuple[set[tuple[int, int]], dict[tuple[int, int], tuple[str, str, str]]]:
+    """점선 없는 연속 목차 줄(3개 이상)을 식별해 청크 오분리를 막고, 대응 본문 Rule 헤더를 찾습니다."""
+    flat: list[tuple[int, int, str]] = []
+    for bi, (block_text, is_table) in enumerate(blocks):
+        if is_table:
+            continue
+        for li, raw_line in enumerate(block_text.split("\n")):
+            ln = _normalize_line_chars(raw_line).strip()
+            if ln:
+                flat.append((bi, li, ln))
+
+    cand_indices: list[int] = []
+    cand_is_rule: dict[int, bool] = {}
+    for idx, (_, _, ln) in enumerate(flat):
+        if len(ln) > 100:
+            continue
+        if not RE_TOC_PLAIN_PAGE.search(ln):
+            continue
+        hdr = _detect_chunk_header(ln)
+        if hdr and hdr[0] in ("article", "annex"):
+            cand_indices.append(idx)
+            cand_is_rule[idx] = hdr[1].startswith("Rule ")
+
+    toc_positions: set[tuple[int, int]] = set()
+    has_rule_toc = False
+    last_toc_flat_idx = -1
+
+    # 연속되거나 짧은 목차 보조줄(최대 2줄)만 사이에 둔 3개 이상 군집을 목차로 판정
+    i = 0
+    while i < len(cand_indices):
+        run = [cand_indices[i]]
+        j = i + 1
+        while j < len(cand_indices):
+            prev_idx = run[-1]
+            curr_idx = cand_indices[j]
+            gap = curr_idx - prev_idx - 1
+            if gap <= 2 and all(len(flat[k][2]) <= 70 for k in range(prev_idx + 1, curr_idx)):
+                run.append(curr_idx)
+                j += 1
+            else:
+                break
+        if len(run) >= 3:
+            for r_idx in run:
+                bi, li, _ = flat[r_idx]
+                toc_positions.add((bi, li))
+                if cand_is_rule.get(r_idx):
+                    has_rule_toc = True
+                last_toc_flat_idx = max(last_toc_flat_idx, r_idx)
+        i = j
+
+    promoted_rules: dict[tuple[int, int], tuple[str, str, str]] = {}
+    if has_rule_toc and last_toc_flat_idx >= 0:
+        seq: list[tuple[int, int, int, str]] = []
+        expected_min = 1
+        for idx in range(last_toc_flat_idx + 1, len(flat)):
+            bi, li, ln = flat[idx]
+            if len(seq) >= 5 and re.match(r"^APPENDIX\b", ln, re.IGNORECASE):
+                break
+            m = RE_EN_CAPS_RULE.match(ln)
+            if not m:
+                continue
+            n = int(m.group(1))
+            title = m.group(2).strip()
+            if not seq:
+                if n == 1:
+                    seq.append((bi, li, n, title))
+                    expected_min = 2
+            else:
+                if n < seq[-1][2] and len(seq) >= 5:
+                    break
+                if expected_min <= n <= seq[-1][2] + 2:
+                    seq.append((bi, li, n, title))
+                    expected_min = n + 1
+        if len(seq) >= 5:
+            for bi, li, n, title in seq:
+                promoted_rules[(bi, li)] = ("article", f"Rule {n}", title[:80])
+
+    return toc_positions, promoted_rules
+
+
 def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]:
     """추출된 텍스트/표 블록을 조항(제O조) 및 별표([별표 O]) 단위로 청킹합니다."""
     chunks: list[ParsedChunk] = []
@@ -958,6 +1271,9 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
     cur_lines: list[str] = []
     cur_has_table = False
     in_annex_or_addendum = False
+    addendum_saw_new_reg_cue = False
+    addendum_saw_first_art = False
+    addendum_sub_count = 0
 
     def flush() -> None:
         nonlocal cur_lines, cur_has_table
@@ -977,8 +1293,12 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
         cur_has_table = False
 
     has_title_pages = any(text.startswith(HEADING_MARK) for text, _ in blocks)
+    toc_positions: set[tuple[int, int]] = set()
+    promoted_rules: dict[tuple[int, int], tuple[str, str, str]] = {}
+    if not has_title_pages:
+        toc_positions, promoted_rules = _scan_toc_and_promoted_rules(blocks)
 
-    for block_text, is_table in blocks:
+    for bi, (block_text, is_table) in enumerate(blocks):
         if is_table:
             cur_lines.append("\n" + block_text + "\n")
             cur_has_table = True
@@ -989,39 +1309,77 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
             if block_text.startswith(HEADING_MARK):
                 flush()
                 cur_num, cur_title = block_text[len(HEADING_MARK):].split(HEADING_SEP, 1)
-                cur_type = "article" if RE_TITLE_PAGE_NUM.match(cur_num) else "annex"
+                cur_type = (
+                    "article"
+                    if (RE_TITLE_PAGE_NUM.match(cur_num) or RE_KO_TITLE_NUM.match(cur_num))
+                    else "annex"
+                )
                 cur_lines.append(f"{cur_num} – {cur_title}" if cur_title else cur_num)
             else:
                 cur_lines.extend(ln for raw in block_text.split("\n") if (ln := raw.strip()))
             continue
 
         # 일반 텍스트 블록은 줄 단위로 검사
-        for raw_line in block_text.split("\n"):
+        for li, raw_line in enumerate(block_text.split("\n")):
             line = raw_line.strip()
             if not line:
                 continue
 
             if RE_CHAPTER.match(line):
                 current_chapter = line
+                if in_annex_or_addendum and cur_type == "addendum":
+                    # 부칙 뒤에 제N장이 다시 나오면 합본 내 다음 규정의 시작
+                    in_annex_or_addendum = False
+                    addendum_saw_new_reg_cue = False
+                    addendum_saw_first_art = False
+                    addendum_sub_count = 0
                 continue
 
-            header = _detect_chunk_header(line)
+            if (bi, li) in toc_positions:
+                cur_lines.append(line)
+                continue
+
+            header = promoted_rules.get((bi, li)) or _detect_chunk_header(line)
             if header:
                 new_type, new_num, new_title = header
-                # 부칙 안의 '제1조(시행일)'은 부칙 하위 조항으로 구분
+                # 부칙 안의 '제1조(시행일)'·'제2조(경과조치)'만 부칙 하위 조항으로 유지하고,
+                # 합본 내 새 규정 본문 시작은 정상 조항으로 분리
                 if in_annex_or_addendum and cur_type == "addendum" and new_type == "article":
-                    cur_lines.append(line)
-                    continue
+                    is_std_addendum_art = bool(new_title and RE_ADDENDUM_ART_TITLE.search(new_title))
+                    starts_new_reg = (
+                        (new_num == "제1조" and not is_std_addendum_art and (addendum_saw_new_reg_cue or addendum_saw_first_art))
+                        or (new_num == "제1조" and bool(new_title) and not is_std_addendum_art and len(cur_lines) >= 2)
+                        or (not is_std_addendum_art and addendum_sub_count >= 5)
+                    )
+                    if not starts_new_reg:
+                        cur_lines.append(line)
+                        addendum_sub_count += 1
+                        if new_num == "제1조":
+                            addendum_saw_first_art = True
+                        continue
+                    in_annex_or_addendum = False
                 flush()
                 cur_type = new_type
                 cur_num = new_num
                 cur_title = new_title
                 if new_type in ("annex", "addendum"):
                     in_annex_or_addendum = True
+                    addendum_saw_new_reg_cue = False
+                    addendum_saw_first_art = False
+                    addendum_sub_count = 0
                 else:
                     in_annex_or_addendum = False
+                    addendum_saw_new_reg_cue = False
+                    addendum_saw_first_art = False
+                    addendum_sub_count = 0
                 cur_lines.append(line)
             else:
+                if in_annex_or_addendum and cur_type == "addendum" and len(cur_lines) >= 2:
+                    norm_ln = _normalize_line_chars(line).strip()
+                    if len(norm_ln) <= 60 and RE_NEW_REG_TITLE_CUE.match(norm_ln):
+                        addendum_saw_new_reg_cue = True
+                    elif "(시행일)" in norm_ln:
+                        addendum_saw_first_art = True
                 cur_lines.append(line)
 
     flush()

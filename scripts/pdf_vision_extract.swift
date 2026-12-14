@@ -4,12 +4,13 @@ import Vision
 import AppKit
 
 guard CommandLine.arguments.count >= 2 else {
-    fputs("Usage: swift pdf_vision_extract.swift <pdf_path> [--ocr]\n", stderr)
+    fputs("Usage: swift pdf_vision_extract.swift <pdf_path> [--ocr] [--force-ocr]\n", stderr)
     exit(2)
 }
 
 let pdfPath = CommandLine.arguments[1]
-let enableOCR = CommandLine.arguments.contains("--ocr")
+let forceOCR = CommandLine.arguments.contains("--force-ocr")
+let enableOCR = forceOCR || CommandLine.arguments.contains("--ocr")
 let url = URL(fileURLWithPath: pdfPath)
 
 guard let doc = PDFDocument(url: url) else {
@@ -85,7 +86,7 @@ for i in 0..<doc.pageCount {
     guard let page = doc.page(at: i) else { continue }
     let nativeText = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     let compactCount = nativeText.replacingOccurrences(of: "\\s+", with: "", options: .regularExpression).count
-    if compactCount >= 15 || !enableOCR {
+    if !forceOCR && (compactCount >= 15 || !enableOCR) {
         if !nativeText.isEmpty {
             print(nativeText)
         }

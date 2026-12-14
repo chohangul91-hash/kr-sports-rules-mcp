@@ -56,3 +56,25 @@ def test_references_inside_body_do_not_split_title_page_books() -> None:
     # 표지가 없는 일반 문서는 기존 방식대로 나뉨
     plain = chunk_regulation_blocks([("Law 3 – The Players", False), ("body", False), ("Law 4 – Equipment", False)])
     assert [c.article_num for c in plain] == ["Law 3", "Law 4"]
+
+
+def test_ifab_laws_of_the_game_law_1_to_17_unique_in_db() -> None:
+    """실제 DB의 IFAB LawsOfTheGame에서 Law 1~Law 17이 각 1건씩 온전하게 존재해야 한다 (R05)."""
+    import sqlite3
+    from src.rules_service import get_db_path, svc_get_exact_article
+
+    conn = sqlite3.connect(f"file:{get_db_path()}?mode=ro", uri=True)
+    counts = dict(
+        conn.execute(
+            """
+            SELECT article_num, COUNT(*) FROM articles
+            WHERE org_name = '국제축구평의회(IFAB)' AND doc_type = 'LawsOfTheGame' AND is_latest = 1
+            GROUP BY article_num
+            """
+        ).fetchall()
+    )
+    conn.close()
+    for n in range(1, 18):
+        assert counts.get(f"Law {n}") == 1, f"IFAB Law {n} 건수 이상: {counts.get(f'Law {n}')}"
+    r11 = svc_get_exact_article("국제축구평의회(IFAB)", "LawsOfTheGame", "Law 11")
+    assert not r11.is_error and "Offside" in r11.text

@@ -15,6 +15,7 @@ import io
 import json
 import logging
 import re
+import ssl
 import threading
 import zipfile
 from dataclasses import dataclass
@@ -36,6 +37,7 @@ logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
 SOURCES_PATH = BASE_DIR / "db" / "sources.json"
+REGIONAL_SOURCES_PATH = BASE_DIR / "db" / "regional_sources.json"
 STATE_PATH = BASE_DIR / "db" / "crawler_state.json"
 
 DEFAULT_HEADERS = {
@@ -205,7 +207,7 @@ def _set_query_param(url: str, key: str, value: str) -> str:
 
 
 PAGINATION_PARAM_RE = re.compile(
-    r"^(?:page|pageindex|pageno|cpage|nowpage|curpage|pageid|pg|p|now_page|board_page|currentpage|page_no|startpage)$",
+    r"^(?:page|pageindex|pageno|cpage|nowpage|curpage|pageid|pg|p|now_page|board_page|currentpage|page_no|startpage|offset)$",
     re.I,
 )
 SEARCH_INPUT_RE = re.compile(
@@ -315,11 +317,14 @@ def _fetch_paginated_pages(
                 continue
             qdict = dict(parse_qsl(p.query, keep_blank_values=True))
             pnum = None
+            is_offset = False
             for k, v in qdict.items():
                 if PAGINATION_PARAM_RE.match(k) and v.isdigit():
                     pnum = int(v)
+                    is_offset = k.lower() == "offset"
                     break
-            if pnum is not None and 2 <= pnum <= max_pages and full not in queued_urls:
+            valid_page = (1 <= pnum <= max_pages * 100) if (is_offset and pnum is not None) else (pnum is not None and 2 <= pnum <= max_pages)
+            if valid_page and full not in queued_urls:
                 queued_urls.add(full)
                 page_queue.append((pnum, full))
 
@@ -579,7 +584,7 @@ def crawl_kumdo_org(source: dict[str, Any], client: httpx.Client) -> list[Regula
 
 
 GENERIC_DL_PAT = re.compile(
-    r"(download\.php|filedown|down\.do|download\.asp|download\.cm|file_download|kboard_file_download|/download/|/common/download|/files/att/|/files/\d+|/exec/down|\.hwp|\.hwpx|\.pdf|atchfile)",
+    r"(download\.php|filedown|down\.do|download\.asp|download\.cm|file_download|kboard_file_download|/download/|/common/download|/api/attachments/|/files/att/|/files/\d+|/exec/down|\.hwp|\.hwpx|\.pdf|atchfile)",
     re.I,
 )
 SKIP_IMAGE_EXT_PAT = re.compile(r"\.(?:jpg|jpeg|png|gif|svg|webp|bmp)(?:\?|$|&)", re.I)
@@ -610,11 +615,14 @@ def _decode_html(resp: httpx.Response) -> str:
 
 
 def _extract_download_elements(soup: BeautifulSoup) -> list[tuple[Any, str]]:
-    """<a> 태그의 href 및 <button>/<a>의 onclick에서 다운로드 URL 후보를 추출합니다."""
+    """<a> 태그의 href(또는 download 속성) 및 <button>/<a>의 onclick에서 다운로드 URL 후보를 추출합니다."""
     items: list[tuple[Any, str]] = []
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
-        if GENERIC_DL_PAT.search(href) and not SKIP_IMAGE_EXT_PAT.search(href):
+        if not href or href.startswith(("javascript:", "#", "mailto:", "tel:")):
+            continue
+        has_dl_attr = a.has_attr("download") and not SKIP_IMAGE_EXT_PAT.search(str(a.get("download") or ""))
+        if (GENERIC_DL_PAT.search(href) or has_dl_attr) and not SKIP_IMAGE_EXT_PAT.search(href):
             items.append((a, href))
     for el in soup.find_all(["button", "a"], onclick=True):
         oc = el.get("onclick") or ""
@@ -1838,6 +1846,450 @@ def crawl_playwright_board(source: dict[str, Any], client: httpx.Client) -> list
     return _extract_board_detail_candidates_from_html(html, source["url"], source, client)
 
 
+REGIONAL_MENU_KEYWORDS: tuple[tuple[str, int], ...] = (
+    ("관련규정", 100),
+    ("정관·규정", 100),
+    ("정관및규정", 100),
+    ("규약및규정", 100),
+    ("제규정", 95),
+    ("규정집", 95),
+    ("정관/규정", 95),
+    ("규약/규정", 95),
+    ("내규및지침", 85),
+    ("각종지침", 80),
+    ("정관", 75),
+    ("규약", 75),
+    ("규정", 70),
+    ("법령", 65),
+)
+REGIONAL_MENU_EXCLUDE_RE = re.compile(
+    r"(개인정보|이메일|저작권|이용약관|오시는길|찾아오시는|사이트맵|로그인|회원가입|채용|입찰|공지|포토|갤러리|동영상|보도자료)",
+    re.I,
+)
+
+
+def _same_site_host(host_a: str, host_b: str) -> bool:
+    a = host_a.lower().split(":", 1)[0].removeprefix("www.").removeprefix("m.")
+    b = host_b.lower().split(":", 1)[0].removeprefix("www.").removeprefix("m.")
+    return bool(a and b) and (a == b or a.endswith("." + b) or b.endswith("." + a))
+
+
+META_REFRESH_URL_RE = re.compile(r"url\s*=\s*['\"]?([^'\"\s>]+)", re.I)
+JS_REDIRECT_URL_RE = re.compile(
+    r"(?:window\.)?(?:top\.)?(?:self\.)?location(?:\.href)?\s*=\s*['\"]([^'\"]+)['\"]|location\.replace\s*\(\s*['\"]([^'\"]+)['\"]\s*\)",
+    re.I,
+)
+
+
+def _follow_html_redirects(
+    resp: httpx.Response,
+    client: httpx.Client,
+    max_hops: int = 2,
+) -> tuple[str, str]:
+    """meta-refresh 또는 짧은 JS 리다이렉트 스텁을 최대 max_hops회 추적합니다."""
+    cur_url = str(resp.url)
+    html = _decode_html(resp)
+    base_host = urlsplit(cur_url).netloc
+    for _ in range(max_hops):
+        next_rel = ""
+        soup = BeautifulSoup(html, "html.parser")
+        meta = soup.find("meta", attrs={"http-equiv": re.compile(r"^refresh$", re.I)})
+        if meta and meta.get("content"):
+            m_meta = META_REFRESH_URL_RE.search(str(meta.get("content")))
+            if m_meta:
+                next_rel = m_meta.group(1).strip()
+        if not next_rel and len(html) < 4000:
+            m_js = JS_REDIRECT_URL_RE.search(html)
+            if m_js:
+                next_rel = (m_js.group(1) or m_js.group(2) or "").strip()
+        if not next_rel and soup.find("frameset"):
+            for fr in soup.find_all("frame"):
+                fsrc = (fr.get("src") or "").strip()
+                if fsrc and not fsrc.lower().startswith("about:"):
+                    next_rel = fsrc
+                    break
+        if not next_rel:
+            break
+        next_url = urljoin(cur_url, next_rel)
+        if next_url == cur_url or not _same_site_host(base_host, urlsplit(next_url).netloc):
+            break
+        try:
+            r2 = client.get(next_url, headers={"Referer": cur_url}, timeout=20.0)
+            if r2.status_code >= 400:
+                break
+            cur_url = str(r2.url)
+            html = _decode_html(r2)
+        except Exception:
+            break
+    return cur_url, html
+
+
+def discover_regulation_menu_urls(
+    homepage_url: str,
+    client: httpx.Client,
+    max_urls: int = 4,
+) -> list[str]:
+    """지역 체육회 홈페이지 네비게이션에서 정관·규정 메뉴 URL을 자동 탐색합니다."""
+    try:
+        resp = client.get(homepage_url, timeout=20.0)
+        resp.raise_for_status()
+    except Exception as exc:
+        logger.debug("홈페이지 탐색 실패 (%s): %s", homepage_url, exc)
+        return []
+
+    final_base, html = _follow_html_redirects(resp, client)
+    base_host = urlsplit(final_base).netloc
+    soup = BeautifulSoup(html, "html.parser")
+    scored: list[tuple[int, str]] = []
+    seen: set[str] = {final_base}
+
+    def _consider(label: str, raw_href: str) -> None:
+        href = (raw_href or "").strip()
+        if not href or href.startswith(("javascript:", "#", "mailto:", "tel:")):
+            return
+        full = urljoin(final_base, href)
+        if full in seen or SKIP_IMAGE_EXT_PAT.search(full):
+            return
+        if not _same_site_host(base_host, urlsplit(full).netloc):
+            return
+        txt_clean = re.sub(r"\s+", "", label or "")
+        if not txt_clean or len(txt_clean) > 30 or REGIONAL_MENU_EXCLUDE_RE.search(txt_clean):
+            return
+        best = 0
+        for kw, pts in REGIONAL_MENU_KEYWORDS:
+            if txt_clean == kw:
+                best = max(best, pts + 20)
+            elif kw in txt_clean:
+                best = max(best, pts)
+        if best == 0:
+            low_url = full.lower()
+            if any(tok in low_url for tok in ("/law", "/rule", "/regulation", "gyujeong", "provision")):
+                best = 55
+        if best > 0:
+            seen.add(full)
+            scored.append((best, full))
+
+    for a in soup.find_all("a", href=True):
+        _consider(a.get_text(" ", strip=True), a["href"])
+    for el in soup.find_all(["a", "button", "li"], onclick=True):
+        m = ONCLICK_URL_PAT.search(el.get("onclick") or "")
+        if m:
+            _consider(el.get_text(" ", strip=True), m.group(1))
+
+    scored.sort(key=lambda x: (-x[0], len(x[1])))
+    return [u for _, u in scored[:max_urls]]
+
+
+def crawl_regional_auto(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
+    """시·도체육회 및 시·도장애인체육회 범용 어댑터 (직링크 -> 게시판 상세 -> 홈페이지 메뉴 자동 탐색)."""
+    max_files = _resolve_max_files(source)
+    priority_keywords = source.get("priority_keywords", ["정관", "규약", "스포츠공정위원회", "규정"])
+    target_urls: list[str] = []
+    discovered_used = False
+
+    if source.get("discover_from_homepage"):
+        discovered_used = True
+        seed_homepages = [source["url"], *list(source.get("fallback_urls") or [])]
+        for hp in seed_homepages:
+            found = discover_regulation_menu_urls(hp, client)
+            if found:
+                target_urls.extend(found)
+                break
+        if not target_urls:
+            target_urls.append(source["url"])
+    else:
+        target_urls.append(source["url"])
+        target_urls.extend(list(source.get("extra_urls") or []))
+
+    def _collect_from_urls(urls: list[str]) -> list[RegulationCandidate]:
+        collected: list[RegulationCandidate] = []
+        seen_keys: set[str] = set()
+        for target_url in urls:
+            sub_src = {**source, "url": target_url, "max_files": max_files}
+            cands: list[RegulationCandidate] = []
+            try:
+                cands = crawl_generic_direct(sub_src, client)
+            except Exception as exc:
+                logger.debug("regional_auto direct 실패 (%s): %s", target_url, exc)
+            if not cands:
+                try:
+                    cands = crawl_board_detail(sub_src, client)
+                except Exception as exc:
+                    logger.debug("regional_auto board_detail 실패 (%s): %s", target_url, exc)
+            for c in cands:
+                k = _cand_key(c)
+                if k not in seen_keys:
+                    seen_keys.add(k)
+                    collected.append(c)
+        return collected
+
+    all_cands = _collect_from_urls(target_urls)
+
+    if not all_cands and not discovered_used and source.get("homepage"):
+        fallback_urls = discover_regulation_menu_urls(source["homepage"], client)
+        fallback_urls = [u for u in fallback_urls if u not in target_urls]
+        if fallback_urls:
+            all_cands = _collect_from_urls(fallback_urls)
+
+    return _select_prioritized(all_cands, priority_keywords, max_files)
+
+
+def crawl_jnsports_org(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
+    """전라남도체육회 전용 어댑터: fileDownload(filename, filenameOrg, f_path) -> POST /fileDownload.es."""
+    max_files = _resolve_max_files(source)
+    resp = client.get(source["url"], timeout=20.0)
+    resp.raise_for_status()
+    base_url = str(resp.url)
+    soup = BeautifulSoup(_decode_html(resp), "html.parser")
+    fn_re = re.compile(r"fileDownload\s*\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*\)")
+    candidates: list[RegulationCandidate] = []
+    seen: set[str] = set()
+    for a in soup.find_all("a", onclick=True):
+        m = fn_re.search(a.get("onclick") or "")
+        if not m:
+            continue
+        fname, fname_org, f_path = m.group(1), m.group(2), m.group(3)
+        key = f"{f_path}/{fname}"
+        if key in seen:
+            continue
+        seen.add(key)
+        tr = a.find_parent("tr")
+        title = ""
+        if tr:
+            tds = tr.find_all("td")
+            if len(tds) >= 2:
+                title = tds[1].get_text(" ", strip=True)
+        if not title:
+            title = Path(fname_org.replace("+", " ")).stem
+        date_str = extract_date_yyyymmdd(fname_org) or extract_date_yyyymmdd(fname) or extract_date_yyyymmdd(title)
+        dl_url = urljoin(base_url, f"/fileDownload.es?f_path={quote(f_path, safe='/')}")
+        candidates.append(
+            RegulationCandidate(
+                org_name=source["org_name"],
+                title=title,
+                download_url=dl_url,
+                referer=base_url,
+                date_str=date_str,
+                post_data={"filename": fname, "filenameOrg": fname_org},
+            )
+        )
+    return _select_prioritized(
+        candidates,
+        source.get("priority_keywords", ["정관", "스포츠공정위원회", "회원종목단체", "규정"]),
+        max_files,
+    )
+
+
+def crawl_spsa_org(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
+    """서울특별시장애인체육회 전용 어댑터: /archive/regulations (?offset=N) + /images/sub/{code}.{ext} 폴백."""
+    max_files = _resolve_max_files(source)
+    max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, search_keywords=None)
+    candidates: list[RegulationCandidate] = []
+    seen_codes: set[str] = set()
+    for page_url, html in pages:
+        soup = BeautifulSoup(html, "html.parser")
+        for tr in soup.select("table tr"):
+            tds = tr.find_all("td")
+            if len(tds) < 3:
+                continue
+            code = tds[0].get_text(" ", strip=True)
+            title = tds[1].get_text(" ", strip=True)
+            if not title or not re.search(r"[가-힣]{2,}", title):
+                continue
+            file_a = tr.find("a", href=re.compile(r"\.(?:pdf|hwp|hwpx)", re.I))
+            raw_href = file_a["href"].strip() if file_a else ""
+            ext_txt = tds[2].get_text(" ", strip=True).lower()
+            ext = ".hwp" if "hwp" in ext_txt else ".pdf"
+            if raw_href:
+                m_ext = re.search(r"(\.(?:pdf|hwpx|hwp))$", raw_href.split("?", 1)[0], re.I)
+                if m_ext:
+                    ext = m_ext.group(1).lower()
+            date_str = extract_date_yyyymmdd(tr.get_text(" ", strip=True))
+            dedup_key = f"{code}|{title}"
+            if dedup_key in seen_codes:
+                continue
+            seen_codes.add(dedup_key)
+            chosen_url = urljoin(page_url, raw_href) if raw_href else ""
+            if code.isdigit():
+                code_url = urljoin(page_url, f"/images/sub/{code}{ext}")
+                try:
+                    hr = client.head(code_url, headers={"Referer": page_url}, timeout=10.0)
+                    if hr.status_code < 400:
+                        chosen_url = code_url
+                except Exception:
+                    pass
+            if not chosen_url:
+                continue
+            candidates.append(
+                RegulationCandidate(
+                    org_name=source["org_name"],
+                    title=title,
+                    download_url=chosen_url,
+                    referer=page_url,
+                    date_str=date_str,
+                    preferred_ext=ext,
+                )
+            )
+    return _select_prioritized(
+        candidates,
+        source.get("priority_keywords", ["규약", "법제상벌위원회", "가맹단체", "규정"]),
+        max_files,
+    )
+
+
+def crawl_cnsports_org(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
+    """충청남도체육회 전용 어댑터: Accept: text/html로 HTML 수신 후 /home/contents/fileDownload/{idx}.do 수집."""
+    max_files = _resolve_max_files(source)
+    resp = client.get(
+        source["url"],
+        headers={"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"},
+        timeout=20.0,
+    )
+    resp.raise_for_status()
+    base_url = str(resp.url)
+    html = _decode_html(resp)
+    soup = BeautifulSoup(html, "html.parser")
+
+    candidates: list[RegulationCandidate] = []
+    seen_ids: set[str] = set()
+    fn_re = re.compile(r"fileDown\s*\(\s*['\"]?(\d+)['\"]?\s*\)", re.I)
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip().strip('\\"\'')
+        m = fn_re.search(href)
+        if not m:
+            continue
+        fid = m.group(1)
+        if fid in seen_ids:
+            continue
+        seen_ids.add(fid)
+        tr = a.find_parent("tr")
+        title = ""
+        if tr:
+            tds = tr.find_all("td")
+            if tds:
+                title = tds[0].get_text(" ", strip=True)
+        if not title:
+            title = f"충청남도체육회규정_{fid}"
+        candidates.append(
+            RegulationCandidate(
+                org_name=source["org_name"],
+                title=title,
+                download_url=urljoin(base_url, f"/home/contents/fileDownload/{fid}.do"),
+                referer=base_url,
+                date_str=extract_date_yyyymmdd(title),
+            )
+        )
+    return _select_prioritized(
+        candidates,
+        source.get("priority_keywords", ["정관", "스포츠공정위원회", "회원종목단체", "규정"]),
+        max_files,
+    )
+
+
+def crawl_jbpsa_org(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
+    """전북특별자치도장애인체육회 전용 어댑터: POST /menuRedirect.do -> 실제 규정 게시판 URL 추출."""
+    homepage = source.get("homepage") or source["url"]
+    menu_type = str(source.get("menu_type") or "sub")
+    menu_num = str(source.get("menu_number") or "32")
+    redirect_url = urljoin(homepage, f"/menuRedirect.do?type={menu_type}&numberStr={menu_num}")
+    resolved_url = source["url"]
+    try:
+        r = client.post(redirect_url, headers={"Referer": homepage, "X-Requested-With": "XMLHttpRequest"}, timeout=15.0)
+        if r.status_code < 400:
+            body = r.text.strip()
+            if body.startswith("OK|"):
+                body = body[3:].strip()
+            if body and not body.startswith("<"):
+                resolved_url = urljoin(homepage, body)
+    except Exception as exc:
+        logger.debug("jbpsa menuRedirect 실패: %s", exc)
+    sub_src = {**source, "url": resolved_url, "discover_from_homepage": False}
+    return crawl_regional_auto(sub_src, client)
+
+
+def crawl_gnsports_org(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
+    """경상남도체육회 전용 어댑터: gfn_Download 정적 행 + 0060/0070 인라인 JS 배열 파싱 -> POST /home/download.do."""
+    max_files = _resolve_max_files(source)
+    urls = [source["url"], *list(source.get("extra_urls") or [])]
+    dl_re = re.compile(
+        r"""gfn_Download\s*\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']\s*\)""",
+        re.I,
+    )
+    js_row_re = re.compile(
+        r"""'subject'\s*:\s*'([^']+)'[\s\S]{0,600}?'fileDir'\s*:\s*'([^']+)'[\s\S]{0,200}?'fileSystemName'\s*:\s*'([^']+)'[\s\S]{0,400}?'tIdx'\s*:\s*'([^']+)'""",
+    )
+    candidates: list[RegulationCandidate] = []
+    seen: set[tuple[str, str]] = set()
+    for page_url in urls:
+        try:
+            resp = client.get(page_url, timeout=20.0)
+            if resp.status_code >= 400:
+                continue
+            base_url = str(resp.url)
+            html = _decode_html(resp)
+            soup = BeautifulSoup(html, "html.parser")
+            dl_url = urljoin(base_url, "/home/download.do")
+            for a in soup.find_all("a", onclick=True):
+                m = dl_re.search(a.get("onclick") or "")
+                if not m:
+                    continue
+                bd_id, t_idx, file_dir, file_sys = (x.strip() for x in m.groups())
+                if (t_idx, file_sys) in seen or "+" in t_idx:
+                    continue
+                seen.add((t_idx, file_sys))
+                tr = a.find_parent("tr")
+                title = ""
+                if tr:
+                    tds = tr.find_all("td")
+                    if tds:
+                        title = tds[0].get_text(" ", strip=True)
+                if not title:
+                    title = Path(file_sys).stem
+                candidates.append(
+                    RegulationCandidate(
+                        org_name=source["org_name"],
+                        title=title,
+                        download_url=dl_url,
+                        referer=base_url,
+                        date_str=extract_date_yyyymmdd(title),
+                        post_data={
+                            "BD_ID": bd_id,
+                            "T_IDX": t_idx,
+                            "FILE_DIR": file_dir,
+                            "FILE_SYSTEM_NAME": file_sys,
+                        },
+                    )
+                )
+            for m in js_row_re.finditer(html):
+                subj, file_dir, file_sys, t_idx = (x.strip() for x in m.groups())
+                if (t_idx, file_sys) in seen:
+                    continue
+                seen.add((t_idx, file_sys))
+                candidates.append(
+                    RegulationCandidate(
+                        org_name=source["org_name"],
+                        title=subj,
+                        download_url=dl_url,
+                        referer=base_url,
+                        date_str=extract_date_yyyymmdd(subj),
+                        post_data={
+                            "BD_ID": "RULE",
+                            "T_IDX": t_idx,
+                            "FILE_DIR": file_dir,
+                            "FILE_SYSTEM_NAME": file_sys,
+                        },
+                    )
+                )
+        except Exception as exc:
+            logger.debug("gnsports 수집 실패 (%s): %s", page_url, exc)
+    return _select_prioritized(
+        candidates,
+        source.get("priority_keywords", ["정관", "스포츠공정위원회", "회원종목단체", "규정"]),
+        max_files,
+    )
+
+
 ADAPTERS = {
     "sports_or_kr": crawl_sports_or_kr,
     "kumdo_org": crawl_kumdo_org,
@@ -1862,6 +2314,12 @@ ADAPTERS = {
     "curling_api": crawl_curling_api,
     "kta_org": crawl_kta_org,
     "playwright_board": crawl_playwright_board,
+    "regional_auto": crawl_regional_auto,
+    "jnsports_org": crawl_jnsports_org,
+    "spsa_org": crawl_spsa_org,
+    "cnsports_org": crawl_cnsports_org,
+    "jbpsa_org": crawl_jbpsa_org,
+    "gnsports_org": crawl_gnsports_org,
 }
 
 
@@ -2096,11 +2554,17 @@ def download_candidate(
         )
 
 
-def _resolve_source_tls_verify(source: dict[str, Any]) -> bool:
-    """소스별 TLS 인증서 검증 여부를 반환합니다 (기본 True, 명시적 verify_tls=False만 예외)."""
-    if "verify_tls" in source:
-        return bool(source["verify_tls"])
-    return True
+def _resolve_source_tls_verify(source: dict[str, Any]) -> bool | ssl.SSLContext:
+    """소스별 TLS 인증서 검증 설정을 반환합니다 (verify_tls=False 또는 legacy_ssl=True 예외 지원)."""
+    verify_flag = bool(source["verify_tls"]) if "verify_tls" in source else True
+    if source.get("legacy_ssl"):
+        ctx = ssl.create_default_context()
+        ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
+        if not verify_flag:
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+        return ctx
+    return verify_flag
 
 
 def _crawl_single_source(
@@ -2164,11 +2628,16 @@ def run_crawler(
     raw_docs_dir: Path = RAW_DOCS_DIR,
     state_path: Path = STATE_PATH,
     max_workers: int = 8,
+    include_regional: bool = True,
 ) -> list[CrawlResult]:
     config = json.loads(sources_path.read_text(encoding="utf-8"))
+    all_sources = list(config.get("sources", []))
+    if include_regional and sources_path == SOURCES_PATH and REGIONAL_SOURCES_PATH.exists():
+        reg_cfg = json.loads(REGIONAL_SOURCES_PATH.read_text(encoding="utf-8"))
+        all_sources.extend(reg_cfg.get("sources", []))
     state = load_state(state_path)
     state_lock = threading.Lock()
-    enabled_sources = [s for s in config.get("sources", []) if s.get("enabled", True)]
+    enabled_sources = [s for s in all_sources if s.get("enabled", True)]
     results: list[CrawlResult] = []
 
     if max_workers > 1 and len(enabled_sources) > 1:

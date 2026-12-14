@@ -56,6 +56,51 @@ _FALSE_JEONGGWAN_RE = re.compile(r"(?<![검조공지산인판확측행])정관(?
 # 서버 전용 다음 호출 안내 접두어 (외부 데이터에서는 무력화함)
 HINT_PREFIX = ">>> 다음:"
 
+# 시·도체육회 17개 및 시·도장애인체육회 17개 정식 명칭 집합
+REGIONAL_SPORTS_COUNCILS: frozenset[str] = frozenset(
+    {
+        "서울특별시체육회",
+        "부산광역시체육회",
+        "대구광역시체육회",
+        "인천광역시체육회",
+        "광주광역시체육회",
+        "대전광역시체육회",
+        "울산광역시체육회",
+        "세종특별자치시체육회",
+        "경기도체육회",
+        "강원특별자치도체육회",
+        "충청북도체육회",
+        "충청남도체육회",
+        "전북특별자치도체육회",
+        "전라남도체육회",
+        "경상북도체육회",
+        "경상남도체육회",
+        "제주특별자치도체육회",
+    }
+)
+
+REGIONAL_PARA_COUNCILS: frozenset[str] = frozenset(
+    {
+        "서울특별시장애인체육회",
+        "부산광역시장애인체육회",
+        "대구광역시장애인체육회",
+        "인천광역시장애인체육회",
+        "광주광역시장애인체육회",
+        "대전광역시장애인체육회",
+        "울산광역시장애인체육회",
+        "세종특별자치시장애인체육회",
+        "경기도장애인체육회",
+        "강원특별자치도장애인체육회",
+        "충청북도장애인체육회",
+        "충청남도장애인체육회",
+        "전북특별자치도장애인체육회",
+        "전라남도장애인체육회",
+        "경상북도장애인체육회",
+        "경상남도장애인체육회",
+        "제주특별자치도장애인체육회",
+    }
+)
+
 # 단체명 약칭·영문 약어 사전 (0건 시 자동 재시도 및 정규화용)
 ORG_ALIASES: dict[str, str] = {
     "체육회": "대한체육회",
@@ -295,6 +340,67 @@ ORG_ALIASES: dict[str, str] = {
     "isa": "국제서핑협회(ISA)",
     "국제서핑협회": "국제서핑협회(ISA)",
     "서핑": "국제서핑협회(ISA)",
+    # 시·도체육회(17개) 약칭
+    "서울시체육회": "서울특별시체육회",
+    "서울체육회": "서울특별시체육회",
+    "부산시체육회": "부산광역시체육회",
+    "부산체육회": "부산광역시체육회",
+    "대구시체육회": "대구광역시체육회",
+    "대구체육회": "대구광역시체육회",
+    "인천시체육회": "인천광역시체육회",
+    "인천체육회": "인천광역시체육회",
+    "광주시체육회": "광주광역시체육회",
+    "광주체육회": "광주광역시체육회",
+    "대전시체육회": "대전광역시체육회",
+    "대전체육회": "대전광역시체육회",
+    "울산시체육회": "울산광역시체육회",
+    "울산체육회": "울산광역시체육회",
+    "세종시체육회": "세종특별자치시체육회",
+    "세종체육회": "세종특별자치시체육회",
+    "경기체육회": "경기도체육회",
+    "강원도체육회": "강원특별자치도체육회",
+    "강원체육회": "강원특별자치도체육회",
+    "충북체육회": "충청북도체육회",
+    "충남체육회": "충청남도체육회",
+    "전라북도체육회": "전북특별자치도체육회",
+    "전북도체육회": "전북특별자치도체육회",
+    "전북체육회": "전북특별자치도체육회",
+    "전남체육회": "전라남도체육회",
+    "경북체육회": "경상북도체육회",
+    "경남체육회": "경상남도체육회",
+    "제주도체육회": "제주특별자치도체육회",
+    "제주체육회": "제주특별자치도체육회",
+    # 시·도장애인체육회(17개) 약칭
+    "서울시장애인체육회": "서울특별시장애인체육회",
+    "서울장애인체육회": "서울특별시장애인체육회",
+    "spsa": "서울특별시장애인체육회",
+    "부산시장애인체육회": "부산광역시장애인체육회",
+    "부산장애인체육회": "부산광역시장애인체육회",
+    "대구시장애인체육회": "대구광역시장애인체육회",
+    "대구장애인체육회": "대구광역시장애인체육회",
+    "인천시장애인체육회": "인천광역시장애인체육회",
+    "인천장애인체육회": "인천광역시장애인체육회",
+    "광주시장애인체육회": "광주광역시장애인체육회",
+    "광주장애인체육회": "광주광역시장애인체육회",
+    "대전시장애인체육회": "대전광역시장애인체육회",
+    "대전장애인체육회": "대전광역시장애인체육회",
+    "울산시장애인체육회": "울산광역시장애인체육회",
+    "울산장애인체육회": "울산광역시장애인체육회",
+    "세종시장애인체육회": "세종특별자치시장애인체육회",
+    "세종장애인체육회": "세종특별자치시장애인체육회",
+    "경기장애인체육회": "경기도장애인체육회",
+    "강원도장애인체육회": "강원특별자치도장애인체육회",
+    "강원장애인체육회": "강원특별자치도장애인체육회",
+    "충북장애인체육회": "충청북도장애인체육회",
+    "충남장애인체육회": "충청남도장애인체육회",
+    "전라북도장애인체육회": "전북특별자치도장애인체육회",
+    "전북도장애인체육회": "전북특별자치도장애인체육회",
+    "전북장애인체육회": "전북특별자치도장애인체육회",
+    "전남장애인체육회": "전라남도장애인체육회",
+    "경북장애인체육회": "경상북도장애인체육회",
+    "경남장애인체육회": "경상남도장애인체육회",
+    "제주도장애인체육회": "제주특별자치도장애인체육회",
+    "제주장애인체육회": "제주특별자치도장애인체육회",
 }
 
 # 규정명 약칭 사전
@@ -1119,13 +1225,30 @@ def svc_list_available_regulations(
             def _is_kpc_org(name: str) -> bool:
                 return name.startswith("대한장애인") or name in {"한국농아인스포츠연맹", "한국시각장애인스포츠연맹"}
 
-            domestic = [r for r in org_rows if r["intl_cnt"] < r["cnt"] and not _is_kpc_org(r["org_name"])]
+            regional_sports = [
+                r for r in org_rows if r["intl_cnt"] < r["cnt"] and r["org_name"] in REGIONAL_SPORTS_COUNCILS
+            ]
+            regional_para = [
+                r for r in org_rows if r["intl_cnt"] < r["cnt"] and r["org_name"] in REGIONAL_PARA_COUNCILS
+            ]
+            domestic = [
+                r
+                for r in org_rows
+                if r["intl_cnt"] < r["cnt"]
+                and not _is_kpc_org(r["org_name"])
+                and r["org_name"] not in REGIONAL_SPORTS_COUNCILS
+                and r["org_name"] not in REGIONAL_PARA_COUNCILS
+            ]
             para_orgs = [r for r in org_rows if r["intl_cnt"] < r["cnt"] and _is_kpc_org(r["org_name"])]
             intl = [r for r in org_rows if r["intl_cnt"] == r["cnt"]]
             total_regs = sum(r["cnt"] for r in org_rows)
             group_parts = [f"국내 {len(domestic)}"]
+            if regional_sports:
+                group_parts.append(f"시·도체육회 {len(regional_sports)}")
             if para_orgs:
                 group_parts.append(f"장애인체육 {len(para_orgs)}")
+            if regional_para:
+                group_parts.append(f"시·도장애인체육회 {len(regional_para)}")
             group_parts.append(f"국제 {len(intl)}")
             lines = [
                 f"총 {len(org_rows)}개 단체({'·'.join(group_parts)}), {total_regs}건의 규정이 등록되어 있습니다"
@@ -1135,9 +1258,15 @@ def svc_list_available_regulations(
             if domestic:
                 lines.append("## 국내 체육단체")
                 lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in domestic))
+            if regional_sports:
+                lines.append("\n## 시·도체육회")
+                lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in regional_sports))
             if para_orgs:
                 lines.append("\n## 국내 장애인체육단체")
                 lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in para_orgs))
+            if regional_para:
+                lines.append("\n## 시·도장애인체육회")
+                lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in regional_para))
             if intl:
                 lines.append("\n## 국제연맹(IF)")
                 lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in intl))

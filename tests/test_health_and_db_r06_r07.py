@@ -125,6 +125,10 @@ def test_r06_ensure_db_ready_rejects_missing_schema_and_min_regs(tmp_path: Path,
     empty_gz = tmp_path / "empty.db.gz"
     with open(empty_db, "rb") as fin, gzip.open(empty_gz, "wb") as fout:
         fout.write(fin.read())
+    (tmp_path / "empty.db.gz.sha256").write_text(
+        f"{hashlib.sha256(empty_gz.read_bytes()).hexdigest()}  empty.db.gz\n",
+        encoding="utf-8",
+    )
 
     target1 = tmp_path / "case1" / "sports_rules.db"
     monkeypatch.setenv("SPORTS_RULES_DB_PATH", str(target1))
@@ -138,6 +142,10 @@ def test_r06_ensure_db_ready_rejects_missing_schema_and_min_regs(tmp_path: Path,
     small_gz = tmp_path / "small.db.gz"
     with open(valid_db, "rb") as fin, gzip.open(small_gz, "wb") as fout:
         fout.write(fin.read())
+    (tmp_path / "small.db.gz.sha256").write_text(
+        f"{hashlib.sha256(small_gz.read_bytes()).hexdigest()}  small.db.gz\n",
+        encoding="utf-8",
+    )
     target2 = tmp_path / "case2" / "sports_rules.db"
     monkeypatch.setenv("SPORTS_RULES_DB_PATH", str(target2))
     monkeypatch.setenv("SPORTS_RULES_DB_URL", small_gz.as_uri())

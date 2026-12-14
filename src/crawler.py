@@ -2227,9 +2227,19 @@ def collect_failed_fallback_targets(
     for item in (kpc_results or []):
         if item.get("status") in ("failed", "error"):
             fn = str(item.get("file") or item.get("filename") or "").strip()
-            if fn and fn not in seen_files:
-                seen_files.add(fn)
-                failed_files.append(fn)
+            if fn:
+                if fn not in seen_files:
+                    seen_files.add(fn)
+                    failed_files.append(fn)
+                continue
+            sk = str(item.get("state_key") or "").strip()
+            prev = files_map.get(sk) if sk else None
+            if prev and prev.get("saved_filename"):
+                for saved_fn in str(prev["saved_filename"]).split(", "):
+                    fn_clean = saved_fn.strip()
+                    if fn_clean and fn_clean not in seen_files:
+                        seen_files.add(fn_clean)
+                        failed_files.append(fn_clean)
 
     return failed_files, failed_orgs
 

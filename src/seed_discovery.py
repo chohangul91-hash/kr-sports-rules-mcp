@@ -60,7 +60,7 @@ class DiscoveredOrg:
 
 def fetch_member_organizations(url: str = STAT_ORG_URL, timeout: float = 20.0) -> list[DiscoveredOrg]:
     """on.sports.or.kr/stat/statorg.do에서 전체 회원종목단체명과 홈페이지 URL을 추출합니다."""
-    resp = httpx.get(url, headers=DEFAULT_HEADERS, follow_redirects=True, timeout=timeout, verify=False)
+    resp = httpx.get(url, headers=DEFAULT_HEADERS, follow_redirects=True, timeout=timeout, verify=True)
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
 
@@ -159,7 +159,7 @@ async def probe_all_organizations(
     timeout: float = 10.0,
 ) -> list[DiscoveredOrg]:
     sem = asyncio.Semaphore(concurrency)
-    async with httpx.AsyncClient(headers=DEFAULT_HEADERS, follow_redirects=True, verify=False) as client:
+    async with httpx.AsyncClient(headers=DEFAULT_HEADERS, follow_redirects=True, verify=True) as client:
         tasks = [_probe_single_org(sem, client, org, timeout=timeout) for org in orgs]
         return await asyncio.gather(*tasks)
 

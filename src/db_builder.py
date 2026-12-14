@@ -147,6 +147,12 @@ SCHEMA_SQL = """
 DROP TABLE IF EXISTS articles_fts;
 DROP TABLE IF EXISTS articles;
 DROP TABLE IF EXISTS regulations;
+DROP TABLE IF EXISTS db_meta;
+
+CREATE TABLE db_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 
 CREATE TABLE regulations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -293,11 +299,39 @@ def recover_doc_meta(
 RE_SOURCE_DOC_KEY = re.compile(r"^([^_]+)_(.+?)_\d{8}(?:_[0-9a-fA-F]{5,12})?\.[^.]+$")
 
 
-def _copy_fallback_regulation(conn: sqlite3.Connection, fb: sqlite3.Connection, reg: sqlite3.Row) -> bool:
+def _fallback_checked_date(fallback_db_path: Path) -> str:
+    """폴백 DB 파일의 마지막 수정 시각(KST YYYY-MM-DD)을 반환합니다."""
+    try:
+        mtime = fallback_db_path.stat().st_mtime
+        return datetime.fromtimestamp(mtime, tz=KST).strftime("%Y-%m-%d")
+    except OSError:
+        return datetime.now(KST).strftime("%Y-%m-%d")
+
+
+def _with_fallback_notice(existing_warning: str, checked_date: str) -> str:
+    """폴백으로 보존된 규정에 이전 자료 안내 문구를 덧붙입니다."""
+    notice = f"이전 자료(마지막 확인: {checked_date}) — 최근 수집 실패로 기존 DB 자료를 유지했습니다."
+    base = (existing_warning or "").strip()
+    if not base:
+        return notice
+    if "이전 자료(마지막 확인:" in base:
+        return base
+    return f"{base} / {notice}"
+
+
+def _copy_fallback_regulation(
+    conn: sqlite3.Connection,
+    fb: sqlite3.Connection,
+    reg: sqlite3.Row,
+    checked_date: str | None = None,
+) -> bool:
     """기존 DB의 규정 1건과 조항을 신규 DB로 복사합니다. 같은 원본 파일이 이미 있으면 건너뜁니다."""
     reg_data = {k: reg[k] for k in reg.keys() if k != "id"}
     reg_data["is_latest"] = 0
-    reg_data.setdefault("legacy_warning", "")
+    warn_val = str(reg_data.get("legacy_warning") or "")
+    if checked_date:
+        warn_val = _with_fallback_notice(warn_val, checked_date)
+    reg_data["legacy_warning"] = warn_val
     cols = list(reg_data)
     cur = conn.execute(
         f"INSERT OR IGNORE INTO regulations ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
@@ -308,8 +342,7 @@ def _copy_fallback_regulation(conn: sqlite3.Connection, fb: sqlite3.Connection, 
     new_reg_id = cur.lastrowid
     for art in fb.execute("SELECT * FROM articles WHERE regulation_id = ? ORDER BY id ASC", [reg["id"]]):
         art_data = {k: art[k] for k in art.keys() if k != "id"}
-        art_data.update(regulation_id=new_reg_id, is_latest=0, evidence_id="")
-        art_data.setdefault("legacy_warning", reg_data["legacy_warning"])
+        art_data.update(regulation_id=new_reg_id, is_latest=0, evidence_id="", legacy_warning=warn_val)
         art_cols = list(art_data)
         conn.execute(
             f"INSERT INTO articles ({', '.join(art_cols)}) VALUES ({', '.join('?' * len(art_cols))})",
@@ -334,6 +367,7 @@ def _merge_missing_orgs_from_fallback(
     current_orgs = {
         r[0] for r in conn.execute("SELECT DISTINCT org_name FROM regulations").fetchall()
     }
+    checked_date = _fallback_checked_date(fallback_db_path)
     fb = _open_fallback(fallback_db_path)
     preserved_orgs: list[str] = []
     try:
@@ -341,7 +375,7 @@ def _merge_missing_orgs_from_fallback(
             org = reg["org_name"]
             if org in current_orgs:
                 continue
-            if _copy_fallback_regulation(conn, fb, reg) and org not in preserved_orgs:
+            if _copy_fallback_regulation(conn, fb, reg, checked_date=checked_date) and org not in preserved_orgs:
                 preserved_orgs.append(org)
     finally:
         fb.close()
@@ -379,6 +413,7 @@ def _merge_failed_regulations_from_fallback(
     existing_docs = {
         (r[0], r[1]) for r in conn.execute("SELECT DISTINCT org_name, doc_type FROM regulations").fetchall()
     }
+    checked_date = _fallback_checked_date(fallback_db_path)
     fb = _open_fallback(fallback_db_path)
     preserved: list[str] = []
     try:
@@ -397,7 +432,7 @@ def _merge_failed_regulations_from_fallback(
                 continue
             if source_file in empty_ids:
                 conn.execute("DELETE FROM regulations WHERE id = ?", [empty_ids[source_file]])
-            if _copy_fallback_regulation(conn, fb, reg):
+            if _copy_fallback_regulation(conn, fb, reg, checked_date=checked_date):
                 preserved.append(source_file)
     finally:
         fb.close()
@@ -635,6 +670,22 @@ def build_database(
         # 모든 규정(폴백 복사 포함) 적재 완료 후 evidence_id 일괄 부여 및 유일성 검증
         _assign_evidence_ids(conn)
 
+        # 내용 기반 결정론적 db_version 계산 및 db_meta 저장 (R07)
+        h_ver = hashlib.sha256()
+        for row in conn.execute(
+            "SELECT org_name, doc_type, effective_date, is_latest, legacy_warning FROM regulations ORDER BY org_name, doc_type, effective_date, id"
+        ):
+            h_ver.update(("\x1f".join(str(x) for x in row) + "\n").encode("utf-8"))
+        for row in conn.execute(
+            "SELECT evidence_id, is_latest FROM articles ORDER BY evidence_id ASC"
+        ):
+            h_ver.update(f"{row[0]}:{row[1]}\n".encode("utf-8"))
+        db_version = h_ver.hexdigest()[:16]
+        conn.execute(
+            "INSERT OR REPLACE INTO db_meta (key, value) VALUES ('db_version', ?)",
+            [db_version],
+        )
+
         # FTS5 인덱스 구축
         conn.execute("INSERT INTO articles_fts(articles_fts) VALUES('rebuild');")
         conn.commit()
@@ -647,6 +698,7 @@ def build_database(
         ).fetchall()
         summary = {
             "db_path": str(db_path),
+            "db_version": db_version,
             "regulations_count": final_regs,
             "latest_regulations_count": latest_count,
             "chunks_count": final_chunks,

@@ -27,13 +27,28 @@ def _extract_data_block(text: str) -> str:
     return m.group(1) if m else ""
 
 
-def test_r11_ksoc_list_pagination_50_50_41() -> None:
-    """대한체육회 최신 규정 141건을 limit=50 + cursor로 50+50+41건 빠짐없이 이어 읽어야 한다."""
+def _expected_page_sizes(total: int, page_size: int) -> list[int]:
+    if total <= 0:
+        return []
+    full_pages, rem = divmod(total, page_size)
+    return [page_size] * full_pages + ([rem] if rem else [])
+
+
+def test_r11_ksoc_list_pagination_dynamic() -> None:
+    """대한체육회 최신 규정을 DB 실제 건수 기준으로 limit=50 + cursor로 빠짐없이 이어 읽어야 한다."""
+    conn = sqlite3.connect(str(DB_PATH))
+    total = conn.execute(
+        "SELECT COUNT(*) FROM regulations WHERE org_name='대한체육회' AND is_latest=1"
+    ).fetchone()[0]
+    conn.close()
+    assert total > 50, f"대한체육회 최신 규정이 50건 초과여야 합니다 (실제 {total})"
+
     pages_counts: list[int] = []
     seen_lines: list[str] = []
     cursor: str | None = None
+    max_pages = (total // 50) + 3
 
-    for _ in range(5):
+    for _ in range(max_pages):
         res = list_available_regulations(org_name="대한체육회", limit=50, cursor=cursor)
         assert res.is_error is False
         txt = _text(res)
@@ -44,8 +59,62 @@ def test_r11_ksoc_list_pagination_50_50_41() -> None:
         if not cursor:
             break
 
-    assert pages_counts == [50, 50, 41], f"예상 [50, 50, 41], 실제 {pages_counts}"
-    assert len(set(seen_lines)) == 141
+    expected = _expected_page_sizes(total, 50)
+    assert pages_counts == expected, f"예상 {expected}, 실제 {pages_counts}"
+    assert len(set(seen_lines)) == total
+
+
+def test_r11_ksoc_list_pagination_count_delta(tmp_path: Path) -> None:
+    """대한체육회 최신 규정 수가 ±1건 변동해도 동적 페이지네이션이 정확히 동작해야 한다 (R05)."""
+    for delta in (1, -1):
+        sub = tmp_path / f"delta_{delta:+d}"
+        sub.mkdir()
+        db_copy = sub / "rules.db"
+        import shutil
+
+        shutil.copy2(DB_PATH, db_copy)
+        conn = sqlite3.connect(str(db_copy))
+        base_cnt = conn.execute(
+            "SELECT COUNT(*) FROM regulations WHERE org_name='대한체육회' AND is_latest=1"
+        ).fetchone()[0]
+        if delta > 0:
+            conn.execute(
+                """
+                INSERT INTO regulations (
+                    org_name, doc_type, effective_date, source_file, file_format,
+                    article_count, annex_count, category, is_latest, legacy_warning
+                ) VALUES ('대한체육회', '테스트임시규정_R05', '20260101', 'test_r05.pdf', '.pdf', 1, 0, 'admin', 1, '')
+                """
+            )
+        else:
+            row_id = conn.execute(
+                "SELECT id FROM regulations WHERE org_name='대한체육회' AND is_latest=1 LIMIT 1"
+            ).fetchone()[0]
+            conn.execute("DELETE FROM regulations WHERE id = ?", (row_id,))
+        conn.commit()
+        target_cnt = conn.execute(
+            "SELECT COUNT(*) FROM regulations WHERE org_name='대한체육회' AND is_latest=1"
+        ).fetchone()[0]
+        conn.close()
+        assert target_cnt == base_cnt + delta
+
+        pages_counts: list[int] = []
+        seen_lines: list[str] = []
+        cursor: str | None = None
+        for _ in range((target_cnt // 50) + 3):
+            res = svc_list_available_regulations(
+                org_name="대한체육회", limit=50, cursor=cursor, db_path=db_copy
+            )
+            assert res.is_error is False
+            item_lines = [ln for ln in res.text.splitlines() if ln.startswith("- [")]
+            pages_counts.append(len(item_lines))
+            seen_lines.extend(item_lines)
+            cursor = _extract_cursor(res.text)
+            if not cursor:
+                break
+
+        assert pages_counts == _expected_page_sizes(target_cnt, 50)
+        assert len(set(seen_lines)) == target_cnt
 
 
 def test_r11_taekwondo_article16_full_reconstruction_via_cursor() -> None:
@@ -116,9 +185,29 @@ def test_r11_stale_cursor_rejected_when_db_changes(tmp_path: Path) -> None:
     cur = _extract_cursor(page1.text)
     assert cur is not None
 
-    # DB 파일 갱신 시뮬레이션 (mtime 변경)
-    st = db_file.stat()
-    os.utime(db_file, ns=(st.st_atime_ns, st.st_mtime_ns + 2_000_000_000))
+    # DB 내용 갱신 시뮬레이션 (규정 추가 후 재구축)
+    extra_doc = {
+        "org_name": "테스트협회",
+        "doc_type": "규정_신규",
+        "effective_date": "20260201",
+        "source_file": "테스트협회_규정_신규_20260201.hwp",
+        "file_format": ".hwp",
+        "kordoc_converted": True,
+        "article_count": 1,
+        "annex_count": 0,
+        "chunks": [
+            {
+                "chunk_type": "article",
+                "article_num": "제1조",
+                "article_title": "목적",
+                "chapter": "",
+                "content": "제1조 신규 규정 본문",
+                "has_table": False,
+            }
+        ],
+    }
+    (parsed_dir / "d_new.json").write_text(json.dumps(extra_doc, ensure_ascii=False), encoding="utf-8")
+    build_database(parsed_json_dir=parsed_dir, db_path=db_file)
 
     page2 = svc_list_available_regulations(org_name="테스트협회", limit=2, cursor=cur, db_path=db_file)
     assert page2.is_error is True

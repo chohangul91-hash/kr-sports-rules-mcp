@@ -596,9 +596,15 @@ def test_ensure_db_ready_local_gz_and_remote_url(tmp_path: Path, monkeypatch) ->
     src_db = tmp_path / "seed.db"
     build_database(parsed_json_dir=seed_parsed, db_path=src_db)
 
+    import hashlib
+
     remote_gz = tmp_path / "remote_sports_rules.db.gz"
     with open(src_db, "rb") as f_in, gzip.open(remote_gz, "wb") as f_out:
         f_out.write(f_in.read())
+    (tmp_path / "remote_sports_rules.db.gz.sha256").write_text(
+        f"{hashlib.sha256(remote_gz.read_bytes()).hexdigest()}  remote_sports_rules.db.gz\n",
+        encoding="utf-8",
+    )
 
     # 1) 로컬 .gz 자동 해제
     local_dir = tmp_path / "local_case"
@@ -626,6 +632,10 @@ def test_ensure_db_ready_local_gz_and_remote_url(tmp_path: Path, monkeypatch) ->
     bad_gz = tmp_path / "bad.db.gz"
     with gzip.open(bad_gz, "wb") as f_out:
         f_out.write(b"<html>not a sqlite database</html>")
+    (tmp_path / "bad.db.gz.sha256").write_text(
+        f"{hashlib.sha256(bad_gz.read_bytes()).hexdigest()}  bad.db.gz\n",
+        encoding="utf-8",
+    )
     bad_db = tmp_path / "bad_case" / "sports_rules.db"
     monkeypatch.setenv("SPORTS_RULES_DB_PATH", str(bad_db))
     monkeypatch.setenv("SPORTS_RULES_DB_URL", bad_gz.as_uri())

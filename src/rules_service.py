@@ -409,7 +409,13 @@ def _has_current_edition(
     ref_date: str,
 ) -> bool:
     row = conn.execute(
-        "SELECT 1 FROM regulations WHERE org_name = ? AND doc_type = ? AND effective_date <= ? LIMIT 1",
+        """
+        SELECT 1 FROM regulations
+        WHERE org_name = ? AND doc_type = ?
+          AND effective_date != '00000000'
+          AND effective_date <= ?
+        LIMIT 1
+        """,
         [org_name, doc_type, ref_date],
     ).fetchone()
     return row is not None
@@ -419,6 +425,38 @@ def _future_warning_text(effective_date: str, has_current: bool) -> str:
     if not has_current:
         return f"시행일({effective_date}) 도래 전 시행 예정 규정입니다(현행본 미수록 — 현행 규정은 공식 사이트에서 확인하세요)."
     return f"시행일({effective_date}) 도래 전 시행 예정 규정입니다."
+
+
+def _latest_edition_date(
+    conn: sqlite3.Connection,
+    org_name: str,
+    doc_type: str,
+    latest_overrides: tuple[frozenset[int], frozenset[int]] | None,
+) -> str:
+    """동일 단체의 동일 규정 중 현재 최신 판본의 시행일을 반환합니다(없으면 빈 문자열)."""
+    lat_cond, lat_params = _latest_filter_sql("is_latest", "id", latest_overrides)
+    row = conn.execute(
+        f"""
+        SELECT effective_date FROM regulations
+        WHERE org_name = ? AND doc_type = ? AND {lat_cond}
+        ORDER BY effective_date DESC, id DESC
+        LIMIT 1
+        """,
+        [org_name, doc_type, *lat_params],
+    ).fetchone()
+    return str(row["effective_date"] or "") if row else ""
+
+
+def _superseded_warning_text(effective_date: str, latest_date: str = "") -> str:
+    if latest_date and latest_date != "00000000" and latest_date != effective_date:
+        return (
+            f"이 조항은 과거 판본(시행일: {effective_date})입니다. "
+            f"더 최신 판본(시행일: {latest_date})이 DB에 수록되어 있으니 현행 기준 확인 시 only_latest=True로 조회하세요."
+        )
+    return (
+        f"이 조항은 과거 판본(시행일: {effective_date})입니다. "
+        "현행 기준 확인 시 only_latest=True로 최신 판본을 조회하세요."
+    )
 
 
 def get_db_path() -> Path:
@@ -440,9 +478,12 @@ def _get_dynamic_latest_overrides(
     if cached is not None:
         return cached
 
+    reg_cols = {r[1] for r in conn.execute("PRAGMA table_info(regulations)").fetchall()}
+    art_cnt_expr = "COALESCE(r.article_count, 0) AS article_count" if "article_count" in reg_cols else "0 AS article_count"
     rows = conn.execute(
-        """
+        f"""
         SELECT r.id, r.org_name, r.doc_type, r.effective_date, r.is_latest,
+               {art_cnt_expr},
                EXISTS (SELECT 1 FROM articles a WHERE a.regulation_id = r.id) AS has_arts
         FROM regulations r
         JOIN (
@@ -465,8 +506,9 @@ def _get_dynamic_latest_overrides(
             items,
             key=lambda x: (
                 int(x["has_arts"]),
-                1 if str(x["effective_date"] or "") <= ref_date else 0,
+                1 if (str(x["effective_date"] or "") != "00000000" and str(x["effective_date"] or "") <= ref_date) else 0,
                 str(x["effective_date"] or ""),
+                int(x["article_count"]),
                 int(x["id"]),
             ),
         )
@@ -592,7 +634,7 @@ def _decode_cursor(
             retry_hint,
         )
     offset = data.get("o")
-    if not isinstance(offset, int) or offset < 0:
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
         return None, _error_result("INVALID_INPUT", "cursor 위치 정보가 올바르지 않습니다.", retry_hint)
     return data, None
 
@@ -760,8 +802,12 @@ def _resolve_org_alias(org_name: str | None) -> str | None:
     return ORG_ALIASES.get(key, cleaned)
 
 
+def _normalize_doc_raw(doc_type: str) -> str:
+    return re.sub(r"\s+", "", doc_type.strip())
+
+
 def _resolve_doc_alias(doc_type: str) -> str:
-    cleaned = re.sub(r"\s+", "", doc_type.strip())
+    cleaned = _normalize_doc_raw(doc_type)
     return DOC_ALIASES.get(cleaned, cleaned)
 
 
@@ -843,7 +889,7 @@ def _normalize_article_num(article_num: str) -> list[str]:
         else:
             candidates.extend(["[별표]", "별표"])
 
-    m_en = re.fullmatch(r"(law|article|rule|section)\s*(\d+(?:\.\d+)*)", raw, re.IGNORECASE)
+    m_en = re.fullmatch(r"(law|article|rule|section)\s*(\d+(?:[.:]\d+)*)", raw, re.IGNORECASE)
     if m_en:
         kw = m_en.group(1).capitalize()
         num = m_en.group(2)
@@ -1043,7 +1089,9 @@ def svc_list_available_regulations(
     ref_date = _today_kst_yyyymmdd(as_of)
     clamped_limit = max(1, min(int(limit), MAX_LIST_LIMIT))
     resolved_org = _resolve_org_alias(org_name)
-    resolved_kw = _resolve_doc_alias(keyword) if keyword and keyword.strip() else None
+    raw_kw = _normalize_doc_raw(keyword) if keyword and keyword.strip() else None
+    alias_kw = _resolve_doc_alias(keyword) if keyword and keyword.strip() else None
+    resolved_kw = raw_kw
     resolved_cat = _normalize_category(category)
     db_ver = _db_fingerprint(db_path)
     offset = 0
@@ -1065,8 +1113,8 @@ def svc_list_available_regulations(
         cur_mismatches: list[str] = []
         if resolved_org and resolved_org != cur_org:
             cur_mismatches.append(f"org_name(요청={resolved_org}, 커서={cur_org or '없음'})")
-        if resolved_kw and resolved_kw != cur_kw:
-            cur_mismatches.append(f"keyword(요청={resolved_kw}, 커서={cur_kw or '없음'})")
+        if raw_kw and raw_kw != cur_kw and alias_kw != cur_kw:
+            cur_mismatches.append(f"keyword(요청={raw_kw}, 커서={cur_kw or '없음'})")
         if resolved_cat and resolved_cat != cur_cat:
             cur_mismatches.append(f"category(요청={resolved_cat}, 커서={cur_cat or '없음'})")
         if only_latest is False and cur_lat is True:
@@ -1079,7 +1127,7 @@ def svc_list_available_regulations(
             )
         if not resolved_org and cur_org:
             resolved_org = cur_org
-        if not resolved_kw and cur_kw:
+        if cur_kw:
             resolved_kw = cur_kw
         if not resolved_cat and cur_cat:
             resolved_cat = cur_cat
@@ -1148,35 +1196,42 @@ def svc_list_available_regulations(
             )
             return ServiceResult(text="\n".join(lines), is_error=False)
 
-        # 2) 단체명·규정명 키워드·카테고리 필터 조회
-        where_clauses: list[str] = []
-        params: list[Any] = []
-        if only_latest:
-            lat_cond, lat_params = _latest_filter_sql("is_latest", "id", latest_overrides)
-            where_clauses.append(lat_cond)
-            params.extend(lat_params)
-        if resolved_org:
-            where_clauses.append("org_name LIKE ?")
-            params.append(f"%{resolved_org}%")
-        if resolved_kw:
-            where_clauses.append("REPLACE(doc_type, ' ', '') LIKE ?")
-            params.append(f"%{resolved_kw}%")
-        if resolved_cat:
-            where_clauses.append("category = ?")
-            params.append(resolved_cat)
-        where_sql = "WHERE " + " AND ".join(where_clauses)
+        # 2) 단체명·규정명 키워드·카테고리 필터 조회 (원본 키워드 우선, 0건 시에만 DOC_ALIASES 폴백)
+        def _query_list_rows(kw_val: str | None) -> tuple[int, list[sqlite3.Row]]:
+            where_clauses: list[str] = []
+            params: list[Any] = []
+            if only_latest:
+                lat_cond, lat_params = _latest_filter_sql("is_latest", "id", latest_overrides)
+                where_clauses.append(lat_cond)
+                params.extend(lat_params)
+            if resolved_org:
+                where_clauses.append("org_name LIKE ?")
+                params.append(f"%{resolved_org}%")
+            if kw_val:
+                where_clauses.append("REPLACE(doc_type, ' ', '') LIKE ?")
+                params.append(f"%{kw_val}%")
+            if resolved_cat:
+                where_clauses.append("category = ?")
+                params.append(resolved_cat)
+            where_sql = "WHERE " + " AND ".join(where_clauses)
+            cnt = conn.execute(f"SELECT COUNT(*) FROM regulations {where_sql}", params).fetchone()[0]
+            fetched = conn.execute(
+                f"""
+                SELECT id, org_name, doc_type, effective_date, category, article_count, annex_count, is_latest, legacy_warning
+                FROM regulations
+                {where_sql}
+                ORDER BY org_name ASC, doc_type ASC, effective_date DESC
+                LIMIT ? OFFSET ?
+                """,
+                [*params, clamped_limit, offset],
+            ).fetchall()
+            return cnt, fetched
 
-        total_matched = conn.execute(f"SELECT COUNT(*) FROM regulations {where_sql}", params).fetchone()[0]
-        rows = conn.execute(
-            f"""
-            SELECT id, org_name, doc_type, effective_date, category, article_count, annex_count, is_latest, legacy_warning
-            FROM regulations
-            {where_sql}
-            ORDER BY org_name ASC, doc_type ASC, effective_date DESC
-            LIMIT ? OFFSET ?
-            """,
-            [*params, clamped_limit, offset],
-        ).fetchall()
+        total_matched, rows = _query_list_rows(resolved_kw)
+        if not rows and offset == 0 and alias_kw and alias_kw != resolved_kw:
+            total_matched, rows = _query_list_rows(alias_kw)
+            if rows:
+                resolved_kw = alias_kw
 
         if not rows:
             if offset > 0 and total_matched > 0:
@@ -1331,7 +1386,8 @@ def svc_search_regulations(
     db_ver = _db_fingerprint(db_path)
 
     with _connect(db_path) as conn:
-        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date) if only_latest else None
+        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date)
+        search_overrides = latest_overrides if only_latest else None
         if org_input:
             org_status, org_resolved = _resolve_exact_org(conn, org_input)
             if org_status == "ambiguous":
@@ -1367,7 +1423,7 @@ def svc_search_regulations(
             only_latest=only_latest,
             limit=clamped_limit,
             exact_org=bool(resolved_org),
-            latest_overrides=latest_overrides,
+            latest_overrides=search_overrides,
         )
 
         # 0건 시 약칭/동의어 확장 및 한영 교차 검색 자동 재시도
@@ -1382,7 +1438,7 @@ def svc_search_regulations(
                     only_latest=only_latest,
                     limit=clamped_limit,
                     exact_org=bool(resolved_org),
-                    latest_overrides=latest_overrides,
+                    latest_overrides=search_overrides,
                 )
                 if rows:
                     retry_note = f" (자동 확장: '{effective_query}' -> '{expanded}')"
@@ -1399,7 +1455,7 @@ def svc_search_regulations(
                     only_latest=only_latest,
                     limit=clamped_limit,
                     exact_org=bool(resolved_org),
-                    latest_overrides=latest_overrides,
+                    latest_overrides=search_overrides,
                 )
                 if rows:
                     retry_note = f" (한영 교차 확장: '{effective_query}' -> '{en_expanded}')"
@@ -1419,21 +1475,26 @@ def svc_search_regulations(
                 "더 짧은 핵심 단어(예: '징계', '선발', '임원', 'foul', 'offside')로 search_regulations(query=...) 를 다시 호출하세요.",
             )
 
+        future_notes: dict[tuple[str, str, str], str] = {}
+        superseded_notes: dict[int, str] = {}
+        for r in rows:
+            if _is_future_effective_date(r["effective_date"], ref_date):
+                k = (r["org_name"], r["doc_type"], r["effective_date"])
+                if k not in future_notes:
+                    has_cur = _has_current_edition(conn, r["org_name"], r["doc_type"], ref_date)
+                    future_notes[k] = _future_warning_text(r["effective_date"], has_cur)
+            elif "regulation_id" in r.keys():
+                reg_id = int(r["regulation_id"])
+                if not _is_reg_latest(r["is_latest"], reg_id, latest_overrides):
+                    if reg_id not in superseded_notes:
+                        lat_date = _latest_edition_date(conn, r["org_name"], r["doc_type"], latest_overrides)
+                        superseded_notes[reg_id] = _superseded_warning_text(r["effective_date"], lat_date)
+
     scope_parts = []
     if resolved_org:
         scope_parts.append(f"단체: {resolved_org}")
     if resolved_cat:
         scope_parts.append(f"분류: {resolved_cat}")
-    ref_date = _today_kst_yyyymmdd(as_of)
-    future_notes: dict[tuple[str, str, str], str] = {}
-    if any(_is_future_effective_date(r["effective_date"], ref_date) for r in rows):
-        with _connect(db_path) as conn:
-            for r in rows:
-                if _is_future_effective_date(r["effective_date"], ref_date):
-                    k = (r["org_name"], r["doc_type"], r["effective_date"])
-                    if k not in future_notes:
-                        has_cur = _has_current_edition(conn, r["org_name"], r["doc_type"], ref_date)
-                        future_notes[k] = _future_warning_text(r["effective_date"], has_cur)
     scope = f" ({', '.join(scope_parts)})" if scope_parts else ""
     blocks = [f"검색어 '{effective_query}' 결과 {len(rows)}건{scope}{retry_note}:\n"]
     for idx, r in enumerate(rows, start=1):
@@ -1447,6 +1508,8 @@ def svc_search_regulations(
         fut_note = future_notes.get((r["org_name"], r["doc_type"], r["effective_date"]))
         if fut_note:
             warn_lines.append(f"[시행 예정] {fut_note}")
+        elif "regulation_id" in r.keys() and int(r["regulation_id"]) in superseded_notes:
+            warn_lines.append(f"[구버전] {superseded_notes[int(r['regulation_id'])]}")
         if legacy_warn:
             warn_lines.append(f"[구버전 주의] {legacy_warn}")
         warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
@@ -1512,17 +1575,19 @@ def _format_exact_article_rows(
     multi_header: str | None = None,
     ref_date: str | None = None,
     future_notes: dict[tuple[str, str, str], str] | None = None,
+    superseded_notes: dict[int, str] | None = None,
     char_offset: int | None = None,
     db_ver: str | None = None,
 ) -> ServiceResult:
     """확정된 1~3건의 조항 행을 출력 문자열로 조립합니다."""
     eff_ref = ref_date or _today_kst_yyyymmdd()
     fnotes = future_notes or {}
+    snotes = superseded_notes or {}
     parts: list[str] = []
     if multi_header:
         parts.append(multi_header)
     any_truncated = False
-    first_truncated_row: sqlite3.Row | None = None
+    truncated_rows: list[sqlite3.Row] = []
     next_page_hint: str | None = None
     for r in rows:
         title_part = f"({r['article_title']})" if r["article_title"] else ""
@@ -1557,8 +1622,7 @@ def _format_exact_article_rows(
             body_text, truncated = _truncate_article_smart(r["content"], around=around)
         if truncated:
             any_truncated = True
-            if first_truncated_row is None:
-                first_truncated_row = r
+            truncated_rows.append(r)
         wrapped = wrap_external_data(body_text)
         legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
         warn_lines: list[str] = []
@@ -1567,6 +1631,8 @@ def _format_exact_article_rows(
             warn_lines.append(f"[시행 예정] {fnotes[k]}")
         elif _is_future_effective_date(r["effective_date"], eff_ref):
             warn_lines.append(f"[시행 예정] {_future_warning_text(r['effective_date'], False)}")
+        elif "regulation_id" in r.keys() and int(r["regulation_id"]) in snotes:
+            warn_lines.append(f"[구버전] {snotes[int(r['regulation_id'])]}")
         if legacy_warn:
             warn_lines.append(f"[구버전 주의] {legacy_warn}")
         warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
@@ -1575,10 +1641,25 @@ def _format_exact_article_rows(
             f"{warn_prefix}{wrapped}{range_note}"
         )
 
-    target_row = first_truncated_row or rows[0]
+    target_row = truncated_rows[0] if truncated_rows else rows[0]
     if next_page_hint:
         parts.append(f"{HINT_PREFIX} {next_page_hint}")
     elif any_truncated:
+        if len(truncated_rows) > 1:
+            extra_items: list[str] = []
+            for tr in truncated_rows[1:]:
+                tr_ev = _row_evidence_id(tr)
+                tr_title = f"({tr['article_title']})" if tr["article_title"] else ""
+                if tr_ev:
+                    extra_items.append(
+                        f"{tr['article_num']}{tr_title}: get_exact_article(evidence_id={_q(tr_ev)}, full=True)"
+                    )
+                else:
+                    extra_items.append(f"{tr['article_num']}{tr_title}")
+            parts.append(
+                f"※ 본문이 생략된 항목이 총 {len(truncated_rows)}건입니다. 추가 생략 항목 전문 조회: "
+                + " / ".join(extra_items)
+            )
         next_call = _build_exact_hint_call(
             target_row,
             around=around,
@@ -1715,7 +1796,10 @@ def svc_get_exact_article(
             amb_mismatches: list[str] = []
             if org_clean and (_resolve_org_alias(org_clean) or org_clean) != (_resolve_org_alias(cur_org) or cur_org):
                 amb_mismatches.append(f"org_name(요청={org_clean}, 커서={cur_org})")
-            if doc_clean and _resolve_doc_alias(doc_clean) != _resolve_doc_alias(cur_doc):
+            if doc_clean and (
+                _normalize_doc_raw(doc_clean) != _normalize_doc_raw(cur_doc)
+                and _resolve_doc_alias(doc_clean) != _resolve_doc_alias(cur_doc)
+            ):
                 amb_mismatches.append(f"doc_type(요청={doc_clean}, 커서={cur_doc})")
             if num_clean and num_clean.lower() != cur_num.lower():
                 amb_mismatches.append(f"article_num(요청={num_clean}, 커서={cur_num})")
@@ -1764,16 +1848,20 @@ def svc_get_exact_article(
             'search_regulations(query="찾을내용") 로 먼저 단체명·규정명·조항번호 또는 evidence_id를 확인하세요.',
         )
 
-    def _validate_row_args(row: sqlite3.Row) -> list[str]:
+    def _validate_row_args(conn: sqlite3.Connection, row: sqlite3.Row) -> list[str]:
         mismatches: list[str] = []
         if org_clean:
-            resolved_org_chk = _resolve_org_alias(org_clean) or org_clean
-            if resolved_org_chk != row["org_name"] and resolved_org_chk not in row["org_name"]:
+            org_status_chk, org_resolved_chk = _resolve_exact_org(conn, org_clean)
+            if org_status_chk != "exact" or str(org_resolved_chk) != row["org_name"]:
                 mismatches.append(f"org_name(요청={org_clean}, 실제={row['org_name']})")
         if doc_clean:
-            resolved_doc_chk = _resolve_doc_alias(doc_clean)
+            raw_doc_chk = _normalize_doc_raw(doc_clean)
+            alias_doc_chk = _resolve_doc_alias(doc_clean)
             norm_actual_doc = re.sub(r"\s+", "", row["doc_type"])
-            if _match_doc_type_tier(resolved_doc_chk, norm_actual_doc) is None:
+            if (
+                _match_doc_type_tier(raw_doc_chk, norm_actual_doc) is None
+                and _match_doc_type_tier(alias_doc_chk, norm_actual_doc) is None
+            ):
                 mismatches.append(f"doc_type(요청={doc_clean}, 실제={row['doc_type']})")
         if num_clean:
             norm_cands_lower = {c.lower() for c in _normalize_article_num(num_clean)}
@@ -1781,8 +1869,27 @@ def svc_get_exact_article(
                 mismatches.append(f"article_num(요청={num_clean}, 실제={row['article_num']})")
         return mismatches
 
+    def _collect_superseded(
+        conn: sqlite3.Connection,
+        target_rows: list[sqlite3.Row],
+        overrides: tuple[frozenset[int], frozenset[int]] | None,
+    ) -> dict[int, str]:
+        notes: dict[int, str] = {}
+        for tr in target_rows:
+            if _is_future_effective_date(tr["effective_date"], ref_date):
+                continue
+            if "regulation_id" not in tr.keys():
+                continue
+            reg_id = int(tr["regulation_id"])
+            if not _is_reg_latest(tr["is_latest"], reg_id, overrides):
+                if reg_id not in notes:
+                    lat_date = _latest_edition_date(conn, tr["org_name"], tr["doc_type"], overrides)
+                    notes[reg_id] = _superseded_warning_text(tr["effective_date"], lat_date)
+        return notes
+
     with _connect(db_path) as conn:
         has_ev_col = _has_evidence_id_column(conn)
+        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date)
 
         # 경로 A: evidence_id 직접 조회
         if ev_clean:
@@ -1811,7 +1918,7 @@ def svc_get_exact_article(
                     )
 
                 # 함께 전달된 org_name / doc_type / article_num 일치 여부 검증
-                mismatches = _validate_row_args(row)
+                mismatches = _validate_row_args(conn, row)
                 if mismatches:
                     ev_call = _build_exact_hint_call(row, around=around, full=full, only_latest=False)
                     return _error_result(
@@ -1833,13 +1940,20 @@ def svc_get_exact_article(
                     fnotes[(row["org_name"], row["doc_type"], row["effective_date"])] = _future_warning_text(
                         row["effective_date"], has_cur
                     )
+                snotes = _collect_superseded(conn, [row], latest_overrides)
+                eff_latest = _is_reg_latest(
+                    row["is_latest"],
+                    int(row["regulation_id"]) if "regulation_id" in row.keys() else -1,
+                    latest_overrides,
+                )
                 return _format_exact_article_rows(
                     [row],
                     full=full,
                     around=around,
-                    only_latest=bool(row["is_latest"]),
+                    only_latest=eff_latest,
                     ref_date=ref_date,
                     future_notes=fnotes,
+                    superseded_notes=snotes,
                     char_offset=char_offset,
                     db_ver=db_ver,
                 )
@@ -1856,7 +1970,7 @@ def svc_get_exact_article(
                     "cursor가 가리키는 조항을 현재 DB에서 찾을 수 없습니다(자료 갱신으로 변경·삭제되었을 수 있습니다).",
                     'search_regulations(query="핵심키워드") 로 다시 검색해 조회하세요.',
                 )
-            mismatches = _validate_row_args(row)
+            mismatches = _validate_row_args(conn, row)
             if mismatches:
                 ev_call = _build_exact_hint_call(row, around=around, full=True, only_latest=False)
                 return _error_result(
@@ -1877,19 +1991,27 @@ def svc_get_exact_article(
                 fnotes_leg[(row["org_name"], row["doc_type"], row["effective_date"])] = _future_warning_text(
                     row["effective_date"], has_cur
                 )
+            snotes_leg = _collect_superseded(conn, [row], latest_overrides)
+            eff_latest_leg = _is_reg_latest(
+                row["is_latest"],
+                int(row["regulation_id"]) if "regulation_id" in row.keys() else -1,
+                latest_overrides,
+            )
             return _format_exact_article_rows(
                 [row],
                 full=True,
                 around=around,
-                only_latest=bool(row["is_latest"]),
+                only_latest=eff_latest_leg,
                 ref_date=ref_date,
                 future_notes=fnotes_leg,
+                superseded_notes=snotes_leg,
                 char_offset=char_offset,
                 db_ver=db_ver,
             )
 
         # 경로 B: 단체·규정·조항번호 조회
-        resolved_doc = _resolve_doc_alias(doc_clean)
+        raw_doc = _normalize_doc_raw(doc_clean)
+        alias_doc = _resolve_doc_alias(doc_clean)
         num_candidates = _normalize_article_num(num_clean)
         num_candidates_lower = list(dict.fromkeys(c.lower() for c in num_candidates))
 
@@ -1916,14 +2038,13 @@ def svc_get_exact_article(
 
         matched_orgs = [str(org_resolved)]
         org_ph = "?"
-        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date) if only_latest else None
         if only_latest:
             lat_cond, lat_params = _latest_filter_sql("is_latest", "id", latest_overrides)
             latest_sql = f"AND {lat_cond}"
         else:
             latest_sql, lat_params = "", []
 
-        # 2) 해당 단체 내에서 규정명 먼저 확정 (완전일치 > 접미일치 > 안전 부분일치)
+        # 2) 해당 단체 내에서 규정명 먼저 확정 (원본 규정명 우선 -> 0건일 때만 DOC_ALIASES 폴백)
         cand_regs = conn.execute(
             f"""
             SELECT id, org_name, doc_type, effective_date
@@ -1937,9 +2058,15 @@ def svc_get_exact_article(
         scored_regs: list[tuple[int, sqlite3.Row]] = []
         for reg in cand_regs:
             norm_doc = re.sub(r"\s+", "", reg["doc_type"])
-            tier = _match_doc_type_tier(resolved_doc, norm_doc)
+            tier = _match_doc_type_tier(raw_doc, norm_doc)
             if tier is not None:
                 scored_regs.append((tier, reg))
+        if not scored_regs and alias_doc != raw_doc:
+            for reg in cand_regs:
+                norm_doc = re.sub(r"\s+", "", reg["doc_type"])
+                tier = _match_doc_type_tier(alias_doc, norm_doc)
+                if tier is not None:
+                    scored_regs.append((tier, reg))
 
         if not scored_regs:
             exact_org = matched_orgs[0]
@@ -1989,15 +2116,14 @@ def svc_get_exact_article(
                 f'search_regulations(query="{num_clean}", org_name="{primary_reg["org_name"]}") 로 관련 조항을 검색하세요.',
             )
 
-    fnotes_b: dict[tuple[str, str, str], str] = {}
-    if any(_is_future_effective_date(r["effective_date"], ref_date) for r in rows):
-        with _connect(db_path) as conn2:
-            for r in rows:
-                if _is_future_effective_date(r["effective_date"], ref_date):
-                    k = (r["org_name"], r["doc_type"], r["effective_date"])
-                    if k not in fnotes_b:
-                        has_cur = _has_current_edition(conn2, r["org_name"], r["doc_type"], ref_date)
-                        fnotes_b[k] = _future_warning_text(r["effective_date"], has_cur)
+        fnotes_b: dict[tuple[str, str, str], str] = {}
+        for r in rows:
+            if _is_future_effective_date(r["effective_date"], ref_date):
+                k = (r["org_name"], r["doc_type"], r["effective_date"])
+                if k not in fnotes_b:
+                    has_cur = _has_current_edition(conn, r["org_name"], r["doc_type"], ref_date)
+                    fnotes_b[k] = _future_warning_text(r["effective_date"], has_cur)
+        snotes_b = _collect_superseded(conn, rows, latest_overrides)
 
     # 1건이면 그대로 본문 반환
     if len(rows) == 1:
@@ -2008,6 +2134,7 @@ def svc_get_exact_article(
             only_latest=only_latest,
             ref_date=ref_date,
             future_notes=fnotes_b,
+            superseded_notes=snotes_b,
             char_offset=char_offset,
             db_ver=db_ver,
         )
@@ -2024,6 +2151,7 @@ def svc_get_exact_article(
             multi_header=f"같은 판본 내 '{num_clean}' 일치 항목 총 {len(rows)}건:",
             ref_date=ref_date,
             future_notes=fnotes_b,
+            superseded_notes=snotes_b,
             char_offset=char_offset,
             db_ver=db_ver,
         )
@@ -2086,7 +2214,8 @@ def svc_compare_provisions(
     missing_entries: list[str] = []
 
     with _connect(db_path) as conn:
-        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date) if only_latest else None
+        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date)
+        search_overrides = latest_overrides if only_latest else None
         for raw_org in org_list:
             org_input = raw_org.strip()
             status, resolved = _resolve_exact_org(conn, org_input)
@@ -2117,7 +2246,7 @@ def svc_compare_provisions(
                 only_latest=only_latest,
                 limit=2,
                 exact_org=True,
-                latest_overrides=latest_overrides,
+                latest_overrides=search_overrides,
             )
             snippet_query = effective_topic
             if not rows:
@@ -2130,7 +2259,7 @@ def svc_compare_provisions(
                         only_latest=only_latest,
                         limit=2,
                         exact_org=True,
-                        latest_overrides=latest_overrides,
+                        latest_overrides=search_overrides,
                     )
                     if rows:
                         snippet_query = expanded
@@ -2144,7 +2273,7 @@ def svc_compare_provisions(
                         only_latest=only_latest,
                         limit=2,
                         exact_org=True,
-                        latest_overrides=latest_overrides,
+                        latest_overrides=search_overrides,
                     )
                     if rows:
                         snippet_query = en_expanded
@@ -2170,6 +2299,11 @@ def svc_compare_provisions(
                 if _is_future_effective_date(r["effective_date"], ref_date):
                     has_cur = _has_current_edition(conn, r["org_name"], r["doc_type"], ref_date)
                     warn_lines.append(f"[시행 예정] {_future_warning_text(r['effective_date'], has_cur)}")
+                elif "regulation_id" in r.keys():
+                    reg_id = int(r["regulation_id"])
+                    if not _is_reg_latest(r["is_latest"], reg_id, latest_overrides):
+                        lat_date = _latest_edition_date(conn, r["org_name"], r["doc_type"], latest_overrides)
+                        warn_lines.append(f"[구버전] {_superseded_warning_text(r['effective_date'], lat_date)}")
                 if legacy_warn:
                     warn_lines.append(f"[구버전 주의] {legacy_warn}")
                 warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""

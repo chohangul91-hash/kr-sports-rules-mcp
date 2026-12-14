@@ -660,8 +660,9 @@ def build_database(
                                PARTITION BY r.org_name, r.doc_type
                                ORDER BY
                                    CASE WHEN EXISTS (SELECT 1 FROM articles a WHERE a.regulation_id = r.id) THEN 1 ELSE 0 END DESC,
-                                   CASE WHEN r.effective_date <= ? THEN 1 ELSE 0 END DESC,
+                                   CASE WHEN r.effective_date != '00000000' AND r.effective_date <= ? THEN 1 ELSE 0 END DESC,
                                    r.effective_date DESC,
+                                   r.article_count DESC,
                                    r.id DESC
                            ) AS rn
                     FROM regulations r

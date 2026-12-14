@@ -4,8 +4,8 @@
 
 ## 적재 현황
 - 대상 단체: 국내 체육·반도핑 단체 69개 + 국내 장애인체육단체 21개 + 국제연맹·기구 59곳 (총 149개)
-- 적재 규정: 2,359건 (최신 규정 2,250건)
-- 총 청크: 87,044개 (조항 76,143개 · 별표 1,333개 · 표 포함 청크 3,930개)
+- 적재 규정: 2,359건 (최신 규정 2,249건)
+- 총 청크: 87,737개 (조항 76,827개 · 별표 1,326개 · 표 포함 청크 3,933개)
 
 ## 1. 로컬 HTTP 서버 실행 및 헬스체크
 
@@ -45,7 +45,7 @@ chmod +x deploy/run_local_server.sh
 
 ## 5. DB 무결성 검증 및 롤백 절차
 
-- `_ensure_db_ready()`는 `.gz` 압축 해제 전 `.sha256` 체크섬(존재 시 또는 `SPORTS_RULES_DB_SHA256` 지정 시)을 대조하고, 임시 파일에 대해 `PRAGMA quick_check`, 필수 테이블/컬럼(`regulations`, `articles`, `articles_fts`), FTS5 조회, 최소 규정 수(`SPORTS_RULES_MIN_REGS`, 기본 1)를 검증한 뒤 원자적으로 교체합니다.
+- `_ensure_db_ready()`는 `.gz` 압축 해제 전 `.sha256` 체크섬 검증을 기본 필수(`SPORTS_RULES_DB_REQUIRE_SHA256=true` 기본값, 로컬 우회 시에만 `false` 허용)로 수행하고, 임시 파일에 대해 `PRAGMA quick_check`, 필수 테이블/컬럼(`regulations`, `articles`, `articles_fts`), FTS5 조회, 최소 규정 수(`SPORTS_RULES_MIN_REGS`, 기본 1)를 검증한 뒤 원자적으로 교체합니다.
 - 주간 동기화 후 문제가 발견되면 `db-latest` 릴리즈에 함께 백업된 `sports_rules.previous.db.gz`로 되돌릴 수 있습니다:
   - 즉시 우회 배포: `SPORTS_RULES_DB_URL`을 `sports_rules.previous.db.gz` 릴리즈 자산 URL로 지정 후 재배포
   - `db-latest` 자산 복원: `sports_rules.previous.db.gz`를 내려받아 `sports_rules.db.gz` 및 `.sha256`을 생성해 `gh release upload db-latest ... --clobber`로 덮어쓰기

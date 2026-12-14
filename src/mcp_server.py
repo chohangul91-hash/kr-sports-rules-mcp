@@ -420,7 +420,7 @@ def _fetch_remote_sha256(db_url: str) -> str | None:
         with urllib.request.urlopen(req, timeout=30) as resp:
             return _parse_sha256_text(resp.read().decode("utf-8", errors="replace"))
     except (urllib.error.URLError, OSError):
-        if _env_bool("SPORTS_RULES_DB_REQUIRE_SHA256", False):
+        if _env_bool("SPORTS_RULES_DB_REQUIRE_SHA256", True):
             raise ValueError(f"SHA-256 체크섬 파일을 가져올 수 없습니다: {sha_url}")
         return None
 

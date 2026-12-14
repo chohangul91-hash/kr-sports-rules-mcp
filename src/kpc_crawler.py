@@ -132,7 +132,7 @@ def _collect_kpc_jobs(client: httpx.Client) -> list[KpcRuleJob]:
     def _fetch_org_rules(item: tuple[str, str]) -> list[KpcRuleJob]:
         grp_cd, org_name = item
         org_jobs: list[KpcRuleJob] = []
-        with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=20.0, verify=False) as sub_client:
+        with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=20.0, verify=True) as sub_client:
             for yr in KPC_PBLNT_YEARS:
                 try:
                     rp = sub_client.get(
@@ -291,7 +291,7 @@ def _save_kpc_doc(
 ) -> dict[str, Any]:
     state_key = job.portal_url
     try:
-        with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=25.0, verify=False) as client:
+        with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=25.0, verify=True) as client:
             body_bytes, effective_date, ext = _fetch_law_portal_doc(job, client)
 
         digest = sha256_bytes(body_bytes)
@@ -337,6 +337,7 @@ def _save_kpc_doc(
             "ext": ext,
             "size": len(body_bytes),
             "status": status,
+            "state_key": state_key,
         }
     except Exception as exc:
         logger.warning("KPC 수집 실패 (%s - %s): %s", job.org_name, job.title, exc)
@@ -348,6 +349,7 @@ def _save_kpc_doc(
             "size": 0,
             "status": "failed",
             "error": str(exc),
+            "state_key": state_key,
         }
 
 
@@ -361,7 +363,7 @@ def crawl_kpc_rules(
     state = load_state(state_path)
     state_lock = threading.Lock()
 
-    with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=25.0, verify=False) as client:
+    with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=25.0, verify=True) as client:
         jobs = _collect_kpc_jobs(client)
 
     logger.info("KPC 전체 수집 대상: %d건", len(jobs))

@@ -37,7 +37,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-13.2"
+PARSER_VERSION = "2026-12-14.1"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -416,6 +416,110 @@ def _find_title_page_headings(pages: list[Any]) -> dict[int, tuple[str, str]]:
     return headings
 
 
+def _words_to_lines(words: list[dict[str, Any]]) -> list[tuple[float, str]]:
+    """단어 목록을 같은 y라인(tolerance 4pt) 단위로 묶고 x0 기준 좌->우 정렬합니다."""
+    lines: list[tuple[float, list[tuple[float, str]]]] = []
+    for w in sorted(words, key=lambda item: (round(float(item["top"]) / 4.0), float(item["x0"]))):
+        top = float(w["top"])
+        x0 = float(w["x0"])
+        text = _normalize_line_chars(w["text"])
+        if lines and abs(lines[-1][0] - top) <= 4.0:
+            lines[-1][1].append((x0, text))
+        else:
+            lines.append((top, [(x0, text)]))
+
+    result: list[tuple[float, str]] = []
+    for top, token_pairs in lines:
+        token_pairs.sort(key=lambda p: p[0])
+        line_str = " ".join(tok for _, tok in token_pairs).strip()
+        if re.fullmatch(r"[-–—\s]*\d+[-–—\s]*", line_str):
+            continue
+        if line_str:
+            result.append((top, line_str))
+    return result
+
+
+def _detect_two_column_gutter(
+    words: list[dict[str, Any]],
+    page_width: float,
+    table_bboxes: list[tuple[float, float, float, float]],
+) -> float | None:
+    """페이지가 2단 편집인지 판별하고 가운데 여백(gutter)의 x좌표를 반환합니다.
+
+    표가 가운데 여백을 가로지르거나 1단 본문인 경우에는 None을 반환해 기존 1단 읽기 순서를 유지합니다.
+    """
+    if len(words) < 20 or page_width <= 0:
+        return None
+
+    half_gap = max(6.0, page_width * 0.01)
+    x_start = int(page_width * 0.38)
+    x_end = int(page_width * 0.62)
+    best_x: float | None = None
+    best_score: tuple[int, float] | None = None
+    center = page_width * 0.5
+
+    for x_int in range(x_start, x_end + 1, 4):
+        x = float(x_int)
+        # 표가 가운데 여백을 가로지르면 2단 분할 제외 (넓은 표·신구대비표 보호)
+        if any(tx0 < x + half_gap and tx1 > x - half_gap for tx0, _, tx1, _ in table_bboxes):
+            continue
+
+        cross_y: list[float] = []
+        left_y: list[float] = []
+        right_y: list[float] = []
+        left_words: list[dict[str, Any]] = []
+        right_words: list[dict[str, Any]] = []
+
+        for w in words:
+            wx0 = float(w["x0"])
+            wx1 = float(w["x1"])
+            wtop = float(w["top"])
+            if wx0 < x + half_gap and wx1 > x - half_gap:
+                if not any(abs(wtop - cy) <= 4.0 for cy in cross_y):
+                    cross_y.append(wtop)
+            elif wx1 <= x - half_gap:
+                left_words.append(w)
+                if not any(abs(wtop - ly) <= 4.0 for ly in left_y):
+                    left_y.append(wtop)
+            elif wx0 >= x + half_gap:
+                right_words.append(w)
+                if not any(abs(wtop - ry) <= 4.0 for ry in right_y):
+                    right_y.append(wtop)
+
+        if len(cross_y) > 2:
+            continue
+        if len(left_y) < 4 or len(right_y) < 4:
+            continue
+        total_lines = len(left_y) + len(right_y) + len(cross_y)
+        if total_lines > 0 and len(cross_y) / total_lines > 0.12:
+            continue
+
+        overlap_y = min(max(left_y), max(right_y)) - max(min(left_y), min(right_y))
+        if overlap_y < 40.0:
+            continue
+
+        def _substantive_line_count(col_words: list[dict[str, Any]]) -> int:
+            buckets: dict[int, list[dict[str, Any]]] = {}
+            for cw in col_words:
+                buckets.setdefault(round(float(cw["top"]) / 4.0), []).append(cw)
+            cnt = 0
+            for grp in buckets.values():
+                span = max(float(g["x1"]) for g in grp) - min(float(g["x0"]) for g in grp)
+                if len(grp) >= 2 or span >= page_width * 0.12:
+                    cnt += 1
+            return cnt
+
+        if _substantive_line_count(left_words) < 3 or _substantive_line_count(right_words) < 3:
+            continue
+
+        score = (len(cross_y), abs(x - center))
+        if best_score is None or score < best_score:
+            best_score = score
+            best_x = x
+
+    return best_x
+
+
 def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
     """PDF 파일에서 표와 일반 텍스트를 시각적 (y, x) 읽기 순서대로 추출합니다."""
     blocks: list[tuple[str, bool]] = []
@@ -430,7 +534,7 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                     num, title = headings[page_index]
                     blocks.append((f"{HEADING_MARK}{num}{HEADING_SEP}{title}", False))
                     continue
-                page_items: list[tuple[float, str, bool]] = []
+                table_items: list[tuple[float, float, float, str, bool]] = []
                 try:
                     tables = page.find_tables() or []
                 except Exception:
@@ -445,11 +549,11 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                     clean_rows = [[_normalize_line_chars((c or "").strip()) for c in row] for row in raw_rows]
                     if len(clean_rows) == 1 and len(clean_rows[0]) == 1:
                         if clean_rows[0][0]:
-                            page_items.append((tbl.bbox[1], clean_rows[0][0], False))
+                            table_items.append((tbl.bbox[1], tbl.bbox[0], tbl.bbox[2], clean_rows[0][0], False))
                     else:
                         md = rows_to_markdown_table(clean_rows)
                         if md:
-                            page_items.append((tbl.bbox[1], md, True))
+                            table_items.append((tbl.bbox[1], tbl.bbox[0], tbl.bbox[2], md, True))
 
                 def not_inside_tables(obj: dict[str, Any]) -> bool:
                     if "x0" not in obj or "top" not in obj:
@@ -461,6 +565,7 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                             return False
                     return True
 
+                fallback_items: list[tuple[float, str, bool]] = []
                 try:
                     filtered_page = page.filter(not_inside_tables) if table_bboxes else page
                     # use_text_flow=False로 시각적 (top, x0) 순서를 유지하여 한컴 PDF 숫자 꼬임('제 조 목적 1') 방지
@@ -472,31 +577,76 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                     for idx, ln in enumerate(fallback_txt.splitlines()):
                         ln = ln.strip()
                         if ln:
-                            page_items.append((float(idx), ln, False))
+                            fallback_items.append((float(idx), ln, False))
                     words = []
 
-                # 같은 y라인(tolerance 4pt) 단위로 묶고 x0 기준 좌->우 정렬
-                lines: list[tuple[float, list[tuple[float, str]]]] = []
-                for w in sorted(words, key=lambda item: (round(float(item["top"]) / 4.0), float(item["x0"]))):
-                    top = float(w["top"])
-                    x0 = float(w["x0"])
-                    text = _normalize_line_chars(w["text"])
-                    if lines and abs(lines[-1][0] - top) <= 4.0:
-                        lines[-1][1].append((x0, text))
-                    else:
-                        lines.append((top, [(x0, text)]))
+                gutter_x = _detect_two_column_gutter(words, float(page.width), table_bboxes) if words else None
+                if gutter_x is not None:
+                    half_gap = max(6.0, float(page.width) * 0.01)
+                    cross_tops: list[float] = [
+                        float(w["top"])
+                        for w in words
+                        if float(w["x0"]) < gutter_x + half_gap and float(w["x1"]) > gutter_x - half_gap
+                    ]
+                    spanning_words: list[dict[str, Any]] = []
+                    left_words: list[dict[str, Any]] = []
+                    right_words: list[dict[str, Any]] = []
+                    for w in words:
+                        wtop = float(w["top"])
+                        if any(abs(wtop - ct) <= 4.0 for ct in cross_tops):
+                            spanning_words.append(w)
+                        elif (float(w["x0"]) + float(w["x1"])) / 2.0 < gutter_x:
+                            left_words.append(w)
+                        else:
+                            right_words.append(w)
 
-                for top, token_pairs in lines:
-                    token_pairs.sort(key=lambda p: p[0])
-                    line_str = " ".join(tok for _, tok in token_pairs).strip()
-                    if re.fullmatch(r"[-–—\s]*\d+[-–—\s]*", line_str):
-                        continue
-                    if line_str:
+                    col_tops = [float(w["top"]) for w in left_words + right_words]
+                    min_col_y = min(col_tops) if col_tops else 0.0
+                    max_col_y = max(col_tops) if col_tops else float(page.height)
+
+                    top_span_items: list[tuple[float, str, bool]] = []
+                    bot_span_items: list[tuple[float, str, bool]] = []
+                    for top, line_str in _words_to_lines(spanning_words):
+                        if top <= min_col_y + 4.0:
+                            top_span_items.append((top, line_str, False))
+                        else:
+                            bot_span_items.append((top, line_str, False))
+
+                    left_items: list[tuple[float, str, bool]] = [
+                        (top, line_str, False) for top, line_str in _words_to_lines(left_words)
+                    ]
+                    right_items: list[tuple[float, str, bool]] = [
+                        (top, line_str, False) for top, line_str in _words_to_lines(right_words)
+                    ]
+                    for top, tx0, tx1, text, is_tbl in table_items:
+                        if tx1 <= gutter_x + half_gap:
+                            left_items.append((top, text, is_tbl))
+                        elif tx0 >= gutter_x - half_gap:
+                            right_items.append((top, text, is_tbl))
+                        elif top <= min_col_y + 4.0:
+                            top_span_items.append((top, text, is_tbl))
+                        elif top >= max_col_y - 4.0:
+                            bot_span_items.append((top, text, is_tbl))
+                        else:
+                            left_items.append((top, text, is_tbl))
+
+                    top_span_items.sort(key=lambda item: item[0])
+                    left_items.sort(key=lambda item: item[0])
+                    right_items.sort(key=lambda item: item[0])
+                    bot_span_items.sort(key=lambda item: item[0])
+                    for group in (top_span_items, left_items, right_items, bot_span_items):
+                        for _, text, is_tbl in group:
+                            blocks.append((text, is_tbl))
+                else:
+                    page_items: list[tuple[float, str, bool]] = [
+                        (top, text, is_tbl) for top, _, _, text, is_tbl in table_items
+                    ]
+                    page_items.extend(fallback_items)
+                    for top, line_str in _words_to_lines(words):
                         page_items.append((top, line_str, False))
-
-                page_items.sort(key=lambda item: item[0])
-                for _, text, is_tbl in page_items:
-                    blocks.append((text, is_tbl))
+                    page_items.sort(key=lambda item: item[0])
+                    for _, text, is_tbl in page_items:
+                        blocks.append((text, is_tbl))
     except Exception:
         return _extract_blocks_via_pdfkit(pdf_path)
 
@@ -684,8 +834,7 @@ RE_WA_RULE = re.compile(r"^((?:TR|CR|SW|OW|DV|AS|WP|GR|BL|FR)\s*\d+(?:\.\d+)*|D\
 RE_FIE_RULE = re.compile(r"^([tom]\.\d+(?:\.\d+)*)\b\s*[:.\-–]?\s*(.*)$")
 RE_EN_NUM_HEADING = re.compile(r"^(\d+(?:\.\d+)+)\s+([A-Z][A-Za-z0-9\s,&/\-()]{2,70})$")
 RE_EN_REF_BODY = re.compile(
-    r"^(?:of\b|in\b|to\b|and\b|or\b|is\b|are\b|shall\b|may\b|must\b|was\b|were\b|has\b|have\b|will\b|would\b|should\b|does\b|do\b|above\b|below\b|under\b|applies\b|apply\b|sets\b|provides\b|states\b|requires\b|,)",
-    re.IGNORECASE,
+    r"^(?:of\b|in\b|to\b|and\b|or\b|is\b|are\b|shall\b|may\b|must\b|was\b|were\b|has\b|have\b|will\b|would\b|should\b|does\b|do\b|above\b|below\b|under\b|applies\b|apply\b|sets\b|provides\b|states\b|requires\b|,)"
 )
 RE_KO_RULE = re.compile(r"^(규칙\s*[A-Z]?\s*\.?\s*\d+(?:\.\d+)?)\s*(?:\(([^)]+)\)|[:.\-–]?\s*(.*))$")
 RE_NUM_PAREN_TITLE = re.compile(r"^(\d+\s*\.\s*\d+)\s*\(([^)]{1,30})\)\s*$")

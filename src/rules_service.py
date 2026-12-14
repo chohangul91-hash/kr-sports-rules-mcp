@@ -425,14 +425,45 @@ def get_db_path() -> Path:
     return Path(os.environ.get("SPORTS_RULES_DB_PATH", str(DEFAULT_DB_PATH)))
 
 
+_DB_VERSION_CACHE: dict[tuple[str, int, int], str] = {}
+
+
 def _db_fingerprint(db_path: Path | None = None) -> str:
-    """커서 무효화 검증용 DB 파일 버전 지문(크기:mtime_ns)을 반환합니다."""
+    """커서 무효화 검증용 내용 기반 DB 버전 지문을 반환합니다 (R07: mtime/경로 독립)."""
     path = db_path or get_db_path()
     try:
         st = path.stat()
-        return f"{st.st_size}:{st.st_mtime_ns}"
     except OSError:
         return "missing"
+    cache_key = (str(path.resolve()), st.st_size, st.st_mtime_ns)
+    cached = _DB_VERSION_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            reg_cnt = conn.execute("SELECT COUNT(*) FROM regulations").fetchone()[0]
+            art_cnt = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+            meta_row = None
+            try:
+                meta_row = conn.execute(
+                    "SELECT value FROM db_meta WHERE key = 'db_version' LIMIT 1"
+                ).fetchone()
+            except sqlite3.OperationalError:
+                meta_row = None
+            if meta_row and meta_row[0]:
+                fp = f"v:{meta_row[0]}:{reg_cnt}:{art_cnt}"
+            else:
+                art_len = conn.execute("SELECT COALESCE(SUM(length(content)), 0) FROM articles").fetchone()[0]
+                fp = f"c:{reg_cnt}:{art_cnt}:{art_len}"
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        fp = f"s:{st.st_size}"
+    if len(_DB_VERSION_CACHE) > 64:
+        _DB_VERSION_CACHE.clear()
+    _DB_VERSION_CACHE[cache_key] = fp
+    return fp
 
 
 def _encode_cursor(payload: dict[str, Any]) -> str:
@@ -442,7 +473,7 @@ def _encode_cursor(payload: dict[str, Any]) -> str:
 
 def _decode_cursor(
     token: str,
-    expected_kind: str,
+    expected_kind: str | tuple[str, ...],
     db_ver: str,
     retry_hint: str,
 ) -> tuple[dict[str, Any] | None, ServiceResult | None]:
@@ -454,7 +485,8 @@ def _decode_cursor(
         data = json.loads(base64.urlsafe_b64decode(cleaned + pad).decode("utf-8"))
     except Exception:
         return None, _error_result("INVALID_INPUT", "유효하지 않은 cursor 형식입니다.", retry_hint)
-    if not isinstance(data, dict) or data.get("k") != expected_kind:
+    allowed_kinds = (expected_kind,) if isinstance(expected_kind, str) else expected_kind
+    if not isinstance(data, dict) or data.get("k") not in allowed_kinds:
         return None, _error_result("INVALID_INPUT", "현재 도구에 맞지 않는 cursor 값입니다.", retry_hint)
     if data.get("v") != db_ver:
         return None, _error_result(
@@ -1397,17 +1429,32 @@ def _format_ambiguous_candidates(
     org_label: str,
     doc_label: str,
     article_num: str,
+    offset: int = 0,
+    db_ver: str | None = None,
+    only_latest: bool = True,
+    org_query: str = "",
+    doc_query: str = "",
 ) -> ServiceResult:
-    """여러 조항/판본이 일치할 때 [AMBIGUOUS]와 후보 목록(최대 20건)을 반환합니다."""
+    """여러 조항/판본이 일치할 때 [AMBIGUOUS]와 후보 목록(최대 20건, cursor 이어 읽기 지원)을 반환합니다."""
     total = len(rows)
-    shown = rows[:MAX_AMBIGUOUS_CANDIDATES]
+    if offset >= total:
+        return _error_result(
+            "INVALID_INPUT",
+            f"요청한 cursor 위치({offset})가 전체 후보({total}건) 범위를 벗어났습니다.",
+            f"get_exact_article(org_name={_q(org_query or org_label)}, doc_type={_q(doc_query or doc_label)}, article_num={_q(article_num)}) 로 처음부터 다시 조회하세요.",
+        )
+    shown = rows[offset : offset + MAX_AMBIGUOUS_CANDIDATES]
+    end_idx = offset + len(shown)
+    if total > MAX_AMBIGUOUS_CANDIDATES:
+        range_desc = f" ({offset + 1}~{end_idx}번째 표시)."
+    else:
+        range_desc = "."
     lines = [
-        f"[AMBIGUOUS] '{org_label} {doc_label}'에서 '{article_num}'에 해당하는 후보가 총 {total}건입니다"
-        + (f" (상위 {len(shown)}건 표시)." if total > len(shown) else "."),
+        f"[AMBIGUOUS] '{org_label} {doc_label}'에서 '{article_num}'에 해당하는 후보가 총 {total}건입니다{range_desc}",
         "원하는 항목의 evidence_id를 지정해 다시 조회하세요.",
         "",
     ]
-    for idx, r in enumerate(shown, start=1):
+    for idx, r in enumerate(shown, start=offset + 1):
         ev_id = _row_evidence_id(r)
         title_part = f"({r['article_title']})" if r["article_title"] else ""
         preview_raw = re.sub(r"\s+", " ", (r["content"] or "").strip())
@@ -1419,6 +1466,31 @@ def _format_ambiguous_candidates(
             f"{idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) "
             f"- {r['article_num']}{title_part} | {ev_str} | {preview_clean}"
         )
+
+    remaining = total - end_idx
+    if remaining > 0 and db_ver:
+        q_org = org_query or org_label
+        q_doc = doc_query or doc_label
+        cur_payload: dict[str, Any] = {
+            "k": "amb",
+            "v": db_ver,
+            "o": end_idx,
+            "org": q_org,
+            "doc": q_doc,
+            "num": article_num,
+        }
+        if not only_latest:
+            cur_payload["lat"] = False
+        next_cur = _encode_cursor(cur_payload)
+        next_parts = [
+            f"org_name={_q(q_org)}",
+            f"doc_type={_q(q_doc)}",
+            f"article_num={_q(article_num)}",
+        ]
+        if not only_latest:
+            next_parts.append("only_latest=False")
+        next_parts.append(f"cursor={_q(next_cur)}")
+        lines.append(f"\n(남은 {remaining}건 — 다음 페이지: get_exact_article({', '.join(next_parts)}))")
 
     first = shown[0]
     first_call = _build_exact_hint_call(first, only_latest=False)
@@ -1452,22 +1524,34 @@ def svc_get_exact_article(
     num_clean = article_num.strip() if article_num and article_num.strip() else ""
     char_offset: int | None = None
     cursor_row_id: int | None = None
+    amb_offset = 0
     if cursor and cursor.strip():
         cur_data, cur_err = _decode_cursor(
             cursor,
-            expected_kind="art",
+            expected_kind=("art", "amb"),
             db_ver=db_ver,
             retry_hint='search_regulations(query="핵심키워드") 로 처음부터 다시 조회하세요.',
         )
         if cur_err is not None:
             return cur_err
         assert cur_data is not None
-        char_offset = int(cur_data["o"])
-        full = True
-        if not ev_clean and cur_data.get("e"):
-            ev_clean = str(cur_data["e"])
-        if cur_data.get("r") is not None:
-            cursor_row_id = int(cur_data["r"])
+        if cur_data.get("k") == "amb":
+            amb_offset = int(cur_data["o"])
+            if not org_clean and cur_data.get("org"):
+                org_clean = str(cur_data["org"])
+            if not doc_clean and cur_data.get("doc"):
+                doc_clean = str(cur_data["doc"])
+            if not num_clean and cur_data.get("num"):
+                num_clean = str(cur_data["num"])
+            if "lat" in cur_data and only_latest is True:
+                only_latest = bool(cur_data["lat"])
+        else:
+            char_offset = int(cur_data["o"])
+            full = True
+            if not ev_clean and cur_data.get("e"):
+                ev_clean = str(cur_data["e"])
+            if cur_data.get("r") is not None:
+                cursor_row_id = int(cur_data["r"])
 
     if not ev_clean and cursor_row_id is None and (not org_clean or not doc_clean or not num_clean):
         return _error_result(
@@ -1683,7 +1767,17 @@ def svc_get_exact_article(
         )
 
     primary = rows[0]
-    return _format_ambiguous_candidates(rows, primary["org_name"], primary["doc_type"], num_clean)
+    return _format_ambiguous_candidates(
+        rows,
+        primary["org_name"],
+        primary["doc_type"],
+        num_clean,
+        offset=amb_offset,
+        db_ver=db_ver,
+        only_latest=only_latest,
+        org_query=org_clean,
+        doc_query=doc_clean,
+    )
 
 
 def svc_compare_provisions(

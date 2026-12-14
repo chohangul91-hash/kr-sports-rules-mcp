@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 from src.crawler import STATE_PATH, collect_failed_fallback_targets, run_crawler
-from src.db_builder import build_database
+from src.db_builder import DB_PATH, build_database
 from src.intl_crawler import crawl_international_rules
 from src.kpc_crawler import crawl_kpc_rules
 from src.parser import parse_all_raw_docs
@@ -71,7 +71,7 @@ def main() -> None:
 
     logger.info("3/3. SQLite(FTS5) DB 재구축 시작")
     fb_env = os.environ.get("FALLBACK_DB_PATH", "").strip()
-    fallback_db = Path(fb_env) if fb_env else None
+    fallback_db = Path(fb_env) if fb_env else (DB_PATH if DB_PATH.exists() else None)
     summary = build_database(
         fallback_db_path=fallback_db,
         failed_source_files=combined_failed_files,

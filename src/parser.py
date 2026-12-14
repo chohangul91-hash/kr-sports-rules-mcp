@@ -37,7 +37,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-14.3"
+PARSER_VERSION = "2026-12-14.5"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -1138,15 +1138,22 @@ RE_CHAPTER_ADDENDUM = re.compile(r"부\s*칙(?:\s*[<(（].*[>)）])?$")
 RE_ARTICLE = re.compile(
     r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?)(?:\s*(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\)|\[([^\]]+)\]|<([^>]+)>|:\s*([^①②③\n]{1,30})))?(.*)$"
 )
-# 본문 참조 오탐 방지: 제O조 뒤에 조사/어미·항호목·'관련'이 바로 붙으면 조항 헤더가 아님 ('목적', '제31조 11항 교체' 보호)
+# 본문 참조 오탐 방지: 제O조 뒤에 조사/어미·'제K항/호/목'·'참조'·'관련'·영문항·범위항이 오면 조항 헤더가 아님
+# ('목적', '제31조 11항 교체', '제16조 3항 규정 적용' 등 조항 제목형은 보호) (R02)
 RE_ARTICLE_REF_SUFFIX = re.compile(
-    r"^(?:에|의|를|을|과|와|은|는|이|가|로|으로|부터|까지|(?:항|호|목)(?![가-힣])|내지|및|또는|규정(?![가-힣])|관련\b|\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|및|또는|따라)|~|-|,|\.)"
+    r"^(?:에|의|를|을|과|와|은|는|이|가|로|으로|부터|까지|(?:항|호|목)(?![가-힣])|내지|및|또는|"
+    r"규정(?![가-힣])|관련\b|참조\b|제\s*\d+\s*(?:항|호|목)|"
+    r"[A-Za-z](?:\s*,\s*[A-Za-z])*\s*항|"
+    r"\d+\s*[~～\-]\s*\d+\s*(?:항|호|목)|"
+    r"\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|및|또는|따라|\s*(?:제?\d+\s*(?:호|목)|각\s*호|및|또는|참조|관련))|"
+    r"~|-|,|\.)"
 )
 # 괄호 제목 직후 공백 없이 한국어 조사가 이어지면 본문 인용(예: '제31조(지정)에 따라', '제245조(공연음란)의 죄')
 RE_TITLE_PARTICLE_SUFFIX = re.compile(
     r"^(?:에|의|를|을|과|와|은|는|로|으로|부터|까지|항|호|목|내지|및|또는|규정|~|-|,|\.)"
 )
-RE_TOC_LINE = re.compile(r"(?:(?:\.\s*){3,}\s*\d+|(?:…{2,}|·{3,})\s*\d*)\s*$")
+RE_TOC_LINE = re.compile(r"(?:(?:\.\s*){3,}\s*\d+|(?:…{2,}|·{3,})\.?\s*\d*)\s*$")
+RE_TOC_LEADER_PREFIX = re.compile(r"^(?:…{3,}|·{4,}|\.{4,})(?:\s*(?:[tom]\.\d+|\d+))?\s*$")
 RE_TOC_PLAIN_PAGE = re.compile(r"(?:[A-Za-z가-힣\)）\]]\s+|/\s*)(\d{1,3})\s*$")
 RE_EN_CAPS_RULE = re.compile(r"^(\d{1,2})\.\s+([A-Z][A-Z0-9\s,&/\-()]{2,65})$")
 RE_ADDENDUM_ART_TITLE = re.compile(
@@ -1160,15 +1167,28 @@ RE_ANNEX_PLAIN = re.compile(r"^(별\s*표\s*\d+(?:\s*의\s*\d+)?)\s*[:：\-]?\s*
 RE_ANNEX_REF_PREFIX = re.compile(r"^(?:과|와|에|을|를|은|는|이|가|의|및|또는|참조\b|제\s*\d+\s*[조항호목])")
 RE_ADDENDUM = re.compile(r"^부\s*칙(?:\s*[<(（].*[>)）])?$")
 
-# 국제연맹(IF) 및 종목별 경기규칙 전용 헤더 정규식 (대문자 키워드·콜론 하위번호·단어/콜론 경계로 백트래킹 차단)
+# 국제연맹(IF) 및 종목별 경기규칙 전용 헤더 정규식
+# 공백이 섞인 하위번호('Article 18 .1 .1') 지원 및 문장 끝 단독 참조('Rule 28.', 'Article 13.') 차단 (R03)
+RE_EN_BARE_DOT_REF = re.compile(
+    r"^(?:Article|ARTICLE|Art\.|Rule|RULE|Law|LAW|Section|SECTION)\s+\d+(?:\s*[.:]\d+)*\.\s*$"
+)
+RE_EN_PROSE_TITLE = re.compile(
+    r"^(?:If|When|Where|Unless|Before|After|During|While|Since|Although|However|Therefore|Thus|"
+    r"Note\s+that|See\s+(?:also\s+)?(?:Rule|Article|Law|Section))\b.*,\s",
+    re.IGNORECASE,
+)
 RE_EN_ARTICLE = re.compile(
-    r"^(?:Article|ARTICLE|Art\.)\s+(\d+(?:[.:]\d+)*)(?![A-Za-z0-9]|:\d|\.\d)(?:\s*[:.\-–]\s*|\s+|$)(.*)$"
+    r"^(?:Article|ARTICLE|Art\.)\s+(\d+(?:\s*[.:]\d+)*)(?![A-Za-z0-9]|:\d|\.\d)(?:\s*[:.\-–]\s*|\s+|$)(.*)$"
 )
 RE_EN_RULE = re.compile(
-    r"^(?:Rule|RULE|Law|LAW)\s+(\d+(?:[.:]\d+)*)(?![A-Za-z0-9]|:\d|\.\d)(?:\s*[:.\-–]\s*|\s+|$)(.*)$"
+    r"^(?:Rule|RULE|Law|LAW)\s+(\d+(?:\s*[.:]\d+)*)(?![A-Za-z0-9]|:\d|\.\d)(?:\s*[:.\-–]\s*|\s+|$)(.*)$"
 )
 RE_EN_SECTION = re.compile(
-    r"^(?:Section|SECTION)\s+(\d+(?:[.:]\d+)*)(?![A-Za-z0-9]|:\d|\.\d)(?:\s*[:.\-–]\s*|\s+|$)(.*)$"
+    r"^(?:Section|SECTION)\s+(\d+(?:\s*[.:]\d+)*)(?![A-Za-z0-9]|:\d|\.\d)(?:\s*[:.\-–]\s*|\s+|$)(.*)$"
+)
+RE_EN_DUP_LAW = re.compile(r"\b(?:LAW|Law)\s+(\d+(?:\s*[.:]\d+)*)\s+(.*)$")
+RE_EN_HEADER_KEY = re.compile(
+    r"^(?:(Law|Rule|Article|Section)\s+|(TR|CR|SW|OW|DV|AS|WP|GR|BL|FR)\s*)(\d+)([.:]\d+)*$"
 )
 RE_WA_RULE = re.compile(r"^((?:TR|CR|SW|OW|DV|AS|WP|GR|BL|FR)\s*\d+(?:\.\d+)*|D\s+\d+(?:\.\d+)*)\b\s*[:.\-–]?\s*(.*)$")
 RE_FIE_RULE = re.compile(r"^([tom]\.\d+(?:\.\d+)*)\b\s*[:.\-–]?\s*(.*)$")
@@ -1185,6 +1205,17 @@ RE_EN_REF_BODY = re.compile(
 RE_KO_RULE = re.compile(r"^(규칙\s*[A-Z]?\s*\.?\s*\d+(?:\.\d+)?)\s*(?:\(([^)]+)\)|[:.\-–]?\s*(.*))$")
 RE_NUM_PAREN_TITLE = re.compile(r"^(\d+\s*\.\s*\d+)\s*\(([^)]{1,30})\)\s*$")
 RE_KO_BODY_CUE = re.compile(r"(?:한다\.|하여야|할\s*수\s*있다|말한다|따른다|정한다|①|②|1\.|다만,)")
+
+
+def _parse_en_header_key(article_num: str) -> tuple[str, str, bool] | None:
+    """영문/국제연맹 조항 번호에서 (접두어, 주번호, 최상위여부)를 추출합니다 (R03)."""
+    m = RE_EN_HEADER_KEY.match(article_num.strip())
+    if not m:
+        return None
+    prefix = m.group(1) or m.group(2)
+    major = m.group(3)
+    is_top_level = m.group(4) is None
+    return (prefix, major, is_top_level)
 
 
 def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
@@ -1244,26 +1275,46 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
             return ("article", raw_num, "")
 
     # 4. 국제연맹(IF) 및 경기규칙 전용 헤더 (Article/Rule/Law/Section/SW/TR/FIE/N.N/규칙 N)
+    if RE_EN_BARE_DOT_REF.match(s):
+        return None
+
     m_en_art = RE_EN_ARTICLE.match(s)
     if m_en_art and len(s) <= 120:
-        num = f"Article {m_en_art.group(1)}"
+        norm_num = re.sub(r"\s*([.:])\s*", r"\1", m_en_art.group(1))
+        num = f"Article {norm_num}"
         title = m_en_art.group(2).strip()
-        if not RE_EN_REF_BODY.match(title) and title.count(")") <= title.count("("):
+        if (
+            not RE_EN_REF_BODY.match(title)
+            and not RE_EN_PROSE_TITLE.match(title)
+            and title.count(")") <= title.count("(")
+        ):
             return ("article", num, title[:80])
 
     m_en_rule = RE_EN_RULE.match(s)
     if m_en_rule and len(s) <= 120:
         prefix = "Law" if s[:3].lower() == "law" else "Rule"
-        num = f"{prefix} {m_en_rule.group(1)}"
+        norm_num = re.sub(r"\s*([.:])\s*", r"\1", m_en_rule.group(1))
+        num = f"{prefix} {norm_num}"
         title = m_en_rule.group(2).strip()
-        if not RE_EN_REF_BODY.match(title) and title.count(")") <= title.count("("):
+        if prefix == "Law":
+            m_dup_law = RE_EN_DUP_LAW.search(title)
+            if m_dup_law:
+                norm_num = re.sub(r"\s*([.:])\s*", r"\1", m_dup_law.group(1))
+                num = f"Law {norm_num}"
+                title = m_dup_law.group(2).strip()
+        if (
+            not RE_EN_REF_BODY.match(title)
+            and not RE_EN_PROSE_TITLE.match(title)
+            and title.count(")") <= title.count("(")
+        ):
             return ("article", num, title[:80])
 
     m_en_sec = RE_EN_SECTION.match(s)
     if m_en_sec and len(s) <= 120:
-        num = f"Section {m_en_sec.group(1)}"
+        norm_num = re.sub(r"\s*([.:])\s*", r"\1", m_en_sec.group(1))
+        num = f"Section {norm_num}"
         title = m_en_sec.group(2).strip()
-        if not RE_EN_REF_BODY.match(title):
+        if not RE_EN_REF_BODY.match(title) and not RE_EN_PROSE_TITLE.match(title):
             return ("article", num, title[:80])
 
     m_wa = RE_WA_RULE.match(s)
@@ -1305,9 +1356,12 @@ def _is_toc_gap_line(ln: str) -> bool:
     """목차 항목 사이에 끼어 있는 짧은 하위항목·장제목·쪽번호·구분선·머리글 줄인지 판정합니다."""
     if re.fullmatch(r"[\s_\-=—–·.*]+", ln):
         return True
+    # 긴 점선 목차 구분줄(예: ISU 'B. Tracks and Venue ........ 9' 158자)은 길이 상한보다 먼저 허용 (R03)
+    if RE_TOC_LINE.search(ln) or RE_TOC_LEADER_PREFIX.match(ln):
+        return True
     if len(ln) > 110:
         return False
-    if RE_TOC_PLAIN_PAGE.search(ln) or RE_TOC_LINE.search(ln):
+    if RE_TOC_PLAIN_PAGE.search(ln):
         return True
     if RE_CHAPTER.match(ln):
         return True
@@ -1320,7 +1374,7 @@ def _is_toc_gap_line(ln: str) -> bool:
 def _scan_toc_and_promoted_rules(
     blocks: list[tuple[str, bool]],
 ) -> tuple[set[tuple[int, int]], dict[tuple[int, int], tuple[str, str, str]]]:
-    """점선 없는 연속 목차 줄(쪽번호형 및 무쪽번호형)을 식별해 청크 오분리를 막고, 대응 본문 Rule 헤더를 찾습니다."""
+    """점선·줄바꿈·혼합·무쪽번호 목차 줄을 식별해 청크 오분리를 막고, 대응 본문 Rule 헤더를 찾습니다."""
     flat: list[tuple[int, int, str]] = []
     for bi, (block_text, is_table) in enumerate(blocks):
         if is_table:
@@ -1333,22 +1387,58 @@ def _scan_toc_and_promoted_rules(
     # 모든 줄의 헤더 판정을 1회 선계산
     flat_hdrs: list[tuple[str, str, str] | None] = [_detect_chunk_header(ln) for _, _, ln in flat]
 
-    # Pass 1: 말미 쪽번호(또는 '/ N')가 붙은 목차 군집 탐지 (하위항목 최대 25줄 끼임 허용)
-    cand_indices: list[int] = []
-    cand_is_rule: dict[int, bool] = {}
-    for idx, (_, _, ln) in enumerate(flat):
-        if len(ln) > 110:
-            continue
-        if not RE_TOC_PLAIN_PAGE.search(ln):
-            continue
-        hdr = flat_hdrs[idx]
-        if hdr and hdr[0] in ("article", "annex"):
-            cand_indices.append(idx)
-            cand_is_rule[idx] = hdr[1].startswith("Rule ")
-
     toc_positions: set[tuple[int, int]] = set()
     has_rule_toc = False
     last_toc_flat_idx = -1
+
+    # Pass 0: 2~3줄 줄바꿈 점선 목차 탐지 (FIK·WADA·FIG·FIE·KADA 등) (R03)
+    for idx, (bi, li, ln) in enumerate(flat):
+        hdr = flat_hdrs[idx]
+        if not hdr or hdr[0] not in ("article", "annex"):
+            continue
+        if len(ln) > 130 or RE_KO_BODY_CUE.search(ln):
+            continue
+        if re.search(r"구비서류|지원서|신청서|서약서", ln):
+            continue
+        for off in (1, 2):
+            if idx + off >= len(flat):
+                break
+            if off == 2:
+                mid_ln = flat[idx + 1][2]
+                if flat_hdrs[idx + 1] is not None or len(mid_ln) > 110 or RE_KO_BODY_CUE.search(mid_ln):
+                    break
+            nxt = flat[idx + off][2]
+            if RE_TOC_LINE.search(nxt) or RE_TOC_LEADER_PREFIX.match(nxt):
+                toc_positions.add((bi, li))
+                last_toc_flat_idx = max(last_toc_flat_idx, idx)
+                break
+
+    # Pass 1: 말미 쪽번호(또는 '/ N')·혼합 점선·2줄 줄바꿈 쪽번호 목차 군집 탐지 (하위항목 최대 25줄 끼임 허용)
+    cand_indices: list[int] = []
+    cand_is_rule: dict[int, bool] = {}
+    for idx, (bi, li, ln) in enumerate(flat):
+        if RE_TOC_LINE.search(ln) or (bi, li) in toc_positions:
+            cand_indices.append(idx)
+            hdr = flat_hdrs[idx]
+            cand_is_rule[idx] = bool(hdr and hdr[1].startswith("Rule "))
+            continue
+        if len(ln) > 120:
+            continue
+        hdr = flat_hdrs[idx]
+        if not hdr or hdr[0] not in ("article", "annex"):
+            continue
+        has_plain_page = bool(RE_TOC_PLAIN_PAGE.search(ln))
+        has_wrapped_page = (
+            not has_plain_page
+            and not ln.endswith(".")
+            and idx + 1 < len(flat)
+            and flat_hdrs[idx + 1] is None
+            and len(flat[idx + 1][2]) <= 120
+            and bool(RE_TOC_PLAIN_PAGE.search(flat[idx + 1][2]))
+        )
+        if has_plain_page or has_wrapped_page:
+            cand_indices.append(idx)
+            cand_is_rule[idx] = hdr[1].startswith("Rule ")
 
     i = 0
     while i < len(cand_indices):
@@ -1373,34 +1463,52 @@ def _scan_toc_and_promoted_rules(
             # 군집 내부 사이에 끼인 하위 Rule/조항 헤더도 목차로 함께 표시
             for mid_idx in range(run[0] + 1, run[-1]):
                 mh = flat_hdrs[mid_idx]
-                if mh and mh[0] in ("article", "annex") and len(flat[mid_idx][2]) <= 110:
+                if mh and mh[0] in ("article", "annex") and len(flat[mid_idx][2]) <= 120:
                     bi, li, _ = flat[mid_idx]
                     toc_positions.add((bi, li))
                     last_toc_flat_idx = max(last_toc_flat_idx, mid_idx)
         i = j
 
     # Pass 2: 점선·쪽번호가 모두 없는 목차 군집 탐지 (본문 뒤쪽에서 동일 조항 번호가 실제 본문과 함께 재등장할 때만)
+    all_hdr_positions: list[int] = [idx for idx, hdr in enumerate(flat_hdrs) if hdr is not None]
+    next_any_hdr: dict[int, int] = {}
+    for pos_i, h_idx in enumerate(all_hdr_positions):
+        next_any_hdr[h_idx] = all_hdr_positions[pos_i + 1] if pos_i + 1 < len(all_hdr_positions) else len(flat)
+
     art_positions: list[int] = [
         idx for idx, hdr in enumerate(flat_hdrs)
         if hdr and hdr[0] == "article" and (flat[idx][0], flat[idx][1]) not in toc_positions
     ]
-    # 각 조항 헤더가 가진 본문 길이(다음 헤더/장까지의 글자 수) 산출
+    # 각 조항 헤더가 가진 본문 길이(다음 헤더까지의 글자 수·본문 단서) 산출
     substantive_later_idx: dict[str, int] = {}
     bodyless_indices: list[int] = []
-    for pos_i, f_idx in enumerate(art_positions):
+    for f_idx in art_positions:
         hdr = flat_hdrs[f_idx]
         assert hdr is not None
         num = hdr[1]
         ln = flat[f_idx][2]
-        next_f_idx = art_positions[pos_i + 1] if pos_i + 1 < len(art_positions) else len(flat)
-        span_lines = [flat[k][2] for k in range(f_idx, min(next_f_idx, f_idx + 12))]
-        total_len = sum(len(s) for s in span_lines)
-        has_body_lines = (next_f_idx - f_idx) >= 2 and total_len >= 65
+        next_f_idx = next_any_hdr.get(f_idx, len(flat))
+        span_body = [flat[k][2] for k in range(f_idx + 1, min(next_f_idx, f_idx + 12))]
+        total_len = len(ln) + sum(len(s) for s in span_body)
+        # OCR 목차 페이지 경계(머리글/로고/절 제목만 5~7줄 끼임)는 본문 단서가 없으므로 bodyless로 유지 (R03)
+        only_short_meta = (
+            len(span_body) <= 7
+            and all(
+                len(s) <= 55
+                and not RE_KO_BODY_CUE.search(s)
+                and not (len(s) >= 25 and s.endswith((".", "다")))
+                for s in span_body
+            )
+        )
+        has_body_lines = bool(span_body) and total_len >= 65 and not only_short_meta
         has_inline_body = len(ln) >= 65 or bool(RE_KO_BODY_CUE.search(ln))
         if has_body_lines or has_inline_body:
             substantive_later_idx[num] = max(substantive_later_idx.get(num, -1), f_idx)
         elif len(ln) <= 65 and not RE_KO_BODY_CUE.search(ln):
             bodyless_indices.append(f_idx)
+
+    # 뒤쪽에 실재하는 부칙 위치 사전 수집 (목차 말미 '부칙' 1줄 오분리 방지)
+    addendum_indices = [idx for idx, hdr in enumerate(flat_hdrs) if hdr and hdr[0] == "addendum"]
 
     # 연속된 본문 없는 조항 헤더 3개 이상 군집 중 과반수(최소 2개)가 뒤쪽 본문에 실재하면 목차로 확정
     bi_ptr = 0
@@ -1411,7 +1519,10 @@ def _scan_toc_and_promoted_rules(
             prev_idx = run[-1]
             curr_idx = bodyless_indices[bj]
             gap = curr_idx - prev_idx - 1
-            if gap <= 4 and all(len(flat[k][2]) <= 65 for k in range(prev_idx + 1, curr_idx)):
+            if gap <= 8 and all(
+                len(flat[k][2]) <= 65 and not RE_KO_BODY_CUE.search(flat[k][2])
+                for k in range(prev_idx + 1, curr_idx)
+            ):
                 run.append(curr_idx)
                 bj += 1
             else:
@@ -1427,6 +1538,13 @@ def _scan_toc_and_promoted_rules(
                     b_i, l_i, _ = flat[r_idx]
                     toc_positions.add((b_i, l_i))
                     last_toc_flat_idx = max(last_toc_flat_idx, r_idx)
+                # 목차 군집 직후(3줄 이내) 따라오는 '부칙' 항목도 뒤쪽에 실제 부칙이 있으면 목차로 흡수
+                for tail_idx in range(run[-1] + 1, min(len(flat), run[-1] + 4)):
+                    th = flat_hdrs[tail_idx]
+                    if th and th[0] == "addendum" and any(a_idx > tail_idx + 5 for a_idx in addendum_indices):
+                        b_i, l_i, _ = flat[tail_idx]
+                        toc_positions.add((b_i, l_i))
+                        last_toc_flat_idx = max(last_toc_flat_idx, tail_idx)
         bi_ptr = bj
 
     promoted_rules: dict[tuple[int, int], tuple[str, str, str]] = {}
@@ -1474,6 +1592,8 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
     addendum_sub_count = 0
     annex_sub_mode = False
     annex_saw_new_reg_cue = False
+    active_en_parent: tuple[str, str] | None = None
+    active_en_parent_title = ""
 
     def flush() -> None:
         nonlocal cur_lines, cur_has_table
@@ -1527,6 +1647,8 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
 
             if RE_CHAPTER.match(line):
                 current_chapter = line
+                active_en_parent = None
+                active_en_parent_title = ""
                 # '제7장 부 칙'·'제10장 부칙' 형태는 부칙 청크로 진입 (R06)
                 if RE_CHAPTER_ADDENDUM.search(line):
                     flush()
@@ -1558,6 +1680,41 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
             header = promoted_rules.get((bi, li)) or _detect_chunk_header(line)
             if header:
                 new_type, new_num, new_title = header
+                # 영문/국제연맹 PDF 페이지 반복 머리글 억제 (WorldRugby·WorldAthletics·R&A·WorldParaAthletics·IWWF) (R03)
+                # 동일 최상위 규칙(예: Law 18, TR25, Rule 14, Rule 2, Rule 25) 범위 내에서 하위조항 사이에
+                # 반복 등장하는 동일 번호·동일 제목(또는 빈 제목/쪽번호) 머리글은 새 청크로 나누지 않고 현재 본문에 병합
+                en_key = _parse_en_header_key(new_num) if new_type == "article" else None
+                if en_key is not None:
+                    en_prefix, en_major, en_is_top = en_key
+                    clean_en_title = re.sub(r"\s+\d{1,3}$", "", new_title).strip()
+                    is_pure_page_title = bool(re.fullmatch(r"\d{1,3}", new_title))
+                    if en_is_top and cur_type == "article" and active_en_parent == (en_prefix, en_major):
+                        is_same_parent_title = bool(
+                            clean_en_title
+                            and active_en_parent_title
+                            and (
+                                clean_en_title.lower() == active_en_parent_title.lower()
+                                or (
+                                    len(clean_en_title) >= 15
+                                    and clean_en_title[:25].lower() == active_en_parent_title[:25].lower()
+                                )
+                            )
+                        )
+                        if not new_title or is_pure_page_title or is_same_parent_title:
+                            cur_lines.append(line)
+                            continue
+                    if en_is_top:
+                        active_en_parent = (en_prefix, en_major)
+                        active_en_parent_title = "" if is_pure_page_title else clean_en_title
+                        if is_pure_page_title:
+                            new_title = ""
+                    elif active_en_parent != (en_prefix, en_major):
+                        active_en_parent = (en_prefix, en_major)
+                        active_en_parent_title = ""
+                else:
+                    active_en_parent = None
+                    active_en_parent_title = ""
+
                 # 인접한 동일 조항 제목 중복 줄(예: '제1조(목적)\n제1조(목적) 이 지침은...', '제4조(기관장의 책무)\n제4조(협회장의 책무)') 병합 (R04)
                 if (
                     new_type == "article"
@@ -1597,7 +1754,17 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                 # 별표 안의 자체 하위 기준·계약서 조항(예: 정관 [별표] 임직원 범죄 고발 기준 제1조~제7조)은 별표에 귀속 (R06)
                 # 합본 문서에서 별표 뒤에 새 규정 제목(RE_NEW_REG_TITLE_CUE)이 등장한 경우는 정상 분리 유지
                 if in_annex_or_addendum and cur_type == "annex" and new_type == "article":
-                    annex_head = " ".join(cur_lines[:3])
+                    # 별표 직후 줄바꿈으로 떨어져 나온 관련 조문 표기(예: '[별표 1]\n제47조의2\n... (관련)')는 별표 머리로 유지 (R02)
+                    if (
+                        not annex_saw_new_reg_cue
+                        and len(cur_lines) <= 4
+                        and not new_title
+                        and new_num != "제1조"
+                        and len(line) <= 15
+                    ):
+                        cur_lines.append(line)
+                        continue
+                    annex_head = " ".join(cur_lines[:6])
                     is_embedded_annex_rule = (
                         annex_sub_mode
                         or (
@@ -1650,7 +1817,37 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                 cur_lines.append(line)
 
     flush()
-    return chunks
+    return _drop_header_only_duplicate_stubs(chunks)
+
+
+_RE_STUB_BODY_WORD = re.compile(
+    r"(?:한다\.|하여야|할\s*수\s*있다|말한다|따른다|정한다|①|②|삭제|생략|\b(?:shall|must|may|will|should|means|includes|applies)\b)",
+    re.IGNORECASE,
+)
+
+
+def _drop_header_only_duplicate_stubs(chunks: list[ParsedChunk]) -> list[ParsedChunk]:
+    """같은 문서에 본문이 있는 동일 조항 번호가 존재할 때 제목만 있는 1줄 목차 스텁 청크를 제거합니다 (R04)."""
+    max_len_by_num: dict[str, int] = {}
+    for c in chunks:
+        if c.chunk_type == "article":
+            cur_len = len((c.content or "").strip())
+            if cur_len > max_len_by_num.get(c.article_num, 0):
+                max_len_by_num[c.article_num] = cur_len
+
+    cleaned: list[ParsedChunk] = []
+    for c in chunks:
+        if c.chunk_type == "article" and not c.has_table:
+            text = (c.content or "").strip()
+            if (
+                "\n" not in text
+                and len(text) < 110
+                and max_len_by_num.get(c.article_num, 0) >= len(text) + 40
+                and not _RE_STUB_BODY_WORD.search(text)
+            ):
+                continue
+        cleaned.append(c)
+    return cleaned
 
 
 def parse_filename_metadata(filepath: Path) -> tuple[str, str, str]:

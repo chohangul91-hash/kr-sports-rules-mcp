@@ -63,6 +63,7 @@ NON_REG_STRONG_KW = (
     "강습회", "워크숍", "랭킹목록", "선수권대회", "AmateurLatin", "필기교재",
     "코드목록", "불소사용금지관련정보", "안전관리대책", "설명자료", "교육자료", "사례집",
 )
+NON_REG_ALWAYS_KW = ("신구조문대비표",)
 NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회"})
 RE_BROKEN_TITLE = re.compile(r"^(?:PDF|.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$", re.IGNORECASE)
 RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
@@ -75,10 +76,16 @@ def is_non_regulation_doc(
     orig_filename: str = "",
     chunks: list[dict[str, Any]] | None = None,
 ) -> bool:
-    """경영공시·예산·감사보고서·공고·안내·신청서·설명자료 등 비규정 문서를 판별합니다."""
+    """경영공시·예산·감사보고서·공고·안내·신청서·설명자료·신구조문대비표 등 비규정 문서를 판별합니다."""
     dt = doc_type.strip()
     if dt in NON_REG_EXACT:
         return True
+    if any(kw in dt for kw in NON_REG_ALWAYS_KW):
+        return True
+    if orig_filename:
+        norm_orig_always = re.sub(r"[\s\-_.각]+", "", unicodedata.normalize("NFC", orig_filename))
+        if any(kw in norm_orig_always for kw in NON_REG_ALWAYS_KW):
+            return True
     if article_count >= 5:
         return False
     if any(kw in dt for kw in NON_REG_STRONG_KW):
@@ -119,14 +126,28 @@ def _load_crawler_state_meta(state_path: Path = CRAWLER_STATE_PATH) -> dict[str,
 
 
 _IGNORE_QUALIFIER_RE = re.compile(
-    r"^(?:\d{4,8}|\d{4}[.\-/]\d{1,2}(?:[.\-/]\d{1,2})?|현행|개정|제정|전면개정|전부개정|최종|수정|안|해설|"
-    r"국문|영문|한글|국문,\s*영문|영문,\s*국문|pdf|hwp|hwpx|제?\d+차.*|=.*|\d{4}년.*)$",
+    r"^(?:\d{4,8}|(?:\d{2}|\d{4})\s*[.\-/]\s*\d{1,2}(?:\s*[.\-/]\s*\d{1,2})?\.?|"
+    r"(?:일부|전부|전면|신규|최종|부분)?(?:개정|제정|수정|시행|승인|공포|확정|변경).*|"
+    r"현행|안|해설|원문|국문|영문|한글|국문,\s*영문|영문,\s*국문|pdf|hwp|hwpx|"
+    r"제?\d+차.*|=.*|\d{2,4}년.*)$",
     re.IGNORECASE,
+)
+_QUALIFIER_EMBEDDED_DATE_RE = re.compile(
+    r"(?:\d{4}\s*[.\-/]\s*\d{1,2}(?:\s*[.\-/]\s*\d{1,2})?|"
+    r"(?<!\d)\d{2}\s*[.\-/]\s*\d{1,2}\s*[.\-/]\s*\d{1,2}(?!\d)|"
+    r"\d{4}\s*년|\d{6,8})"
+)
+_QUALIFIER_AMEND_WORD_RE = re.compile(
+    r"(?:일부개정|전부개정|전면개정|개정|제정|시행|승인|공포|수정|확정|현행)"
 )
 
 
 def _extract_title_qualifiers(title: str) -> list[str]:
-    """게시글 제목의 괄호 속 의미 있는 구분자(예: '(노르딕복합)', '(초등부 저학년)')를 추출합니다."""
+    """게시글 제목의 괄호 속 의미 있는 구분자(예: '(노르딕복합)', '(초등부 저학년)')를 추출합니다.
+
+    공백 포함 날짜('(2024. 12. 06.)'), 2자리 연도('(21. 5. 7.)'), 개정이력('(일부개정 2026.03.13.)',
+    '(2025.05.27. 개정)') 등은 독립 규정 구분자가 아니므로 제외합니다 (R01).
+    """
     if not title:
         return []
     quals: list[str] = []
@@ -135,12 +156,22 @@ def _extract_title_qualifiers(title: str) -> list[str]:
         # '(스키점프/국문, 영문)' -> '스키점프'
         if "/" in inner:
             head_part = inner.split("/", 1)[0].strip()
-            if head_part and not _IGNORE_QUALIFIER_RE.match(head_part):
+            if (
+                head_part
+                and not _IGNORE_QUALIFIER_RE.match(head_part)
+                and not _QUALIFIER_EMBEDDED_DATE_RE.search(head_part)
+            ):
                 inner = head_part
-        if _IGNORE_QUALIFIER_RE.match(inner):
+        if (
+            _IGNORE_QUALIFIER_RE.match(inner)
+            or _QUALIFIER_EMBEDDED_DATE_RE.search(inner)
+            or _QUALIFIER_AMEND_WORD_RE.search(inner)
+        ):
             continue
         clean = re.sub(r"[\s,/·]+", "", inner)
         clean = re.sub(r"[^\w가-힣]", "", clean)
+        if not clean or clean.isdigit():
+            continue
         if 2 <= len(clean) <= 22:
             quals.append(clean)
     return quals
@@ -235,7 +266,7 @@ def _disambiguate_colliding_doc_types(
         qual_by_id: dict[int, str] = {}
         for r_id, sf, _, _, _ in rows:
             rec = state_meta.get(sf, {})
-            quals = _extract_title_qualifiers(rec.get("title", ""))
+            quals = [q for q in _extract_title_qualifiers(rec.get("title", "")) if not q.isdigit() and not re.search(r"\d{4,}", q)]
             if quals:
                 qual_by_id[r_id] = quals[0]
         distinct_quals = {q.lower() for q in qual_by_id.values()}
@@ -536,7 +567,72 @@ def recover_doc_meta(
         elif clean_date == "20261213":
             clean_date = "00000000"
 
+    clean_doc, clean_date = _normalize_edition_doc_type(clean_doc, clean_date)
     return clean_doc, clean_date
+
+
+RE_EDITION_CYCLE_PREFIX = re.compile(r"^((?:19|20)\d{2})((?:19|20)\d{2})(?=[가-힣A-Za-z])")
+RE_EDITION_REV_SUFFIX = re.compile(
+    r"(?:_?최종|(?<!\d)\d{4}년(?:\d{1,2}월)?(?:일부|전부|전면)?개정본|(?:일부|전부|전면)?개정안전문[\d.\-_]*)$"
+)
+RE_EDITION_AMEND_CHARTER = re.compile(r"^개정(정관)_?전문[\d.\-_]*$")
+RE_LEADING_YEAR_PREFIX = re.compile(r"^(?:19|20)\d{2}(?:년도?)?(?=[가-힣])")
+
+
+def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str, str]:
+    """규정명 끝에 붙은 판본·개정본·최종 표기와 선두 연도 주기를 정규화합니다 (R02)."""
+    dt = unicodedata.normalize("NFC", doc_type or "").strip()
+    eff = effective_date
+    if not dt:
+        return dt, eff
+
+    m_charter = RE_EDITION_AMEND_CHARTER.match(dt)
+    if m_charter:
+        dt = m_charter.group(1)
+
+    stripped_suffix = RE_EDITION_REV_SUFFIX.sub("", dt).strip(" _-")
+    if stripped_suffix and len(stripped_suffix) >= 2:
+        dt = stripped_suffix
+
+    m_cycle = RE_EDITION_CYCLE_PREFIX.match(dt)
+    if m_cycle:
+        start_year = int(m_cycle.group(1))
+        end_year = int(m_cycle.group(2))
+        if 1990 <= start_year <= end_year <= start_year + 10:
+            rest = dt[m_cycle.end():].strip(" _-")
+            if len(rest) >= 2:
+                dt = rest
+                if eff == "00000000":
+                    eff = f"{start_year:04d}0101"
+
+    return dt, eff
+
+
+def _merge_edition_year_prefixed_docs(conn: sqlite3.Connection) -> int:
+    """같은 단체에 연도 없는 기본 규정명(예: '가맹기구규약준수국제표준')이 이미 있으면 선두 연도 판본('2024...')을 합칩니다."""
+    rows = conn.execute("SELECT id, org_name, doc_type FROM regulations").fetchall()
+    existing_by_org: dict[str, set[str]] = {}
+    for _, org_name, doc_type in rows:
+        existing_by_org.setdefault(org_name, set()).add(doc_type)
+
+    merged = 0
+    for r_id, org_name, doc_type in rows:
+        m = RE_LEADING_YEAR_PREFIX.match(doc_type)
+        if not m:
+            continue
+        base_doc = doc_type[m.end():].strip(" _-")
+        if base_doc and base_doc != doc_type and base_doc in existing_by_org.get(org_name, set()):
+            new_cat = classify_regulation_category(org_name, base_doc)
+            conn.execute(
+                "UPDATE regulations SET doc_type = ?, category = ? WHERE id = ?",
+                [base_doc, new_cat, r_id],
+            )
+            conn.execute(
+                "UPDATE articles SET doc_type = ?, category = ? WHERE regulation_id = ?",
+                [base_doc, new_cat, r_id],
+            )
+            merged += 1
+    return merged
 
 
 RE_SOURCE_DOC_KEY = re.compile(r"^([^_]+)_(.+?)_\d{8}(?:_[0-9a-fA-F]{5,12})?\.[^.]+$")
@@ -774,7 +870,12 @@ def build_database(
     )
     state_meta = _load_crawler_state_meta(eff_state_path) if eff_state_path else {}
 
-    conn = sqlite3.connect(str(db_path))
+    tmp_db_path = db_path.with_suffix(db_path.suffix + ".build.tmp")
+    if tmp_db_path.exists():
+        tmp_db_path.unlink(missing_ok=True)
+
+    conn = sqlite3.connect(str(tmp_db_path))
+    built_ok = False
     try:
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.executescript(SCHEMA_SQL)
@@ -874,7 +975,7 @@ def build_database(
 
         preserved_fallback_orgs: list[str] = []
         preserved_fallback_regs: list[str] = []
-        if fallback_db_path and fallback_db_path.resolve() != db_path.resolve():
+        if fallback_db_path and fallback_db_path.exists() and fallback_db_path.resolve() != tmp_db_path.resolve():
             preserved_fallback_orgs = _merge_missing_orgs_from_fallback(conn, fallback_db_path)
             if preserved_fallback_orgs:
                 logger.warning(
@@ -896,6 +997,11 @@ def build_database(
         disambiguated_regs = _disambiguate_colliding_doc_types(conn, state_meta)
         if disambiguated_regs:
             logger.info("충돌 규정명 분리 완료: %d건", disambiguated_regs)
+
+        # 선두 연도 판본(예: '2024가맹기구규약준수국제표준')을 동일 단체 기본 규정명으로 통합
+        merged_year_docs = _merge_edition_year_prefixed_docs(conn)
+        if merged_year_docs:
+            logger.info("연도 접두 판본 규정 통합 완료: %d건", merged_year_docs)
 
         # 동일 (org_name, doc_type) 중 본문 청크가 존재하고 이미 시행된(effective_date <= 기준일) 최신 판본을 우선 is_latest=1 태깅
         ref_date = _today_kst_yyyymmdd(as_of)
@@ -957,9 +1063,12 @@ def build_database(
             [built_at],
         )
 
-        # FTS5 인덱스 구축
+        # FTS5 인덱스 구축 및 교체 전 무결성 검증 (R01)
         conn.execute("INSERT INTO articles_fts(articles_fts) VALUES('rebuild');")
         conn.commit()
+        qc = conn.execute("PRAGMA quick_check;").fetchone()
+        if not qc or str(qc[0]).lower() != "ok":
+            raise RuntimeError(f"신규 DB 무결성 검사 실패: {qc}")
 
         final_regs = conn.execute("SELECT COUNT(*) FROM regulations;").fetchone()[0]
         final_chunks = conn.execute("SELECT COUNT(*) FROM articles;").fetchone()[0]
@@ -980,21 +1089,29 @@ def build_database(
             "preserved_fallback_regulations": preserved_fallback_regs,
             "latest_by_category": dict(cat_rows),
         }
-        logger.info(
-            "DB 구축 완료: %s (규정 %d건, 최신 %d건, 총 청크 %d건, 비규정 제외 %d건, 제목 복원 %d건, 시행일 복구 %d건, 폴백 보존 %d단체, 분류=%s)",
-            db_path,
-            final_regs,
-            latest_count,
-            final_chunks,
-            skipped_non_reg,
-            recovered_titles,
-            recovered_dates,
-            len(preserved_fallback_orgs),
-            dict(cat_rows),
-        )
-        return summary
+        built_ok = True
     finally:
         conn.close()
+        if built_ok:
+            tmp_db_path.replace(db_path)
+        else:
+            tmp_db_path.unlink(missing_ok=True)
+            for suffix in ("-wal", "-shm"):
+                Path(str(tmp_db_path) + suffix).unlink(missing_ok=True)
+
+    logger.info(
+        "DB 구축 완료: %s (규정 %d건, 최신 %d건, 총 청크 %d건, 비규정 제외 %d건, 제목 복원 %d건, 시행일 복구 %d건, 폴백 보존 %d단체, 분류=%s)",
+        db_path,
+        final_regs,
+        latest_count,
+        final_chunks,
+        skipped_non_reg,
+        recovered_titles,
+        recovered_dates,
+        len(preserved_fallback_orgs),
+        dict(cat_rows),
+    )
+    return summary
 
 
 if __name__ == "__main__":

@@ -280,11 +280,23 @@ def _submit_form(
     return client.get(action, params=data, headers={"Referer": referer}, timeout=20.0)
 
 
+def _record_partial_list_error(source: dict[str, Any] | None, reason: str) -> None:
+    """페이지네이션·상세 조회 부분 실패(HTTP 5xx/네트워크 예외)를 source에 기록해 폴백 보존을 활성화합니다."""
+    if source is None:
+        return
+    prev = str(source.get("_partial_list_error") or "").strip()
+    if not prev:
+        source["_partial_list_error"] = reason
+    elif reason not in prev and len(prev) < 240:
+        source["_partial_list_error"] = f"{prev}; {reason}"
+
+
 def _fetch_paginated_pages(
     url: str,
     client: httpx.Client,
     max_pages: int = DEFAULT_MAX_PAGES,
     search_keywords: tuple[str, ...] | list[str] | None = DEFAULT_SEARCH_KEYWORDS,
+    source: dict[str, Any] | None = None,
 ) -> list[tuple[str, str]]:
     """1페이지 HTML, 페이지네이션(GET/POST), 게시판 키워드 검색('규정','정관','지침','규칙','세칙') 결과를 수집합니다."""
     resp = client.get(url)
@@ -354,6 +366,10 @@ def _fetch_paginated_pages(
         seen_urls.add(next_url)
         try:
             r = client.get(next_url, headers={"Referer": first_url}, timeout=20.0)
+            if r.status_code >= 500:
+                _record_partial_list_error(source, f"HTTP {r.status_code} on {next_url}")
+                logger.warning("페이지네이션 서버 오류 (%s): HTTP %d", next_url, r.status_code)
+                continue
             if r.status_code >= 400:
                 continue
             h = _decode_html(r)
@@ -364,7 +380,9 @@ def _fetch_paginated_pages(
             final_u = str(r.url)
             pages.append((final_u, h))
             _discover_links(h, final_u)
-        except Exception:
+        except Exception as exc:
+            _record_partial_list_error(source, f"{type(exc).__name__} on {next_url}")
+            logger.warning("페이지네이션 조회 예외 (%s): %s", next_url, exc)
             continue
 
     # 3) POST 페이지네이션 + 게시판 키워드 검색('규정', '정관', '지침', '규칙', '세칙')
@@ -381,6 +399,9 @@ def _fetch_paginated_pages(
                         try:
                             pdata = {**base_data, page_field: str(pno)}
                             r = _submit_form(client, action, "post", pdata, first_url, is_euc_kr)
+                            if r.status_code >= 500:
+                                _record_partial_list_error(source, f"POST HTTP {r.status_code} on page {pno}")
+                                break
                             if r.status_code >= 400:
                                 break
                             h = _decode_html(r)
@@ -389,7 +410,8 @@ def _fetch_paginated_pages(
                                 break
                             seen_hashes.add(hh)
                             pages.append((str(r.url), h))
-                        except Exception:
+                        except Exception as exc:
+                            _record_partial_list_error(source, f"POST {type(exc).__name__} on page {pno}")
                             break
 
         # 3b) 키워드 검색 폼 자동 제출 (자료실/공지 혼재 게시판에서도 규정/정관/지침/규칙 누락 방지)
@@ -401,6 +423,9 @@ def _fetch_paginated_pages(
                         if page_field:
                             qdata[page_field] = "1"
                         r = _submit_form(client, action, method, qdata, first_url, is_euc_kr)
+                        if r.status_code >= 500:
+                            _record_partial_list_error(source, f"search '{kw}' HTTP {r.status_code}")
+                            continue
                         if r.status_code >= 400:
                             continue
                         h = _decode_html(r)
@@ -409,7 +434,8 @@ def _fetch_paginated_pages(
                             continue
                         seen_hashes.add(hh)
                         pages.append((str(r.url), h))
-                    except Exception:
+                    except Exception as exc:
+                        _record_partial_list_error(source, f"search '{kw}' {type(exc).__name__}")
                         continue
 
     return pages
@@ -713,7 +739,7 @@ def crawl_generic_direct(source: dict[str, Any], client: httpx.Client) -> list[R
     """그누보드/전자정부/정적파일/아임웹/KBoard 등 직접 다운로드 링크형 규정 페이지 범용 어댑터 (페이지네이션 지원)."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
     all_cands: list[RegulationCandidate] = []
     seen: set[str] = set()
     for page_url, html in pages:
@@ -806,6 +832,9 @@ def _extract_board_detail_candidates_from_html(
             break
         try:
             pr = client.get(post_url, headers={"Referer": base_url}, timeout=15.0)
+            if pr.status_code >= 500:
+                _record_partial_list_error(source, f"detail HTTP {pr.status_code} on {post_url}")
+                continue
             if pr.status_code >= 400:
                 continue
             pr_html = _decode_html(pr)
@@ -833,6 +862,7 @@ def _extract_board_detail_candidates_from_html(
                 )
             )
         except Exception as exc:
+            _record_partial_list_error(source, f"detail {type(exc).__name__} on {post_url}")
             logger.debug("상세 게시글 조회 실패 (%s): %s", post_url, exc)
             continue
 
@@ -843,7 +873,7 @@ def crawl_board_detail(source: dict[str, Any], client: httpx.Client) -> list[Reg
     """2단계 게시판 어댑터: 다중 페이지 목록 -> 개별 게시글 상세 -> 첨부파일 링크 추출."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
     all_cands: list[RegulationCandidate] = []
     seen: set[str] = set()
     for page_url, html in pages:
@@ -852,6 +882,8 @@ def crawl_board_detail(source: dict[str, Any], client: httpx.Client) -> list[Reg
         rem = max_files - len(all_cands)
         sub_src = {**source, "max_files": rem}
         page_cands = _extract_board_detail_candidates_from_html(html, page_url, sub_src, client)
+        if sub_src.get("_partial_list_error"):
+            _record_partial_list_error(source, str(sub_src["_partial_list_error"]))
         for c in page_cands:
             k = _cand_key(c)
             if k not in seen:
@@ -864,7 +896,7 @@ def crawl_sports_portal_filedownload(source: dict[str, Any], client: httpx.Clien
     """sports.or.kr 계열 포털(대한요트협회, 대한조정협회 등)의 filedownload(id)/data-id 전용 어댑터."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
 
     candidates: list[RegulationCandidate] = []
     seen: set[str] = set()
@@ -969,7 +1001,14 @@ def crawl_kva_org(source: dict[str, Any], client: httpx.Client) -> list[Regulati
     for _, title, detail_url, date_str in posts[: max(max_files * 2, 100)]:
         if len(candidates) >= max_files:
             break
-        dr = client.get(detail_url, headers={"Referer": base_url}, timeout=15.0)
+        try:
+            dr = client.get(detail_url, headers={"Referer": base_url}, timeout=15.0)
+        except Exception as exc:
+            _record_partial_list_error(source, f"kva detail {type(exc).__name__} on {detail_url}")
+            continue
+        if dr.status_code >= 500:
+            _record_partial_list_error(source, f"kva detail HTTP {dr.status_code} on {detail_url}")
+            continue
         if dr.status_code >= 400:
             continue
         dsoup = BeautifulSoup(_decode_html(dr), "html.parser")
@@ -994,7 +1033,7 @@ def crawl_judo_org(source: dict[str, Any], client: httpx.Client) -> list[Regulat
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
     priority_keywords = source.get("priority_keywords", ["스포츠공정위원회", "정관", "국가대표", "규정"])
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
     base_url = pages[0][0]
 
     posts: list[tuple[int, str, str, str, str | None]] = []
@@ -1029,7 +1068,14 @@ def crawl_judo_org(source: dict[str, Any], client: httpx.Client) -> list[Regulat
     for _, title, i1, i2, date_str in posts[: max(max_files * 2, 100)]:
         if len(candidates) >= max_files:
             break
-        dr = client.post(view_url, data={"i1": i1, "i2": i2}, headers={"Referer": base_url})
+        try:
+            dr = client.post(view_url, data={"i1": i1, "i2": i2}, headers={"Referer": base_url})
+        except Exception as exc:
+            _record_partial_list_error(source, f"judo detail {type(exc).__name__}")
+            continue
+        if dr.status_code >= 500:
+            _record_partial_list_error(source, f"judo detail HTTP {dr.status_code}")
+            continue
         if dr.status_code >= 400:
             continue
         dhtml = _decode_html(dr)
@@ -1058,7 +1104,7 @@ def crawl_gateball_org(source: dict[str, Any], client: httpx.Client) -> list[Reg
     """대한게이트볼협회 전용 어댑터: data-IDX_CONTENTS -> /index.php/Contents -> /index.php/Contents/Download."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
     base_url, first_html = pages[0]
     m_b = re.search(r"IDX_BOARD:\s*(\d+)", first_html)
     idx_board = m_b.group(1) if m_b else "15"
@@ -1090,7 +1136,14 @@ def crawl_gateball_org(source: dict[str, Any], client: httpx.Client) -> list[Reg
         if len(candidates) >= max_files:
             break
         detail_url = urljoin(base_url, f"/index.php/Contents?IDX_BOARD={idx_board}&IDX_CONTENTS={idx_c}")
-        dr = client.get(detail_url, headers={"Referer": base_url})
+        try:
+            dr = client.get(detail_url, headers={"Referer": base_url})
+        except Exception as exc:
+            _record_partial_list_error(source, f"gateball detail {type(exc).__name__}")
+            continue
+        if dr.status_code >= 500:
+            _record_partial_list_error(source, f"gateball detail HTTP {dr.status_code}")
+            continue
         if dr.status_code >= 400:
             continue
         dsoup = BeautifulSoup(_decode_html(dr), "html.parser")
@@ -1117,7 +1170,7 @@ def crawl_mangboard_org(source: dict[str, Any], client: httpx.Client) -> list[Re
     """WordPress MangBoard 전용 어댑터 (대한스키스노보드협회 등)."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
     base_url, first_html = pages[0]
     m_ajax = re.search(r'mb_urls\["ajax_url"\]\s*=\s*["\']([^"\']+)["\']', first_html)
     ajax_url = m_ajax.group(1) if m_ajax else urljoin(base_url, "/wp-admin/admin-ajax.php")
@@ -1154,7 +1207,14 @@ def crawl_mangboard_org(source: dict[str, Any], client: httpx.Client) -> list[Re
     for _, title, post_url, date_str in posts[: max(max_files * 2, 100)]:
         if len(candidates) >= max_files:
             break
-        dr = client.get(post_url, headers={"Referer": base_url})
+        try:
+            dr = client.get(post_url, headers={"Referer": base_url})
+        except Exception as exc:
+            _record_partial_list_error(source, f"mangboard detail {type(exc).__name__}")
+            continue
+        if dr.status_code >= 500:
+            _record_partial_list_error(source, f"mangboard detail HTTP {dr.status_code}")
+            continue
         if dr.status_code >= 400:
             continue
         dhtml = _decode_html(dr)
@@ -1174,7 +1234,14 @@ def crawl_mangboard_org(source: dict[str, Any], client: httpx.Client) -> list[Re
             "file_pid": file_pid,
             "file_name": file_name,
         })
-        ar = client.post(ajax_url, data=payload, headers={"Referer": post_url})
+        try:
+            ar = client.post(ajax_url, data=payload, headers={"Referer": post_url})
+        except Exception as exc:
+            _record_partial_list_error(source, f"mangboard ajax {type(exc).__name__}")
+            continue
+        if ar.status_code >= 500:
+            _record_partial_list_error(source, f"mangboard ajax HTTP {ar.status_code}")
+            continue
         if ar.status_code >= 400:
             continue
         try:
@@ -1201,7 +1268,7 @@ def crawl_esports_org(source: dict[str, Any], client: httpx.Client) -> list[Regu
     """한국이스포츠협회 전용 어댑터: Download(doc_id, fid) -> POST /action/file_download."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
 
     candidates: list[RegulationCandidate] = []
     seen: set[tuple[str, str]] = set()
@@ -1250,7 +1317,7 @@ def crawl_tennis_org(source: dict[str, Any], client: httpx.Client) -> list[Regul
     """대한테니스협회 전용 어댑터: fn_allFileDown_list(articleSeq) -> POST /community/allFileDown.do."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
 
     candidates: list[RegulationCandidate] = []
     seen_pk: set[str] = set()
@@ -1294,7 +1361,16 @@ def crawl_yoga_api(source: dict[str, Any], client: httpx.Client) -> list[Regulat
     seen: set[str] = set()
     for page in range(1, max_pages + 1):
         api_url = urljoin(base_url, f"/api/v1/bbs/REGULATION?searchWord=&page={page}&size=50")
-        resp = client.get(api_url, headers={"Referer": base_url})
+        try:
+            resp = client.get(api_url, headers={"Referer": base_url})
+        except Exception as exc:
+            if page == 1:
+                raise
+            _record_partial_list_error(source, f"yoga_api {type(exc).__name__} on page {page}")
+            break
+        if resp.status_code >= 500:
+            _record_partial_list_error(source, f"yoga_api HTTP {resp.status_code} on page {page}")
+            break
         if resp.status_code >= 400:
             break
         items = resp.json().get("data", {}).get("list", [])
@@ -1412,7 +1488,16 @@ def crawl_kua_api(source: dict[str, Any], client: httpx.Client) -> list[Regulati
     seen: set[str] = set()
     for page in range(1, max_pages + 1):
         api_url = urljoin(base_url, f"/next-proxy/regulations?page={page}&size=50")
-        resp = client.get(api_url, headers={"Referer": base_url})
+        try:
+            resp = client.get(api_url, headers={"Referer": base_url})
+        except Exception as exc:
+            if page == 1:
+                raise
+            _record_partial_list_error(source, f"kua_api {type(exc).__name__} on page {page}")
+            break
+        if resp.status_code >= 500:
+            _record_partial_list_error(source, f"kua_api HTTP {resp.status_code} on page {page}")
+            break
         if resp.status_code >= 400:
             break
         items = resp.json().get("regulations", [])
@@ -1452,7 +1537,7 @@ def crawl_imweb_board(source: dict[str, Any], client: httpx.Client) -> list[Regu
     """아임웹 게시판 전용 어댑터 (대한보디빌딩협회 등): bmode=view&idx=... -> cdn.imweb.me/upload/..."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
     base_url = pages[0][0]
     priority_keywords = source.get("priority_keywords", ["스포츠공정위원회", "정관", "국가대표", "규정"])
 
@@ -1485,7 +1570,14 @@ def crawl_imweb_board(source: dict[str, Any], client: httpx.Client) -> list[Regu
     for _, title, post_url, date_str in posts[: max(max_files * 2, 100)]:
         if len(candidates) >= max_files:
             break
-        dr = client.get(post_url, headers={"Referer": base_url})
+        try:
+            dr = client.get(post_url, headers={"Referer": base_url})
+        except Exception as exc:
+            _record_partial_list_error(source, f"imweb detail {type(exc).__name__}")
+            continue
+        if dr.status_code >= 500:
+            _record_partial_list_error(source, f"imweb detail HTTP {dr.status_code}")
+            continue
         if dr.status_code >= 400:
             continue
         m_file = re.search(r"(S[0-9a-zA-Z]{10,}/[0-9a-zA-Z_-]+\.(?:pdf|hwp|hwpx))", dr.text, re.I)
@@ -1524,11 +1616,20 @@ def crawl_appcom_community(source: dict[str, Any], client: httpx.Client) -> list
     all_items: list[dict[str, Any]] = []
     seen_aseq: set[str] = set()
     for page in range(1, max_pages + 1):
-        rl = client.post(
-            urljoin(base_url, "/community/api/article/list.do"),
-            data={"boardSeq": bseq, "currentPage": str(page), "recordCountPerPage": "20", "pageUnit": "20", "pageSize": "20"},
-            headers=hdrs,
-        )
+        try:
+            rl = client.post(
+                urljoin(base_url, "/community/api/article/list.do"),
+                data={"boardSeq": bseq, "currentPage": str(page), "recordCountPerPage": "20", "pageUnit": "20", "pageSize": "20"},
+                headers=hdrs,
+            )
+        except Exception as exc:
+            if page == 1:
+                raise
+            _record_partial_list_error(source, f"appcom list {type(exc).__name__} on page {page}")
+            break
+        if rl.status_code >= 500:
+            _record_partial_list_error(source, f"appcom list HTTP {rl.status_code} on page {page}")
+            break
         if rl.status_code >= 400:
             break
         j = rl.json()
@@ -1566,11 +1667,18 @@ def crawl_appcom_community(source: dict[str, Any], client: httpx.Client) -> list
     for _, title, aseq, date_str in scored[: max(max_files * 2, 100)]:
         if len(candidates) >= max_files:
             break
-        rd = client.post(
-            urljoin(base_url, "/community/api/article/detail.do"),
-            data={"boardSeq": bseq, "articleSeq": aseq},
-            headers=hdrs,
-        )
+        try:
+            rd = client.post(
+                urljoin(base_url, "/community/api/article/detail.do"),
+                data={"boardSeq": bseq, "articleSeq": aseq},
+                headers=hdrs,
+            )
+        except Exception as exc:
+            _record_partial_list_error(source, f"appcom detail {type(exc).__name__}")
+            continue
+        if rd.status_code >= 500:
+            _record_partial_list_error(source, f"appcom detail HTTP {rd.status_code}")
+            continue
         if rd.status_code >= 400:
             continue
         d = rd.json().get("data", {})
@@ -1613,7 +1721,7 @@ def crawl_badminton_org(source: dict[str, Any], client: httpx.Client) -> list[Re
     """대한배드민턴협회 전용 어댑터: fn_fileDown('C', idx) -> /dev/dist/commonFileDown.asp."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, source=source)
     candidates: list[RegulationCandidate] = []
     seen: set[str] = set()
     for base_url, html in pages:
@@ -1692,7 +1800,16 @@ def crawl_archery_api(source: dict[str, Any], client: httpx.Client) -> list[Regu
     seen: set[str] = set()
     for page in range(max_pages):
         api_url = f"https://{api_host}/api/client/rules?page={page}&size=50"
-        resp = client.get(api_url, headers={"Referer": base_url})
+        try:
+            resp = client.get(api_url, headers={"Referer": base_url})
+        except Exception as exc:
+            if page == 0:
+                raise
+            _record_partial_list_error(source, f"archery_api {type(exc).__name__} on page {page}")
+            break
+        if resp.status_code >= 500:
+            _record_partial_list_error(source, f"archery_api HTTP {resp.status_code} on page {page}")
+            break
         if resp.status_code >= 400:
             break
         data = resp.json().get("data", {})
@@ -1741,7 +1858,16 @@ def crawl_curling_api(source: dict[str, Any], client: httpx.Client) -> list[Regu
     candidates: list[RegulationCandidate] = []
     seen: set[str] = set()
     for page in range(1, max_pages + 1):
-        resp = client.get(urljoin(base_url, f"/api/list?category=8&now_page={page}"), headers={"Referer": base_url})
+        try:
+            resp = client.get(urljoin(base_url, f"/api/list?category=8&now_page={page}"), headers={"Referer": base_url})
+        except Exception as exc:
+            if page == 1:
+                raise
+            _record_partial_list_error(source, f"curling_api {type(exc).__name__} on page {page}")
+            break
+        if resp.status_code >= 500:
+            _record_partial_list_error(source, f"curling_api HTTP {resp.status_code} on page {page}")
+            break
         if resp.status_code >= 400:
             break
         items = resp.json()
@@ -1794,7 +1920,7 @@ def crawl_kta_org(source: dict[str, Any], client: httpx.Client) -> list[Regulati
     """대한태권도협회 전용 어댑터: javascript:file_download('URL') 및 직링크 PDF(겨루기·품새·격파) 수집."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, search_keywords=None)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, search_keywords=None, source=source)
 
     candidates: list[RegulationCandidate] = []
     seen: set[str] = set()

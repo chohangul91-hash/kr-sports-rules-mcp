@@ -15,11 +15,12 @@ import ast
 import asyncio
 import json
 import re
+import sqlite3
 import sys
 from pathlib import Path
 from typing import Any
 
-from src import mcp_server
+from src import mcp_server, rules_service
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DATASET = BASE_DIR / "tests" / "eval_dataset.json"
@@ -186,6 +187,68 @@ def _verify_step2_citation(step1_text: str, step2_text: str, next_tool: str, nex
     return True
 
 
+_TRUNC_MARKER_RE = re.compile(r"\.{3}\([^)\n]*생략[^)\n]*\)\.{0,3}")
+
+
+def _verify_citations_against_db(
+    text: str,
+    tool_name: str,
+    args: dict[str, Any],
+    conn: sqlite3.Connection,
+) -> bool:
+    """도구 응답의 evidence_id·단체·규정명·시행일·최신 판본·본문을 실제 SQLite DB와 교차 검증합니다 (R05)."""
+    if tool_name not in {"get_exact_article", "search_regulations", "compare_provisions"}:
+        return True
+    header_re = _STEP2_HEADER_RE if tool_name == "get_exact_article" else _STEP1_HEADER_RE
+    matches = list(header_re.finditer(text))
+    if not matches:
+        return tool_name != "get_exact_article"
+
+    require_latest = bool(args.get("only_latest", True)) and not bool(args.get("evidence_id"))
+    for idx, m in enumerate(matches):
+        ev_id = (m.group("ev") or "").strip()
+        if not ev_id:
+            return False
+        row = conn.execute(
+            """
+            SELECT org_name, doc_type, effective_date, article_num, is_latest, content
+            FROM articles
+            WHERE evidence_id = ?
+            """,
+            [ev_id],
+        ).fetchone()
+        if row is None:
+            return False
+        db_org, db_doc, db_date, db_num, db_latest, db_content = row
+        if db_org != m.group("org") or db_doc != m.group("doc") or db_date != m.group("date"):
+            return False
+        if _normalize_eval_article_num(db_num) != _normalize_eval_article_num(m.group("num")):
+            return False
+        if require_latest and int(db_latest) != 1:
+            return False
+
+        end_pos = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
+        section = text[m.end():end_pos]
+        dm = _DATA_BLOCK_RE.search(section)
+        if not dm:
+            return False
+        snippet = dm.group(1).strip()
+        if snippet.startswith("..."):
+            snippet = snippet[3:]
+        if snippet.endswith("...(생략)"):
+            snippet = snippet[:-7]
+        snippet = _TRUNC_MARKER_RE.sub("", snippet).strip()
+        # 가장 긴 비공백 조각으로 실제 DB 원문 포함 여부 검증
+        probes = [ln.strip() for ln in snippet.splitlines() if len(ln.strip()) >= 8]
+        probe = probes[0][:60] if probes else snippet[:60].strip()
+        if probe and probe not in db_content:
+            mid_start = max(0, len(snippet) // 2 - 20)
+            mid_probe = snippet[mid_start : mid_start + 40].strip()
+            if not mid_probe or mid_probe not in db_content:
+                return False
+    return True
+
+
 async def run_deterministic_eval(dataset_path: Path = DEFAULT_DATASET) -> dict[str, Any]:
     """MCPServer를 직접 호출해 스키마 크기, 응답 크기, 체이닝 완주율을 측정합니다."""
     tools = await mcp_server.mcp.list_tools()
@@ -202,56 +265,69 @@ async def run_deterministic_eval(dataset_path: Path = DEFAULT_DATASET) -> dict[s
     chain_total = 0
     chain_completed = 0
 
-    for case in dataset:
-        res1 = await mcp_server.mcp.call_tool(case["initial_tool"], case["initial_args"])
-        text1 = _extract_text(res1)
-        is_err1 = bool(getattr(res1, "is_error", False))
-        expect_error = bool(case.get("expect_error", False))
-        expect_chain = bool(case.get("expect_chain", False))
+    db_path = rules_service.get_db_path()
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        for case in dataset:
+            res1 = await mcp_server.mcp.call_tool(case["initial_tool"], case["initial_args"])
+            text1 = _extract_text(res1)
+            is_err1 = bool(getattr(res1, "is_error", False))
+            expect_error = bool(case.get("expect_error", False))
+            expect_chain = bool(case.get("expect_chain", False))
 
-        evidence_ok = all(ev in text1 for ev in case.get("expected_evidence", []))
-        error_ok = is_err1 == expect_error
-        chain_ok = True
-        step2_info: dict[str, Any] | None = None
+            evidence_ok = all(ev in text1 for ev in case.get("expected_evidence", []))
+            error_ok = is_err1 == expect_error
+            db_ok1 = True if (expect_error or is_err1) else _verify_citations_against_db(
+                text1, case["initial_tool"], case["initial_args"], conn
+            )
+            chain_ok = True
+            step2_info: dict[str, Any] | None = None
 
-        if expect_chain:
-            chain_total += 1
-            parsed = parse_first_hint_call(text1)
-            if parsed is None:
-                chain_ok = False
-            else:
-                next_tool, next_args = parsed
-                expected_next = case.get("expected_next_tool")
-                if expected_next and next_tool != expected_next:
+            if expect_chain:
+                chain_total += 1
+                parsed = parse_first_hint_call(text1)
+                if parsed is None:
                     chain_ok = False
                 else:
-                    res2 = await mcp_server.mcp.call_tool(next_tool, next_args)
-                    text2 = _extract_text(res2)
-                    is_err2 = bool(getattr(res2, "is_error", False))
-                    citation_ok = (not is_err2) and _verify_step2_citation(text1, text2, next_tool, next_args)
-                    chain_ok = citation_ok
-                    step2_info = {
-                        "tool": next_tool,
-                        "args": next_args,
-                        "is_error": is_err2,
-                        "citation_ok": citation_ok,
-                        "chars": len(text2),
-                    }
-                    if chain_ok:
-                        chain_completed += 1
+                    next_tool, next_args = parsed
+                    expected_next = case.get("expected_next_tool")
+                    if expected_next and next_tool != expected_next:
+                        chain_ok = False
+                    else:
+                        res2 = await mcp_server.mcp.call_tool(next_tool, next_args)
+                        text2 = _extract_text(res2)
+                        is_err2 = bool(getattr(res2, "is_error", False))
+                        citation_ok = (
+                            (not is_err2)
+                            and _verify_step2_citation(text1, text2, next_tool, next_args)
+                            and _verify_citations_against_db(text2, next_tool, next_args, conn)
+                        )
+                        chain_ok = citation_ok
+                        step2_info = {
+                            "tool": next_tool,
+                            "args": next_args,
+                            "is_error": is_err2,
+                            "citation_ok": citation_ok,
+                            "chars": len(text2),
+                        }
+                        if chain_ok:
+                            chain_completed += 1
 
-        ok = evidence_ok and error_ok and chain_ok
-        if ok:
-            passed += 1
-        case_results.append(
-            {
-                "id": case["id"],
-                "passed": ok,
-                "is_error": is_err1,
-                "chars": len(text1),
-                "step2": step2_info,
-            }
-        )
+            ok = evidence_ok and error_ok and db_ok1 and chain_ok
+            if ok:
+                passed += 1
+            case_results.append(
+                {
+                    "id": case["id"],
+                    "passed": ok,
+                    "is_error": is_err1,
+                    "db_verified": db_ok1,
+                    "chars": len(text1),
+                    "step2": step2_info,
+                }
+            )
+    finally:
+        conn.close()
 
     # 대표 응답 크기 측정
     r_list = _extract_text(await mcp_server.mcp.call_tool("list_available_regulations", {}))

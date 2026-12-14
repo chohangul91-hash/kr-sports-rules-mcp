@@ -37,7 +37,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-14.5"
+PARSER_VERSION = "2026-12-14.6"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -1159,11 +1159,20 @@ RE_CHAPTER_ADDENDUM = re.compile(r"부\s*칙(?:\s*[<(（].*[>)）])?$")
 RE_ARTICLE = re.compile(
     r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?)(?:\s*(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\)|\[([^\]]+)\]|<([^>]+)>|:\s*([^①②③\n]{1,30})))?(.*)$"
 )
-# 본문 참조 오탐 방지: 제O조 뒤에 조사/어미·'제K항/호/목'·'참조'·'관련'·영문항·범위항이 오면 조항 헤더가 아님
-# ('목적', '제31조 11항 교체', '제16조 3항 규정 적용' 등 조항 제목형은 보호) (R02)
+# 본문 참조 오탐 방지: 제O조 뒤에 공백 없이 조사/어미가 붙으면 본문 참조로 판정
 RE_ARTICLE_REF_SUFFIX = re.compile(
     r"^(?:에|의|를|을|과|와|은|는|이|가|로|으로|부터|까지|(?:항|호|목)(?![가-힣])|내지|및|또는|"
     r"규정(?![가-힣])|관련\b|참조\b|제\s*\d+\s*(?:항|호|목)|"
+    r"[A-Za-z](?:\s*,\s*[A-Za-z])*\s*항|"
+    r"\d+\s*[~～\-]\s*\d+\s*(?:항|호|목)|"
+    r"\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|및|또는|따라|\s*(?:제?\d+\s*(?:호|목)|각\s*호|및|또는|참조|관련))|"
+    r"~|-|,|\.)"
+)
+# 공백 뒤에 이어지는 경우: '제12조 이 규정에서...' 같은 무제목 조항 본문은 살리고, 명백한 참조 패턴만 제외 (R02)
+RE_ARTICLE_SPACED_REF_SUFFIX = re.compile(
+    r"^(?:(?:항|호|목)(?![가-힣])|내지\b|및\b|또는\b|참조\b|"
+    r"관련(?:\s*(?:조항|규정|법령|조문)?\s*(?:에|을|를|은|는|참조)|$)|"
+    r"제\s*\d+\s*(?:항|호|목)|"
     r"[A-Za-z](?:\s*,\s*[A-Za-z])*\s*항|"
     r"\d+\s*[~～\-]\s*\d+\s*(?:항|호|목)|"
     r"\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|및|또는|따라|\s*(?:제?\d+\s*(?:호|목)|각\s*호|및|또는|참조|관련))|"
@@ -1289,7 +1298,7 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
                 return None
         if not rest:
             return ("article", raw_num, "")
-        if not RE_ARTICLE_REF_SUFFIX.match(rest):
+        if not RE_ARTICLE_SPACED_REF_SUFFIX.match(rest):
             m_inline = re.match(r"^([가-힣A-Za-z0-9·]{2,15})\s+(?:①|②|1\.|이\s|본\s|대한|위원회|협회|연맹)", rest)
             if m_inline:
                 return ("article", raw_num, m_inline.group(1))
@@ -1848,7 +1857,8 @@ _RE_STUB_BODY_WORD = re.compile(
 
 
 def _drop_header_only_duplicate_stubs(chunks: list[ParsedChunk]) -> list[ParsedChunk]:
-    """같은 문서에 본문이 있는 동일 조항 번호가 존재할 때 제목만 있는 1줄 목차 스텁 청크를 제거합니다 (R04)."""
+    """같은 문서에 본문이 있는 동일 조항 번호가 존재할 때 제목만 있는 1줄 목차 스텁 청크를 제거하고,
+    동일한 1줄 대제목 스텁의 중복(예: 목차+본문 헤더 반복)을 1건으로 정리합니다 (R03/R04)."""
     max_len_by_num: dict[str, int] = {}
     for c in chunks:
         if c.chunk_type == "article":
@@ -1857,16 +1867,22 @@ def _drop_header_only_duplicate_stubs(chunks: list[ParsedChunk]) -> list[ParsedC
                 max_len_by_num[c.article_num] = cur_len
 
     cleaned: list[ParsedChunk] = []
+    seen_short_stubs: set[tuple[str, str]] = set()
     for c in chunks:
         if c.chunk_type == "article" and not c.has_table:
             text = (c.content or "").strip()
-            if (
+            is_header_only_stub = (
                 "\n" not in text
                 and len(text) < 110
-                and max_len_by_num.get(c.article_num, 0) >= len(text) + 40
                 and not _RE_STUB_BODY_WORD.search(text)
-            ):
-                continue
+            )
+            if is_header_only_stub:
+                if max_len_by_num.get(c.article_num, 0) >= len(text) + 40:
+                    continue
+                stub_key = (c.article_num, re.sub(r"\s+", " ", text).lower())
+                if stub_key in seen_short_stubs:
+                    continue
+                seen_short_stubs.add(stub_key)
         cleaned.append(c)
     return cleaned
 

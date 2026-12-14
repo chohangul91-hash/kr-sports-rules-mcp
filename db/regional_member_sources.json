@@ -1,0 +1,865 @@
+{
+  "sources": [
+    {
+      "org_name": "서울특별시e스포츠협회",
+      "region": "서울특별시",
+      "sport": "e스포츠",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "https://seoulesports.or.kr/regulations",
+      "homepage": "https://seoulesports.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "서울특별시검도회",
+      "region": "서울특별시",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.seoulkumdo.org/sh_page/kd_rule_1.php",
+      "homepage": "http://www.seoulkumdo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "부산광역시검도회",
+      "region": "부산광역시",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.busankumdo.org/sh_page/regulation02.php",
+      "homepage": "http://www.busankumdo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.busankumdo.org/sh_page/regulation01.php",
+        "http://www.busankumdo.org/sh_page/regulation04.php",
+        "http://www.busankumdo.org/sh_page/regulation03.php"
+      ]
+    },
+    {
+      "org_name": "인천광역시검도회",
+      "region": "인천광역시",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.incheonkumdo.org/default/subf/f1.php",
+      "homepage": "http://www.incheonkumdo.org/default/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.incheonkumdo.org/default/subf/f2.php",
+        "http://www.incheonkumdo.org/default/subf/f3.php"
+      ]
+    },
+    {
+      "org_name": "울산광역시검도회",
+      "region": "울산광역시",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.ulsankumdo.org/sh_page/regulation01.php",
+      "homepage": "http://www.ulsankumdo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.ulsankumdo.org/sh_page/regulation02.php",
+        "http://www.ulsankumdo.org/sh_page/regulation04.php",
+        "http://www.ulsankumdo.org/sh_page/regulation05.php"
+      ]
+    },
+    {
+      "org_name": "경기도검도회",
+      "region": "경기도",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.kyungkum.org/sh_page/kd_regulation.php",
+      "homepage": "http://www.kyungkum.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.kyungkum.org/sh_page/kd_rule.php"
+      ]
+    },
+    {
+      "org_name": "강원특별자치도검도회",
+      "region": "강원특별자치도",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.gwkumdo.org/sh_page/kd_rule_1.php",
+      "homepage": "http://www.gwkumdo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.gwkumdo.org/sh_page/kd_rule_2.php"
+      ]
+    },
+    {
+      "org_name": "충청북도검도회",
+      "region": "충청북도",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.chungbukkumdo.org/bbs/board.php?bo_table=rule_00",
+      "homepage": "http://www.chungbukkumdo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "충청남도검도회",
+      "region": "충청남도",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.chungnamkumdo.org/sh_page/kd_rule_1.php",
+      "homepage": "http://www.chungnamkumdo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.chungnamkumdo.org/sh_page/kd_rule_4.php"
+      ]
+    },
+    {
+      "org_name": "경상북도검도회",
+      "region": "경상북도",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.kbkumdo.org/gymrule/",
+      "homepage": "http://www.kbkumdo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.kbkumdo.org/law",
+        "http://www.kbkumdo.org/law/"
+      ]
+    },
+    {
+      "org_name": "경상남도검도회",
+      "region": "경상남도",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.gnkumdo.org/bbs/board.php?bo_table=rule",
+      "homepage": "http://www.gnkumdo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "제주특별자치도검도회",
+      "region": "제주특별자치도",
+      "sport": "검도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.jejukumdo.org/sh_page/kd_rule_1.php",
+      "homepage": "http://www.jejukumdo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.jejukumdo.org/sh_page/kd_rule_2.php"
+      ]
+    },
+    {
+      "org_name": "인천광역시골프협회",
+      "region": "인천광역시",
+      "sport": "골프",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.iga.or.kr/",
+      "homepage": "http://www.iga.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "세종특별자치시골프협회",
+      "region": "세종특별자치시",
+      "sport": "골프",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "https://www.sga.or.kr/",
+      "homepage": "https://www.sga.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경기도골프협회",
+      "region": "경기도",
+      "sport": "골프",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "https://www.kgdagolf.or.kr/bbs/board.php?bo_table=rule",
+      "homepage": "https://www.kgdagolf.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "부산광역시농구협회",
+      "region": "부산광역시",
+      "sport": "농구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://busanbasketball.co.kr/contact/%ea%b7%9c%ec%95%bd/",
+      "homepage": "http://busanbasketball.co.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "부산광역시댄스스포츠연맹",
+      "region": "부산광역시",
+      "sport": "댄스스포츠",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.bfd.or.kr/bfd/bbs/board.php?bo_table=bo_09",
+      "homepage": "http://www.bfd.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "부산광역시배드민턴협회",
+      "region": "부산광역시",
+      "sport": "배드민턴",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "https://www.bbadminton.org/bbs/board.php?bo_table=01_03",
+      "homepage": "https://www.bbadminton.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "전라남도보디빌딩협회",
+      "region": "전라남도",
+      "sport": "보디빌딩",
+      "group": "시·도종목단체",
+      "adapter": "imweb_board",
+      "url": "https://bodybuildingsports.imweb.me/rule",
+      "homepage": "https://bodybuildingsports.imweb.me/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "부산광역시스키협회",
+      "region": "부산광역시",
+      "sport": "스키",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.bsa.or.kr/doc.php?idx=59",
+      "homepage": "http://www.bsa.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "서울특별시야구소프트볼협회",
+      "region": "서울특별시",
+      "sport": "야구소프트볼",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.seoulbsa.net/rull",
+      "homepage": "http://www.seoulbsa.net/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경기도야구소프트볼협회",
+      "region": "경기도",
+      "sport": "야구소프트볼",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.gbsa.kr/",
+      "homepage": "http://www.gbsa.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경상북도야구소프트볼협회",
+      "region": "경상북도",
+      "sport": "야구소프트볼",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://baseball.gbsports.or.kr/sports/baseball/sub.php?menu=page&menu_id=915",
+      "homepage": "http://baseball.gbsports.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "부산광역시유도회",
+      "region": "부산광역시",
+      "sport": "유도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.busanjudo.com/association/selectConvenantList.do",
+      "homepage": "http://www.busanjudo.com/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.busanjudo.com/common/download.do?type=1"
+      ]
+    },
+    {
+      "org_name": "서울특별시축구협회",
+      "region": "서울특별시",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.seoulfa.or.kr/bbs/board.php?bo_table=sfa&wr_id=1",
+      "homepage": "http://www.seoulfa.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.seoulfa.or.kr/bbs/board.php?bo_table=sfa",
+        "http://www.seoulfa.or.kr/bbs/board.php?bo_table=sfa&wr_id=8",
+        "http://www.seoulfa.or.kr/bbs/board.php?bo_table=sfa&wr_id=7"
+      ]
+    },
+    {
+      "org_name": "부산광역시축구협회",
+      "region": "부산광역시",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.bfa.or.kr/",
+      "homepage": "http://www.bfa.or.kr/",
+      "discover_from_homepage": true,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "대전광역시축구협회",
+      "region": "대전광역시",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "https://www.djfa.co.kr/page/sub1_4",
+      "homepage": "https://www.djfa.co.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "https://www.djfa.co.kr/page/spc_01"
+      ]
+    },
+    {
+      "org_name": "울산광역시축구협회",
+      "region": "울산광역시",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "https://www.ufa.or.kr/",
+      "homepage": "https://www.ufa.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경기도축구협회",
+      "region": "경기도",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.gokgfa.or.kr/bbs/board.php?bo_table=b02",
+      "homepage": "http://www.gokgfa.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "강원특별자치도축구협회",
+      "region": "강원특별자치도",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://gwfa.kr/bbs/board.php?bo_table=data",
+      "homepage": "http://gwfa.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "충청남도축구협회",
+      "region": "충청남도",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.cnfa.co.kr/",
+      "homepage": "http://www.cnfa.co.kr/",
+      "discover_from_homepage": true,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "전북특별자치도축구협회",
+      "region": "전북특별자치도",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.jfa.or.kr/pending-issue/?page=registration-regulation",
+      "homepage": "http://www.jfa.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경상북도축구협회",
+      "region": "경상북도",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "https://www.gbfa.co.kr/",
+      "homepage": "https://www.gbfa.co.kr/",
+      "discover_from_homepage": true,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경상남도축구협회",
+      "region": "경상남도",
+      "sport": "축구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.gnfa.or.kr/bbs/board.php?bo_table=agreement",
+      "homepage": "http://www.gnfa.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "부산광역시태권도협회",
+      "region": "부산광역시",
+      "sport": "태권도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.busantaekwondo.org/_board/bbs_list/rules/",
+      "homepage": "http://www.busantaekwondo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "심사",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "대구광역시태권도협회",
+      "region": "대구광역시",
+      "sport": "태권도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.daegutkd.net/",
+      "homepage": "http://www.daegutkd.net/",
+      "discover_from_homepage": true,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "심사",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "광주광역시태권도협회",
+      "region": "광주광역시",
+      "sport": "태권도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.gwangjutkd.org/",
+      "homepage": "http://www.gwangjutkd.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "울산광역시태권도협회",
+      "region": "울산광역시",
+      "sport": "태권도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://ulsantkd.org/asso/asso_3.php",
+      "homepage": "http://ulsantkd.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경기도태권도협회",
+      "region": "경기도",
+      "sport": "태권도",
+      "group": "시·도종목단체",
+      "adapter": "imweb_board",
+      "url": "https://kgta.org/50/",
+      "homepage": "https://kgta.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "심사",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "충청북도태권도협회",
+      "region": "충청북도",
+      "sport": "태권도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.cbtkd.co.kr/page_new/about/rules.php",
+      "homepage": "http://www.cbtkd.co.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.cbtkd.co.kr/page_new/about/history.php#rules"
+      ]
+    },
+    {
+      "org_name": "전북특별자치도태권도협회",
+      "region": "전북특별자치도",
+      "sport": "태권도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "https://www.jbta.kr/board/bbs/board.php?bo_table=rule&lnb=1050",
+      "homepage": "http://jbta.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경상북도태권도협회",
+      "region": "경상북도",
+      "sport": "태권도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.gbta.kr/p_contents/sub_01_05",
+      "homepage": "http://www.gbta.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경상남도태권도협회",
+      "region": "경상남도",
+      "sport": "태권도",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://gntaekwondo.org/bbs/board.php?bo_table=sub2_2",
+      "homepage": "http://gntaekwondo.org/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    }
+  ]
+}

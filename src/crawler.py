@@ -38,6 +38,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
 SOURCES_PATH = BASE_DIR / "db" / "sources.json"
 REGIONAL_SOURCES_PATH = BASE_DIR / "db" / "regional_sources.json"
+REGIONAL_MEMBER_SOURCES_PATH = BASE_DIR / "db" / "regional_member_sources.json"
 STATE_PATH = BASE_DIR / "db" / "crawler_state.json"
 
 DEFAULT_HEADERS = {
@@ -2629,12 +2630,16 @@ def run_crawler(
     state_path: Path = STATE_PATH,
     max_workers: int = 8,
     include_regional: bool = True,
+    include_regional_members: bool = True,
 ) -> list[CrawlResult]:
     config = json.loads(sources_path.read_text(encoding="utf-8"))
     all_sources = list(config.get("sources", []))
     if include_regional and sources_path == SOURCES_PATH and REGIONAL_SOURCES_PATH.exists():
         reg_cfg = json.loads(REGIONAL_SOURCES_PATH.read_text(encoding="utf-8"))
         all_sources.extend(reg_cfg.get("sources", []))
+    if include_regional_members and sources_path == SOURCES_PATH and REGIONAL_MEMBER_SOURCES_PATH.exists():
+        mem_cfg = json.loads(REGIONAL_MEMBER_SOURCES_PATH.read_text(encoding="utf-8"))
+        all_sources.extend(mem_cfg.get("sources", []))
     state = load_state(state_path)
     state_lock = threading.Lock()
     enabled_sources = [s for s in all_sources if s.get("enabled", True)]

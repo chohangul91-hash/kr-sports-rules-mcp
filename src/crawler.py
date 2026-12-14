@@ -59,6 +59,7 @@ class RegulationCandidate:
     preferred_ext: str | None = None
     post_data: dict[str, Any] | None = None
     extra_headers: dict[str, str] | None = None
+    inline_html: str | None = None
 
 
 @dataclass
@@ -1981,8 +1982,149 @@ def discover_regulation_menu_urls(
     return [u for _, u in scored[:max_urls]]
 
 
+HTML_ARTICLE_HEADER_RE = re.compile(r"제\s*(\d+)\s*조")
+HTML_CONTENT_SELECTORS: tuple[str, ...] = (
+    "#bo_v_con",
+    ".xe_content",
+    ".view_content",
+    ".board_view",
+    ".bbs_view",
+    ".sub_content",
+    "#sub_content",
+    "#contents",
+    "#content",
+    ".contents",
+    ".content",
+    "main",
+    "article",
+)
+
+
+def _extract_html_article_candidate(
+    html: str,
+    page_url: str,
+    org_name: str,
+    fallback_title: str = "",
+) -> RegulationCandidate | None:
+    """첨부파일 없이 웹페이지 본문에 직접 게시된 규정 HTML을 추출합니다(제N조 3개 이상 확인 시)."""
+    if not html or len(html) < 200:
+        return None
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup.find_all(["script", "style", "noscript", "iframe", "svg", "header", "footer", "nav", "aside"]):
+        tag.decompose()
+    for tag in list(soup.find_all(True)):
+        cls_id = (" ".join(tag.get("class") or []) + " " + str(tag.get("id") or "")).lower()
+        if any(k in cls_id for k in ("gnb", "lnb", "snb", "sidebar", "breadcrumb", "sitemap", "footer", "copyright")):
+            tag.decompose()
+
+    container = None
+    best_count = 0
+    for sel in HTML_CONTENT_SELECTORS:
+        for node in soup.select(sel):
+            txt = node.get_text("\n", strip=True)
+            art_nums = set(HTML_ARTICLE_HEADER_RE.findall(txt))
+            if len(art_nums) > best_count:
+                best_count = len(art_nums)
+                container = node
+    if container is None or best_count < 3:
+        body = soup.body or soup
+        txt = body.get_text("\n", strip=True)
+        art_nums = set(HTML_ARTICLE_HEADER_RE.findall(txt))
+        if len(art_nums) < 3:
+            return None
+        container = body
+
+    body_text = container.get_text("\n", strip=True)
+    title = fallback_title.strip()
+    if not title:
+        for h_tag in container.find_all(["h1", "h2", "h3", "h4", "strong"], limit=8):
+            ht = h_tag.get_text(" ", strip=True)
+            if ht and 2 <= len(ht) <= 45 and any(k in ht for k in ("규약", "정관", "규정", "규칙", "세칙", "지침")):
+                title = ht
+                break
+    if not title:
+        for line in body_text.splitlines()[:15]:
+            ln = line.strip()
+            if ln and 2 <= len(ln) <= 45 and any(k in ln for k in ("규약", "정관", "규정", "규칙")):
+                title = ln
+                break
+    if not title:
+        title = f"{org_name} 규약"
+
+    date_str = extract_date_yyyymmdd(title) or extract_date_yyyymmdd(body_text[:1500]) or extract_date_yyyymmdd(body_text[-1500:])
+    wrapped_html = (
+        "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"utf-8\">"
+        f"<title>{title}</title></head><body>{container}</body></html>"
+    )
+    return RegulationCandidate(
+        org_name=org_name,
+        title=title,
+        download_url=page_url,
+        referer=page_url,
+        date_str=date_str,
+        preferred_ext=".html",
+        inline_html=wrapped_html,
+    )
+
+
+def _collect_html_body_candidates(
+    page_url: str,
+    org_name: str,
+    client: httpx.Client,
+    max_posts: int = 10,
+) -> list[RegulationCandidate]:
+    """단일 규정 페이지 또는 게시판 상세글에서 HTML 본문형 규정을 수집합니다."""
+    out: list[RegulationCandidate] = []
+    try:
+        r = client.get(page_url, timeout=15.0)
+        if r.status_code >= 400:
+            return []
+        final_u, html = _follow_html_redirects(r, client, max_hops=1)
+    except Exception:
+        return []
+
+    direct = _extract_html_article_candidate(html, final_u, org_name)
+    if direct:
+        out.append(direct)
+        return out
+
+    soup = BeautifulSoup(html, "html.parser")
+    base_host = urlsplit(final_u).netloc
+    seen_u: set[str] = {final_u}
+    detail_links: list[tuple[str, str]] = []
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        if not href or href.startswith(("javascript:", "#", "mailto:", "tel:")):
+            continue
+        txt = a.get_text(" ", strip=True)
+        if not txt or len(txt) < 2 or len(txt) > 60:
+            continue
+        if not any(k in txt for k in ("규약", "정관", "규정", "규칙", "세칙", "지침")):
+            continue
+        full = urljoin(final_u, href)
+        if full in seen_u or not _same_site_host(base_host, urlsplit(full).netloc):
+            continue
+        seen_u.add(full)
+        detail_links.append((txt, full))
+        if len(detail_links) >= max_posts:
+            break
+
+    for post_title, post_url in detail_links:
+        try:
+            pr = client.get(post_url, headers={"Referer": final_u}, timeout=12.0)
+            if pr.status_code >= 400:
+                continue
+            p_final, p_html = _follow_html_redirects(pr, client, max_hops=1)
+            cand = _extract_html_article_candidate(p_html, p_final, org_name, fallback_title=post_title)
+            if cand:
+                out.append(cand)
+        except Exception:
+            continue
+    return out
+
+
 def crawl_regional_auto(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
-    """시·도체육회 및 시·도장애인체육회 범용 어댑터 (직링크 -> 게시판 상세 -> 홈페이지 메뉴 자동 탐색)."""
+    """시·도체육회 및 시·도종목단체 범용 어댑터 (직링크 -> 게시판 상세 -> HTML 본문형 -> 홈페이지 메뉴 자동 탐색)."""
     max_files = _resolve_max_files(source)
     priority_keywords = source.get("priority_keywords", ["정관", "규약", "스포츠공정위원회", "규정"])
     target_urls: list[str] = []
@@ -2017,6 +2159,11 @@ def crawl_regional_auto(source: dict[str, Any], client: httpx.Client) -> list[Re
                     cands = crawl_board_detail(sub_src, client)
                 except Exception as exc:
                     logger.debug("regional_auto board_detail 실패 (%s): %s", target_url, exc)
+            if not cands:
+                try:
+                    cands = _collect_html_body_candidates(target_url, source["org_name"], client)
+                except Exception as exc:
+                    logger.debug("regional_auto html_body 실패 (%s): %s", target_url, exc)
             for c in cands:
                 k = _cand_key(c)
                 if k not in seen_keys:
@@ -2380,36 +2527,44 @@ def download_candidate(
     if cand.extra_headers:
         req_headers.update(cand.extra_headers)
     try:
-        if cand.post_data:
-            resp = client.post(cand.download_url, data=cand.post_data, headers=req_headers)
+        is_html_doc = bool(cand.inline_html) or (cand.preferred_ext or "").lower() in (".html", ".htm")
+        orig_name = ""
+        last_mod_hdr = ""
+        if cand.inline_html:
+            content = cand.inline_html.encode("utf-8")
+            ext = ".html"
         else:
-            resp = client.get(cand.download_url, headers=req_headers)
-        content = resp.content
-        if (not cand.post_data) and (resp.status_code >= 400 or len(content) < 200 or _is_html_payload(content)) and re.search(r"[가-힣]", unquote(cand.download_url)):
-            cp949_url = _encode_url_cp949(cand.download_url)
-            if cp949_url != cand.download_url:
-                resp2 = client.get(cp949_url, headers={"Referer": cand.referer})
-                if resp2.status_code < 400 and len(resp2.content) >= 200 and not _is_html_payload(resp2.content):
-                    resp = resp2
-                    content = resp2.content
+            if cand.post_data:
+                resp = client.post(cand.download_url, data=cand.post_data, headers=req_headers)
+            else:
+                resp = client.get(cand.download_url, headers=req_headers)
+            content = resp.content
+            if (not is_html_doc) and (not cand.post_data) and (resp.status_code >= 400 or len(content) < 200 or _is_html_payload(content)) and re.search(r"[가-힣]", unquote(cand.download_url)):
+                cp949_url = _encode_url_cp949(cand.download_url)
+                if cp949_url != cand.download_url:
+                    resp2 = client.get(cp949_url, headers={"Referer": cand.referer})
+                    if resp2.status_code < 400 and len(resp2.content) >= 200 and not _is_html_payload(resp2.content):
+                        resp = resp2
+                        content = resp2.content
 
-        resp.raise_for_status()
-        if len(content) < 100 or _is_html_payload(content):
-            raise ValueError(f"유효한 문서 바이너리가 아닙니다 (len={len(content)}, ct={resp.headers.get('content-type')})")
-        if len(content) > MAX_FILE_SIZE_BYTES:
-            raise ValueError(f"파일 크기 상한 초과로 스킵 ({len(content) // (1024 * 1024)}MB > {MAX_FILE_SIZE_BYTES // (1024 * 1024)}MB)")
+            resp.raise_for_status()
+            if len(content) < 100 or (not is_html_doc and _is_html_payload(content)):
+                raise ValueError(f"유효한 문서 바이너리가 아닙니다 (len={len(content)}, ct={resp.headers.get('content-type')})")
+            if len(content) > MAX_FILE_SIZE_BYTES:
+                raise ValueError(f"파일 크기 상한 초과로 스킵 ({len(content) // (1024 * 1024)}MB > {MAX_FILE_SIZE_BYTES // (1024 * 1024)}MB)")
 
-        orig_name = decode_content_disposition_filename(resp.headers.get("content-disposition", ""))
-        ext = detect_extension_from_bytes(content, orig_name or (cand.preferred_ext or ""))
+            orig_name = decode_content_disposition_filename(resp.headers.get("content-disposition", ""))
+            last_mod_hdr = resp.headers.get("last-modified", "")
+            ext = ".html" if is_html_doc else detect_extension_from_bytes(content, orig_name or (cand.preferred_ext or ""))
 
         effective_date = (
             extract_date_yyyymmdd(orig_name)
             or cand.date_str
             or extract_date_yyyymmdd(cand.title)
         )
-        if not effective_date and resp.headers.get("last-modified"):
+        if not effective_date and last_mod_hdr:
             try:
-                dt = parsedate_to_datetime(resp.headers["last-modified"])
+                dt = parsedate_to_datetime(last_mod_hdr)
                 effective_date = dt.strftime("%Y%m%d")
             except Exception:
                 pass
@@ -2465,7 +2620,7 @@ def download_candidate(
                 state_key=state_key,
             )
 
-        if ext not in (".hwp", ".hwpx", ".pdf"):
+        if ext not in (".hwp", ".hwpx", ".pdf", ".html", ".htm"):
             raise ValueError(f"지원하지 않는 파일 포맷입니다 (ext={ext}, orig={orig_name})")
 
         eff_title = cand.title

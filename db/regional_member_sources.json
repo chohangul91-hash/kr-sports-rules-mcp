@@ -259,6 +259,25 @@
       ]
     },
     {
+      "org_name": "서울특별시골프협회",
+      "region": "서울특별시",
+      "sport": "골프",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.seoulgolf.or.kr/",
+      "homepage": "http://www.seoulgolf.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
       "org_name": "인천광역시골프협회",
       "region": "인천광역시",
       "sport": "골프",
@@ -354,6 +373,25 @@
       "enabled": true
     },
     {
+      "org_name": "서울특별시배드민턴협회",
+      "region": "서울특별시",
+      "sport": "배드민턴",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.seoulbadminton.or.kr/",
+      "homepage": "http://www.seoulbadminton.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
       "org_name": "부산광역시배드민턴협회",
       "region": "부산광역시",
       "sport": "배드민턴",
@@ -371,6 +409,28 @@
       ],
       "max_files": 100,
       "enabled": true
+    },
+    {
+      "org_name": "경상남도배드민턴협회",
+      "region": "경상남도",
+      "sport": "배드민턴",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://gnba.kr/bbs/board.php?bo_table=sub4_1",
+      "homepage": "http://gnba.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true,
+      "extra_urls": [
+        "http://gnba.kr/bbs/board.php?bo_table=sub4_1&wr_id=1"
+      ]
     },
     {
       "org_name": "전라남도보디빌딩협회",
@@ -456,6 +516,25 @@
       "adapter": "regional_auto",
       "url": "http://baseball.gbsports.or.kr/sports/baseball/sub.php?menu=page&menu_id=915",
       "homepage": "http://baseball.gbsports.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경상남도요트협회",
+      "region": "경상남도",
+      "sport": "요트",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.gnyf.co.kr/gnyf/data/rule.php",
+      "homepage": "http://www.gnyf.co.kr/",
       "discover_from_homepage": false,
       "priority_keywords": [
         "규약",
@@ -676,6 +755,25 @@
       "adapter": "regional_auto",
       "url": "http://www.gnfa.or.kr/bbs/board.php?bo_table=agreement",
       "homepage": "http://www.gnfa.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "정관",
+        "스포츠공정위원회",
+        "선거관리",
+        "규정"
+      ],
+      "max_files": 100,
+      "enabled": true
+    },
+    {
+      "org_name": "경상남도탁구협회",
+      "region": "경상남도",
+      "sport": "탁구",
+      "group": "시·도종목단체",
+      "adapter": "regional_auto",
+      "url": "http://www.gntta.com/web/00main/main.php",
+      "homepage": "http://www.gntta.com/web/00main/main.php",
       "discover_from_homepage": false,
       "priority_keywords": [
         "규약",

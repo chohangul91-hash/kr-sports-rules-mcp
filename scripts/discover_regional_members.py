@@ -38,6 +38,7 @@ from src.crawler import (  # noqa: E402
     _decode_html,
     _extract_board_detail_candidates_from_html,
     _extract_direct_candidates_from_html,
+    _extract_html_article_candidate,
     _follow_html_redirects,
     _same_site_host,
     crawl_imweb_board,
@@ -123,6 +124,21 @@ EXTRA_FEDERATION_DIRECTORY_URLS: dict[str, list[str]] = {
     "대한축구협회": ["https://www.kfa.or.kr/"],
     "대한검도회": ["https://www.kumdo.org/"],
 }
+
+# 시·도체육회별 알려진 회원종목단체 현황 페이지 (누락 지역 보강)
+EXTRA_COUNCIL_DIRECTORY_URLS: list[tuple[str, str]] = [
+    ("서울특별시체육회", "https://www.seoulsports.or.kr/user/nd43490.do?menuCode=www/1000"),
+    ("인천광역시체육회", "https://www.icsports.or.kr/fmcs/176"),
+    ("대전광역시체육회", "https://www.djsc.or.kr/content/sports"),
+    ("울산광역시체육회", "http://www.ussc.or.kr/organ_01.html"),
+    ("세종특별자치시체육회", "https://sejongsc.or.kr/content/71"),
+    ("세종특별자치시체육회", "https://sejongsc.or.kr/content/147"),
+    ("경기도체육회", "https://ggsports.or.kr/gg_sports_group/sports_games/groups-status"),
+    ("강원특별자치도체육회", "https://www.gwsports.or.kr/Home/H40000/H40200/H40201/boardList"),
+    ("충청남도체육회", "https://www.cnsports.or.kr/home/content.do?menu_cd=000025"),
+    ("전북특별자치도체육회", "https://www.jbsports.or.kr/site/menu/MENU_000000000000030"),
+    ("경상남도체육회", "https://www.gnsports.or.kr/home/010501/0000/main.do"),
+]
 
 # 중앙단체 사이트에서 시·도지부 안내 서브페이지를 찾을 때 쓰는 키워드
 DIRECTORY_SUBPAGE_RE = re.compile(
@@ -561,6 +577,10 @@ def _probe_one_member(entry: dict[str, Any]) -> dict[str, Any]:
                             cands = crawl_imweb_board({**probe_src, "url": final_u, "max_files": 3}, client)
                             if cands:
                                 adapter_name = "imweb_board"
+                        if not cands:
+                            html_cand = _extract_html_article_candidate(html, final_u, org)
+                            if html_cand:
+                                cands = [html_cand]
                         if cands:
                             effective_url = final_u
                             break
@@ -621,6 +641,11 @@ def merge_discovered_into_sources(
 
     existing_list: list[dict[str, Any]] = list(cfg.get("sources", []))
     by_org: dict[str, dict[str, Any]] = {s["org_name"]: s for s in existing_list}
+    existing_hosts: set[str] = {
+        urlsplit(s.get("url") or s.get("homepage") or "").netloc.lower().split(":", 1)[0].removeprefix("www.")
+        for s in existing_list
+        if s.get("url") or s.get("homepage")
+    }
 
     added = 0
     updated = 0
@@ -628,6 +653,7 @@ def merge_discovered_into_sources(
         if not item.get("ok") or item.get("candidates", 0) <= 0:
             continue
         org = item["org_name"]
+        item_host = urlsplit(item.get("url") or item.get("homepage") or "").netloc.lower().split(":", 1)[0].removeprefix("www.")
         if org in by_org:
             cur = by_org[org]
             # 수동 확정된 항목(discover_from_homepage=False & enabled=True)은 덮어쓰지 않음
@@ -639,7 +665,11 @@ def merge_discovered_into_sources(
             if item.get("extra_urls"):
                 cur["extra_urls"] = item["extra_urls"]
             updated += 1
+        elif item_host and item_host in existing_hosts:
+            continue
         else:
+            if item_host:
+                existing_hosts.add(item_host)
             new_rec: dict[str, Any] = {
                 "org_name": org,
                 "region": item.get("region", ""),
@@ -733,6 +763,7 @@ def _normalize_sport_name_from_council_row(raw_text: str, region: str) -> tuple[
     """시·도체육회 종목단체 현황 행 텍스트에서 (정규화 단체명, 종목명)을 추출합니다."""
     txt = re.sub(r"\s+", "", raw_text or "")
     txt = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", txt)
+    txt = re.sub(r"^[.·•\-]+", "", txt)
     if not txt or len(txt) < 2 or len(txt) > 30:
         return None
     if any(
@@ -871,27 +902,65 @@ def scan_council_directories(
     if not council_hubs:
         council_hubs = scan_councils(regional_sources_path, workers=workers)
 
-    dir_targets: list[tuple[str, str]] = []
+    dir_targets: list[tuple[str, str]] = list(EXTRA_COUNCIL_DIRECTORY_URLS)
+    seen_target_urls: set[str] = {u for _, u in dir_targets}
     skip_label_re = re.compile(r"(선거|소식|공고|자료실|경영공시|회장/사무국장)", re.I)
     for item in council_hubs:
         c_org = item.get("org_name", "")
         for h in item.get("hubs") or []:
             lbl = h.get("label", "")
             u = h.get("url", "")
-            if u and not skip_label_re.search(lbl):
+            if u and u not in seen_target_urls and not skip_label_re.search(lbl):
+                seen_target_urls.add(u)
                 dir_targets.append((c_org, u))
+
+    html_headers = {
+        **DEFAULT_HEADERS,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    }
+    page_param_re = re.compile(r"[?&](?:page|pageIndex|pageNo|cpage|p)=(\d+)", re.I)
 
     def _fetch_one(c_org: str, dir_url: str) -> list[dict[str, str]]:
         fast_to = httpx.Timeout(connect=5.0, read=10.0, write=5.0, pool=5.0)
+        out_rows: list[dict[str, str]] = []
+        seen_local_orgs: set[str] = set()
         try:
-            with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=fast_to, verify=False) as client:
+            with httpx.Client(headers=html_headers, follow_redirects=True, timeout=fast_to, verify=False) as client:
                 r = client.get(dir_url)
                 if r.status_code >= 400:
                     return []
                 final_u, html = _follow_html_redirects(r, client, max_hops=1)
-                return extract_member_links_from_council_page(html, final_u, c_org)
+                for rec in extract_member_links_from_council_page(html, final_u, c_org):
+                    if rec["org_name"] not in seen_local_orgs:
+                        seen_local_orgs.add(rec["org_name"])
+                        out_rows.append(rec)
+                soup = BeautifulSoup(html, "html.parser")
+                base_host = urlsplit(final_u).netloc
+                next_pages: list[str] = []
+                seen_p: set[str] = {final_u}
+                for a in soup.find_all("a", href=True):
+                    full_p = urljoin(final_u, a["href"].strip())
+                    if full_p in seen_p or not _same_site_host(base_host, urlsplit(full_p).netloc):
+                        continue
+                    m_p = page_param_re.search(full_p)
+                    if m_p and 2 <= int(m_p.group(1)) <= 6:
+                        seen_p.add(full_p)
+                        next_pages.append(full_p)
+                for p_url in next_pages[:5]:
+                    try:
+                        rp = client.get(p_url, headers={"Referer": final_u})
+                        if rp.status_code >= 400:
+                            continue
+                        pf_u, p_html = _follow_html_redirects(rp, client, max_hops=1)
+                        for rec in extract_member_links_from_council_page(p_html, pf_u, c_org):
+                            if rec["org_name"] not in seen_local_orgs:
+                                seen_local_orgs.add(rec["org_name"])
+                                out_rows.append(rec)
+                    except Exception:
+                        continue
         except Exception:
-            return []
+            return out_rows
+        return out_rows
 
     all_found: list[dict[str, str]] = []
     seen_orgs: set[str] = set()

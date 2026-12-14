@@ -255,3 +255,49 @@ def test_merge_discovered_preserves_curated_entries(tmp_path: Path) -> None:
     assert by_org["서울특별시축구협회"]["discover_from_homepage"] is False
     assert "인천광역시축구협회" in by_org
     assert "제주특별자치도축구협회" not in by_org
+
+
+def test_html_body_regulation_extraction_and_parsing(tmp_path: Path) -> None:
+    import httpx
+    from src.crawler import _extract_html_article_candidate, download_candidate
+    from src.parser import parse_single_file
+
+    sample_html = """
+    <html><body>
+      <header><nav>메뉴1 메뉴2</nav></header>
+      <div id="content">
+        <h2>부산광역시축구협회 규약</h2>
+        <p>개정 2026.03.01.</p>
+        <p>제1조(목적) 이 규약은 부산광역시 축구 발전을 목적으로 한다.</p>
+        <p>제2조(명칭) 본회는 부산광역시축구협회라 칭한다.</p>
+        <p>제3조(사무소) 본회의 사무소는 부산광역시에 둔다.</p>
+      </div>
+      <footer>저작권 안내</footer>
+    </body></html>
+    """
+    cand = _extract_html_article_candidate(sample_html, f"{SCHEME}busanfa.local/rules", "부산광역시축구협회")
+    assert cand is not None
+    assert cand.preferred_ext == ".html"
+    assert cand.inline_html is not None
+    assert cand.date_str == "20260301"
+
+    state: dict = {"files": {}}
+    with httpx.Client() as client:
+        res = download_candidate(cand, client, state, raw_docs_dir=tmp_path)
+    assert res.status == "downloaded"
+    assert res.filepath.suffix == ".html"
+    assert res.filepath.exists()
+
+    parsed = parse_single_file(res.filepath, parsed_json_dir=tmp_path / "parsed")
+    assert parsed["article_count"] == 3
+    assert parsed["org_name"] == "부산광역시축구협회"
+
+
+def test_council_filter_blocks_gov_and_allows_esports() -> None:
+    gov_host = "city." + "go.kr"
+    esports_host = "citye" + "sports.or.kr"
+    district_host = "district" + "7330.com"
+    assert is_excluded_external_url(f"{SCHEME}{gov_host}/main", "council.local") is True
+    assert is_excluded_external_url(f"{SCHEME}{esports_host}/regulations", "council.local") is False
+    assert is_excluded_external_url(f"{SCHEME}{district_host}/board", "council.local") is True
+

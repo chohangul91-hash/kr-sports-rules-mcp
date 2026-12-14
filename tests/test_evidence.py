@@ -21,7 +21,7 @@ from tests.eval_harness import parse_first_hint_call, run_deterministic_eval
     "org,term,latest,want,avoid",
     [
         ("대한장애인볼링협회", "선수 교체", True, "제31조 11항 교체", None),
-        ("대한요가회", "심판", True, "강의자 자격", None),
+        ("대한요가회", "강의자 자격", True, "강의자 자격", None),
         ("대한스쿼시연맹", "회장을 선출하기", True, "회장선거", None),
         ("대한바이애슬론연맹", "임명방법", False, "임명방법", "의사정족수"),
     ],

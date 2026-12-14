@@ -57,6 +57,8 @@ def test_filename_normalization_and_date_extraction() -> None:
 
 @pytest.mark.crawl_integration
 def test_crawler_downloaded_files_and_state() -> None:
+    if not RAW_DOCS_DIR.exists():
+        pytest.skip("raw_docs/ 디렉터리가 없는 클린 클론 환경입니다.")
     assert STATE_PATH.exists(), "db/crawler_state.json이 존재해야 합니다."
     state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
     assert len(state.get("files", {})) >= 4
@@ -90,7 +92,11 @@ def test_parser_chunking_and_markdown_table() -> None:
 
 @pytest.mark.crawl_integration
 def test_parsed_json_outputs_exist_and_valid() -> None:
+    if not PARSED_JSON_DIR.exists():
+        pytest.skip("parsed_json/ 디렉터리가 없는 클린 클론 환경입니다.")
     json_files = sorted(PARSED_JSON_DIR.glob("*.json"))
+    if not json_files:
+        pytest.skip("parsed_json/이 비어 있는 클린 클론 환경입니다.")
     assert len(json_files) >= 4
     with_articles = 0
     core_counts: dict[str, list[int]] = {"대한체육회": [0, 0], "대한검도회": [0, 0]}

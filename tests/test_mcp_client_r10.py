@@ -36,7 +36,7 @@ def test_r10_real_mcp_http_client_all_four_tools() -> None:
         "Accept": "application/json, text/event-stream",
         "Content-Type": "application/json",
     }
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
         h = client.get("/health")
         assert h.status_code == 200
         hjson = h.json()

@@ -17,7 +17,7 @@
     "initial_args": {"query": "징계", "org_name": "검도회"},
     "expect_chain": true,
     "expected_next_tool": "get_exact_article",
-    "expected_evidence": ["대한검도회", "<data>"]
+    "expected_evidence": ["대한검도회", "징계", "<data>"]
   },
   {
     "id": "chain_03_alias_org_and_doc",
@@ -36,7 +36,7 @@
     "initial_args": {"query": "징계양정", "org_name": "축구협회"},
     "expect_chain": true,
     "expected_next_tool": "get_exact_article",
-    "expected_evidence": ["대한축구협회", "<data>"]
+    "expected_evidence": ["대한축구협회", "징계", "<data>"]
   },
   {
     "id": "chain_05_annex_table",
@@ -55,7 +55,7 @@
     "initial_args": {"topic": "징계", "org_list": ["체육회", "검도회"]},
     "expect_chain": true,
     "expected_next_tool": "get_exact_article",
-    "expected_evidence": ["## 대한체육회", "## 대한검도회"]
+    "expected_evidence": ["## 대한체육회", "## 대한검도회", "징계"]
   },
   {
     "id": "neg_01_missing_article",
@@ -104,7 +104,7 @@
     "initial_args": {"query": "국가대표", "org_name": "장애인체육회"},
     "expect_chain": true,
     "expected_next_tool": "get_exact_article",
-    "expected_evidence": ["대한장애인체육회", "<data>"]
+    "expected_evidence": ["대한장애인체육회", "국가대표", "<data>"]
   },
   {
     "id": "chain_08_ipc_cross_lingual",
@@ -134,7 +134,7 @@
     "initial_args": {"topic": "국가대표", "org_list": ["체육회", "장애인체육회"]},
     "expect_chain": true,
     "expected_next_tool": "get_exact_article",
-    "expected_evidence": ["## 대한체육회", "## 대한장애인체육회"]
+    "expected_evidence": ["## 대한체육회", "## 대한장애인체육회", "국가대표"]
   },
   {
     "id": "neg_05_ambiguous_org",

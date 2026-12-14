@@ -2198,6 +2198,17 @@ def svc_get_exact_article(
 
         best_tier = min(t for t, _ in scored_regs)
         best_regs = [reg for t, reg in scored_regs if t == best_tier]
+        distinct_best_docs = list(dict.fromkeys(reg["doc_type"] for reg in best_regs))
+        if best_tier > 0 and len(distinct_best_docs) > 1:
+            exact_org = matched_orgs[0]
+            sample_docs = distinct_best_docs[:5]
+            extra_cnt = len(distinct_best_docs) - len(sample_docs)
+            extra_note = f" 외 {extra_cnt}건" if extra_cnt > 0 else ""
+            return _error_result(
+                "AMBIGUOUS",
+                f"'{exact_org}'에서 규정명 '{doc_clean}'에 해당하는 규정이 {len(distinct_best_docs)}건 일치해 모호합니다: {', '.join(sample_docs)}{extra_note}.",
+                f"get_exact_article(org_name={_q(exact_org)}, doc_type={_q(sample_docs[0])}, article_num={_q(num_clean)}) 처럼 정확한 규정명을 지정하세요.",
+            )
         reg_ids = [reg["id"] for reg in best_regs]
 
         # 3) 확정된 규정 내에서 전체 일치 조항 조회 (LIMIT 3 제거, 영문 대소문자 무관)

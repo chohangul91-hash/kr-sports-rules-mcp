@@ -336,14 +336,19 @@ def _build_transport_security(host: str) -> Any:
     if TransportSecuritySettings is None:
         return None
     raw_hosts = os.environ.get("MCP_ALLOWED_HOSTS", "").strip()
-    if raw_hosts and raw_hosts != "*":
+    if raw_hosts == "*":
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    if raw_hosts:
         hosts = [h.strip() for h in raw_hosts.split(",") if h.strip()]
         return TransportSecuritySettings(
             enable_dns_rebinding_protection=True,
             allowed_hosts=hosts,
         )
-    if host == "0.0.0.0" or raw_hosts == "*":
-        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    if host == "0.0.0.0":
+        return TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=["127.0.0.1:*", "localhost:*"],
+        )
     return None
 
 
@@ -447,7 +452,7 @@ def _fetch_remote_sha256(db_url: str) -> str | None:
         return _parse_sha256_text(env_sha)
     sha_url = db_url + ".sha256"
     try:
-        req = urllib.request.Request(sha_url, headers={"User-Agent": "sports-rules-mcp/0.6.0"})
+        req = urllib.request.Request(sha_url, headers={"User-Agent": "sports-rules-mcp/0.6.4"})
         with urllib.request.urlopen(req, timeout=30) as resp:
             return _parse_sha256_text(resp.read().decode("utf-8", errors="replace"))
     except (urllib.error.URLError, OSError):
@@ -482,7 +487,7 @@ def _ensure_db_ready(force_download: bool = False) -> Path:
     logger.info("규정 DB를 다운로드합니다: %s -> %s", db_url, db_path)
     try:
         expected_sha = _fetch_remote_sha256(db_url)
-        req = urllib.request.Request(db_url, headers={"User-Agent": "sports-rules-mcp/0.6.0"})
+        req = urllib.request.Request(db_url, headers={"User-Agent": "sports-rules-mcp/0.6.4"})
         with urllib.request.urlopen(req, timeout=180) as resp, open(tmp_gz, "wb") as out_f:
             shutil.copyfileobj(resp, out_f)
         _decompress_and_validate_sqlite(tmp_gz, db_path, expected_sha256=expected_sha)

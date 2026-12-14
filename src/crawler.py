@@ -165,7 +165,7 @@ def normalize_filename(org_name: str, doc_title: str, effective_date: str, ext: 
     # 규정명 앞 중복 단체명 제거 (예: 대한체육회 정관 -> 정관)
     if doc_clean.startswith(org_clean) and len(doc_clean) > len(org_clean):
         doc_clean = doc_clean[len(org_clean):]
-    date_clean = effective_date if re.fullmatch(r"\d{8}", effective_date or "") else datetime.now().strftime("%Y%m%d")
+    date_clean = effective_date if re.fullmatch(r"\d{8}", effective_date or "") else "00000000"
     ext_clean = ext if ext.startswith(".") else f".{ext}"
     return f"{org_clean}_{doc_clean}_{date_clean}{ext_clean.lower()}"
 
@@ -1955,7 +1955,7 @@ def download_candidate(
             except Exception:
                 pass
         if not effective_date:
-            effective_date = datetime.now().strftime("%Y%m%d")
+            effective_date = "00000000"
 
         digest = sha256_bytes(content)
 

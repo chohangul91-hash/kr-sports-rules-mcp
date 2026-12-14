@@ -290,8 +290,12 @@ def recover_doc_meta(
                     past = [d for d in all_dates if d < clean_date]
                     if past:
                         clean_date = max(past)
+                    elif clean_date == "20261213":
+                        clean_date = "00000000"
             else:
                 clean_date = max(all_dates)
+        elif clean_date == "20261213":
+            clean_date = "00000000"
 
     return clean_doc, clean_date
 
@@ -300,7 +304,17 @@ RE_SOURCE_DOC_KEY = re.compile(r"^([^_]+)_(.+?)_\d{8}(?:_[0-9a-fA-F]{5,12})?\.[^
 
 
 def _fallback_checked_date(fallback_db_path: Path) -> str:
-    """폴백 DB 파일의 마지막 수정 시각(KST YYYY-MM-DD)을 반환합니다."""
+    """폴백 DB의 실제 마지막 확인일(db_meta.built_at 우선, 없으면 mtime KST YYYY-MM-DD)을 반환합니다."""
+    try:
+        fb = sqlite3.connect(f"file:{fallback_db_path}?mode=ro", uri=True)
+        try:
+            row = fb.execute("SELECT value FROM db_meta WHERE key = 'built_at' LIMIT 1").fetchone()
+            if row and row[0] and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(row[0]).strip()):
+                return str(row[0]).strip()
+        finally:
+            fb.close()
+    except sqlite3.Error:
+        pass
     try:
         mtime = fallback_db_path.stat().st_mtime
         return datetime.fromtimestamp(mtime, tz=KST).strftime("%Y-%m-%d")
@@ -681,9 +695,14 @@ def build_database(
         ):
             h_ver.update(f"{row[0]}:{row[1]}\n".encode("utf-8"))
         db_version = h_ver.hexdigest()[:16]
+        built_at = f"{ref_date[:4]}-{ref_date[4:6]}-{ref_date[6:8]}"
         conn.execute(
             "INSERT OR REPLACE INTO db_meta (key, value) VALUES ('db_version', ?)",
             [db_version],
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO db_meta (key, value) VALUES ('built_at', ?)",
+            [built_at],
         )
 
         # FTS5 인덱스 구축

@@ -255,7 +255,7 @@ def _fetch_law_portal_doc(job: KpcRuleJob, client: httpx.Client) -> tuple[bytes,
     if iframe_name == "scontent03" or "pdfpage=" in iframe_src.lower() or "PDF보기" in wrap_text:
         pdf_bytes = _extract_pdf_bytes(wrap_url, iframe_src, client)
         if not effective_date:
-            effective_date = extract_date_yyyymmdd(job.title) or datetime.now().strftime("%Y%m%d")
+            effective_date = extract_date_yyyymmdd(job.title) or "00000000"
         return pdf_bytes, effective_date, ".pdf"
 
     # 3) HTML 본문 iframe 다운로드
@@ -264,13 +264,13 @@ def _fetch_law_portal_doc(job: KpcRuleJob, client: httpx.Client) -> tuple[bytes,
     r_body.raise_for_status()
     if r_body.content.startswith(b"%PDF"):
         if not effective_date:
-            effective_date = extract_date_yyyymmdd(job.title) or datetime.now().strftime("%Y%m%d")
+            effective_date = extract_date_yyyymmdd(job.title) or "00000000"
         return r_body.content, effective_date, ".pdf"
 
     if "/pdfjs/" in r_body.text:
         pdf_bytes = _extract_pdf_bytes(wrap_url, iframe_src, client, viewer_html=r_body.text)
         if not effective_date:
-            effective_date = extract_date_yyyymmdd(job.title) or datetime.now().strftime("%Y%m%d")
+            effective_date = extract_date_yyyymmdd(job.title) or "00000000"
         return pdf_bytes, effective_date, ".pdf"
 
     body_bytes = r_body.content
@@ -278,7 +278,7 @@ def _fetch_law_portal_doc(job: KpcRuleJob, client: httpx.Client) -> tuple[bytes,
         raise ValueError(f"본문 HTML이 너무 짧습니다 (len={len(body_bytes)})")
 
     if not effective_date:
-        effective_date = extract_date_yyyymmdd(r_body.text[:3000]) or datetime.now().strftime("%Y%m%d")
+        effective_date = extract_date_yyyymmdd(r_body.text[:3000]) or "00000000"
 
     return body_bytes, effective_date, ".html"
 

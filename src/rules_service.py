@@ -426,6 +426,103 @@ def get_db_path() -> Path:
 
 
 _DB_VERSION_CACHE: dict[tuple[str, int, int], str] = {}
+_DYNAMIC_LATEST_CACHE: dict[tuple[str, str], tuple[frozenset[int], frozenset[int]]] = {}
+
+
+def _get_dynamic_latest_overrides(
+    conn: sqlite3.Connection,
+    db_ver: str,
+    ref_date: str,
+) -> tuple[frozenset[int], frozenset[int]]:
+    """조회 기준일(ref_date) 기준으로 정적 is_latest와 달라지는 다중 판본 규정의 (승격 id, 강등 id) 집합을 반환합니다."""
+    cache_key = (db_ver, ref_date)
+    cached = _DYNAMIC_LATEST_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    rows = conn.execute(
+        """
+        SELECT r.id, r.org_name, r.doc_type, r.effective_date, r.is_latest,
+               EXISTS (SELECT 1 FROM articles a WHERE a.regulation_id = r.id) AS has_arts
+        FROM regulations r
+        JOIN (
+            SELECT org_name, doc_type
+            FROM regulations
+            GROUP BY org_name, doc_type
+            HAVING COUNT(*) > 1
+        ) m ON r.org_name = m.org_name AND r.doc_type = m.doc_type
+        """
+    ).fetchall()
+
+    groups: dict[tuple[str, str], list[sqlite3.Row]] = {}
+    for r in rows:
+        groups.setdefault((r["org_name"], r["doc_type"]), []).append(r)
+
+    promoted: set[int] = set()
+    demoted: set[int] = set()
+    for items in groups.values():
+        winner = max(
+            items,
+            key=lambda x: (
+                int(x["has_arts"]),
+                1 if str(x["effective_date"] or "") <= ref_date else 0,
+                str(x["effective_date"] or ""),
+                int(x["id"]),
+            ),
+        )
+        static_latest_ids = [int(x["id"]) for x in items if int(x["is_latest"]) == 1]
+        win_id = int(winner["id"])
+        if static_latest_ids != [win_id]:
+            if win_id not in static_latest_ids:
+                promoted.add(win_id)
+            for sid in static_latest_ids:
+                if sid != win_id:
+                    demoted.add(sid)
+
+    result = (frozenset(promoted), frozenset(demoted))
+    if len(_DYNAMIC_LATEST_CACHE) > 64:
+        _DYNAMIC_LATEST_CACHE.clear()
+    _DYNAMIC_LATEST_CACHE[cache_key] = result
+    return result
+
+
+def _latest_filter_sql(
+    is_latest_col: str,
+    reg_id_col: str,
+    overrides: tuple[frozenset[int], frozenset[int]] | None,
+) -> tuple[str, list[int]]:
+    if not overrides:
+        return f"{is_latest_col} = 1", []
+    promoted, demoted = overrides
+    if not promoted and not demoted:
+        return f"{is_latest_col} = 1", []
+    parts: list[str] = []
+    params: list[int] = []
+    if demoted:
+        ph = ",".join("?" for _ in demoted)
+        parts.append(f"({is_latest_col} = 1 AND {reg_id_col} NOT IN ({ph}))")
+        params.extend(sorted(demoted))
+    else:
+        parts.append(f"{is_latest_col} = 1")
+    if promoted:
+        ph = ",".join("?" for _ in promoted)
+        parts.append(f"{reg_id_col} IN ({ph})")
+        params.extend(sorted(promoted))
+    return "(" + " OR ".join(parts) + ")", params
+
+
+def _is_reg_latest(
+    static_is_latest: Any,
+    reg_id: int,
+    overrides: tuple[frozenset[int], frozenset[int]] | None,
+) -> bool:
+    if overrides:
+        promoted, demoted = overrides
+        if reg_id in promoted:
+            return True
+        if reg_id in demoted:
+            return False
+    return bool(static_is_latest)
 
 
 def _db_fingerprint(db_path: Path | None = None) -> str:
@@ -849,6 +946,7 @@ def _hybrid_search_rows(
     only_latest: bool = True,
     limit: int = DEFAULT_SEARCH_LIMIT,
     exact_org: bool = False,
+    latest_overrides: tuple[frozenset[int], frozenset[int]] | None = None,
 ) -> list[sqlite3.Row]:
     """FTS5 전문 검색 + 한국어 합성어 대응 LIKE 하이브리드 검색."""
     q_clean = query.strip()
@@ -858,7 +956,9 @@ def _hybrid_search_rows(
     where_clauses: list[str] = []
     base_params: list[Any] = []
     if only_latest:
-        where_clauses.append("a.is_latest = 1")
+        lat_sql, lat_params = _latest_filter_sql("a.is_latest", "a.regulation_id", latest_overrides)
+        where_clauses.append(lat_sql)
+        base_params.extend(lat_params)
     if org_name:
         if exact_org:
             where_clauses.append("a.org_name = ?")
@@ -993,9 +1093,15 @@ def svc_list_available_regulations(
         )
 
     with _connect(db_path) as conn:
+        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date)
+
         # 1) 필터 없이 호출된 경우: 컨텍스트 폭주 방지를 위해 단체별 요약만 반환
         if not resolved_org and not resolved_kw and not resolved_cat:
-            latest_sql = "WHERE is_latest = 1" if only_latest else ""
+            if only_latest:
+                lat_cond, lat_params = _latest_filter_sql("is_latest", "id", latest_overrides)
+                latest_sql = f"WHERE {lat_cond}"
+            else:
+                latest_sql, lat_params = "", []
             org_rows = conn.execute(
                 f"""
                 SELECT org_name, COUNT(*) AS cnt,
@@ -1004,7 +1110,8 @@ def svc_list_available_regulations(
                 {latest_sql}
                 GROUP BY org_name
                 ORDER BY org_name ASC
-                """
+                """,
+                lat_params,
             ).fetchall()
             if not org_rows:
                 return _error_result("NOT_FOUND", "DB에 등록된 규정이 없습니다.")
@@ -1045,7 +1152,9 @@ def svc_list_available_regulations(
         where_clauses: list[str] = []
         params: list[Any] = []
         if only_latest:
-            where_clauses.append("is_latest = 1")
+            lat_cond, lat_params = _latest_filter_sql("is_latest", "id", latest_overrides)
+            where_clauses.append(lat_cond)
+            params.extend(lat_params)
         if resolved_org:
             where_clauses.append("org_name LIKE ?")
             params.append(f"%{resolved_org}%")
@@ -1118,7 +1227,8 @@ def svc_list_available_regulations(
                 latest_tag = "[구버전 주의]"
                 warn_suffix = f" — 주의: {legacy_warn}"
             else:
-                latest_tag = "[최신]" if r["is_latest"] else "[구버전]"
+                eff_latest = _is_reg_latest(r["is_latest"], int(r["id"]), latest_overrides)
+                latest_tag = "[최신]" if eff_latest else "[구버전]"
                 warn_suffix = ""
             lines.append(
                 f"- {latest_tag}[{r['category']}] {r['org_name']} | {r['doc_type']} "
@@ -1170,9 +1280,11 @@ def svc_list_available_regulations(
                 hint_reg = candidate
                 break
         if first_art is not None:
-            exact_hint = _build_exact_hint_call(first_art, only_latest=bool(hint_reg["is_latest"]))
+            hint_latest = _is_reg_latest(hint_reg["is_latest"], int(hint_reg["id"]), latest_overrides)
+            exact_hint = _build_exact_hint_call(first_art, only_latest=hint_latest)
         else:
-            extra_latest = "" if top["is_latest"] else ", only_latest=False"
+            top_latest = _is_reg_latest(top["is_latest"], int(top["id"]), latest_overrides)
+            extra_latest = "" if top_latest else ", only_latest=False"
             exact_hint = (
                 f"get_exact_article(org_name={_q(top['org_name'])}, "
                 f"doc_type={_q(top['doc_type'])}, article_num=\"제1조\"{extra_latest})"
@@ -1215,8 +1327,11 @@ def svc_search_regulations(
     resolved_org: str | None = None
     effective_query = query.strip()
     retry_note = ""
+    ref_date = _today_kst_yyyymmdd(as_of)
+    db_ver = _db_fingerprint(db_path)
 
     with _connect(db_path) as conn:
+        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date) if only_latest else None
         if org_input:
             org_status, org_resolved = _resolve_exact_org(conn, org_input)
             if org_status == "ambiguous":
@@ -1252,6 +1367,7 @@ def svc_search_regulations(
             only_latest=only_latest,
             limit=clamped_limit,
             exact_org=bool(resolved_org),
+            latest_overrides=latest_overrides,
         )
 
         # 0건 시 약칭/동의어 확장 및 한영 교차 검색 자동 재시도
@@ -1266,6 +1382,7 @@ def svc_search_regulations(
                     only_latest=only_latest,
                     limit=clamped_limit,
                     exact_org=bool(resolved_org),
+                    latest_overrides=latest_overrides,
                 )
                 if rows:
                     retry_note = f" (자동 확장: '{effective_query}' -> '{expanded}')"
@@ -1282,6 +1399,7 @@ def svc_search_regulations(
                     only_latest=only_latest,
                     limit=clamped_limit,
                     exact_org=bool(resolved_org),
+                    latest_overrides=latest_overrides,
                 )
                 if rows:
                     retry_note = f" (한영 교차 확장: '{effective_query}' -> '{en_expanded}')"
@@ -1798,7 +1916,12 @@ def svc_get_exact_article(
 
         matched_orgs = [str(org_resolved)]
         org_ph = "?"
-        latest_sql = "AND is_latest = 1" if only_latest else ""
+        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date) if only_latest else None
+        if only_latest:
+            lat_cond, lat_params = _latest_filter_sql("is_latest", "id", latest_overrides)
+            latest_sql = f"AND {lat_cond}"
+        else:
+            latest_sql, lat_params = "", []
 
         # 2) 해당 단체 내에서 규정명 먼저 확정 (완전일치 > 접미일치 > 안전 부분일치)
         cand_regs = conn.execute(
@@ -1808,7 +1931,7 @@ def svc_get_exact_article(
             WHERE org_name IN ({org_ph}) {latest_sql}
             ORDER BY effective_date DESC, id DESC
             """,
-            matched_orgs,
+            [*matched_orgs, *lat_params],
         ).fetchall()
 
         scored_regs: list[tuple[int, sqlite3.Row]] = []
@@ -1953,6 +2076,7 @@ def svc_compare_provisions(
         )
 
     ref_date = _today_kst_yyyymmdd(as_of)
+    db_ver = _db_fingerprint(db_path)
     effective_topic = topic.strip()
     sections = [f"# '{effective_topic}' 주제 단체별 규정 비교\n"]
     found_orgs = 0
@@ -1962,6 +2086,7 @@ def svc_compare_provisions(
     missing_entries: list[str] = []
 
     with _connect(db_path) as conn:
+        latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date) if only_latest else None
         for raw_org in org_list:
             org_input = raw_org.strip()
             status, resolved = _resolve_exact_org(conn, org_input)
@@ -1992,6 +2117,7 @@ def svc_compare_provisions(
                 only_latest=only_latest,
                 limit=2,
                 exact_org=True,
+                latest_overrides=latest_overrides,
             )
             snippet_query = effective_topic
             if not rows:
@@ -2004,6 +2130,7 @@ def svc_compare_provisions(
                         only_latest=only_latest,
                         limit=2,
                         exact_org=True,
+                        latest_overrides=latest_overrides,
                     )
                     if rows:
                         snippet_query = expanded
@@ -2017,6 +2144,7 @@ def svc_compare_provisions(
                         only_latest=only_latest,
                         limit=2,
                         exact_org=True,
+                        latest_overrides=latest_overrides,
                     )
                     if rows:
                         snippet_query = en_expanded

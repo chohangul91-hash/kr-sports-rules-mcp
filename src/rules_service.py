@@ -1651,15 +1651,18 @@ def svc_list_available_regulations(
             hint_latest = _is_reg_latest(hint_reg["is_latest"], int(hint_reg["id"]), latest_overrides)
             exact_hint = _build_exact_hint_call(first_art, only_latest=hint_latest)
         else:
-            top_latest = _is_reg_latest(top["is_latest"], int(top["id"]), latest_overrides)
-            extra_latest = "" if top_latest else ", only_latest=False"
+            hint_latest = _is_reg_latest(top["is_latest"], int(top["id"]), latest_overrides)
+            extra_latest = "" if hint_latest else ", only_latest=False"
             exact_hint = (
                 f"get_exact_article(org_name={_q(top['org_name'])}, "
                 f"doc_type={_q(top['doc_type'])}, article_num=\"제1조\"{extra_latest})"
             )
-        org_q = _q(top["org_name"])
+        sample_kw = _pick_executable_search_keyword(first_art, hint_reg["doc_type"], resolved_kw)
+        kw_q = _q(sample_kw)
+        org_q = _q(hint_reg["org_name"])
+        search_latest_arg = "" if (only_latest or hint_latest) else ", only_latest=False"
         lines.append(
-            f'\n{HINT_PREFIX} search_regulations(query="핵심키워드", org_name={org_q}) 또는 '
+            f"\n{HINT_PREFIX} search_regulations(query={kw_q}, org_name={org_q}{search_latest_arg}) 또는 "
             f"{exact_hint}"
         )
         return ServiceResult(text="\n".join(lines), is_error=False)
@@ -1843,19 +1846,85 @@ def svc_search_regulations(
     return ServiceResult(text="\n".join(blocks), is_error=False)
 
 
+def _pick_executable_search_keyword(
+    first_art: sqlite3.Row | None,
+    doc_type: str,
+    fallback_kw: str | None = None,
+) -> str:
+    """목록 안내의 search_regulations 후속 호출이 즉시 실행·적중할 수 있는 실제 키워드를 선택합니다."""
+    if first_art is not None:
+        title = (first_art["article_title"] or "").strip()
+        for tok in re.findall(r"[가-힣]{2,}|[A-Za-z]{3,}", title):
+            return tok
+        content = (first_art["content"] or "").strip()
+        for tok in re.findall(r"[가-힣]{2,}|[A-Za-z]{4,}", content):
+            if not re.fullmatch(r"제\d+조", tok):
+                return tok
+    if fallback_kw and _has_searchable_token(fallback_kw):
+        return fallback_kw
+    for tok in re.findall(r"[가-힣]{2,}|[A-Za-z]{3,}", doc_type or ""):
+        return tok
+    return "목적"
+
+
+def _is_heading_only_stub(row: sqlite3.Row) -> bool:
+    """단일 줄의 짧은 표제(제목) 행인지 판별합니다."""
+    content = (row["content"] or "").strip()
+    if not content or "\n" in content or len(content) > 35:
+        return False
+    if "삭제" in content:
+        return False
+    if "has_table" in row.keys() and row["has_table"]:
+        return False
+    return True
+
+
+def _collect_child_subarticles(
+    conn: sqlite3.Connection,
+    target_rows: list[sqlite3.Row],
+    limit: int = 5,
+) -> dict[int, list[sqlite3.Row]]:
+    """짧은 표제(제목) 행에 대해 동일 판본의 하위 세부 조항(예: Rule 1.3 -> Rule 1.3.1)을 조회합니다."""
+    out: dict[int, list[sqlite3.Row]] = {}
+    for row in target_rows:
+        if not _is_heading_only_stub(row):
+            continue
+        if "regulation_id" not in row.keys():
+            continue
+        art_num = (row["article_num"] or "").strip()
+        if not art_num:
+            continue
+        children = conn.execute(
+            """
+            SELECT * FROM articles
+            WHERE regulation_id = ?
+              AND id > ?
+              AND LOWER(article_num) LIKE LOWER(?) ESCAPE '\\'
+            ORDER BY id ASC
+            LIMIT ?
+            """,
+            [int(row["regulation_id"]), int(row["id"]), f"{_escape_like(art_num)}.%", limit],
+        ).fetchall()
+        if children:
+            out[int(row["id"])] = list(children)
+    return out
+
+
 def _match_doc_type_tier(norm_query: str, norm_doc: str) -> int | None:
     """규정명 일치 우선순위(0: 완전일치, 1: 접미일치, 2: 안전 부분일치)를 반환합니다."""
     if not norm_query or not norm_doc:
         return None
-    if norm_doc == norm_query:
+    q_low = norm_query.lower()
+    d_low = norm_doc.lower()
+    if d_low == q_low:
         return 0
-    if norm_query == "정관":
+    if q_low == "정관":
         if not _FALSE_JEONGGWAN_RE.search(norm_doc):
             return None
         return 1 if norm_doc.endswith("정관") else 2
-    if norm_doc.endswith(norm_query):
+    if d_low.endswith(q_low):
         return 1
-    if norm_query in norm_doc:
+    if q_low in d_low:
         return 2
     return None
 
@@ -1897,17 +1966,20 @@ def _format_exact_article_rows(
     superseded_notes: dict[int, str] | None = None,
     char_offset: int | None = None,
     db_ver: str | None = None,
+    child_hints: dict[int, list[sqlite3.Row]] | None = None,
 ) -> ServiceResult:
     """확정된 1~3건의 조항 행을 출력 문자열로 조립합니다."""
     eff_ref = ref_date or _today_kst_yyyymmdd()
     fnotes = future_notes or {}
     snotes = superseded_notes or {}
+    chints = child_hints or {}
     parts: list[str] = []
     if multi_header:
         parts.append(multi_header)
     any_truncated = False
     truncated_rows: list[sqlite3.Row] = []
     next_page_hint: str | None = None
+    first_child_row: sqlite3.Row | None = None
     for r in rows:
         title_part = f"({r['article_title']})" if r["article_title"] else ""
         ev_id = _row_evidence_id(r)
@@ -1955,9 +2027,21 @@ def _format_exact_article_rows(
         if legacy_warn:
             warn_lines.append(f"[구버전 주의] {legacy_warn}")
         warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
+        child_note = ""
+        row_children = chints.get(int(r["id"])) if "id" in r.keys() else None
+        if row_children:
+            if first_child_row is None:
+                first_child_row = row_children[0]
+            child_lines = ["※ 이 항목은 상위 제목(표제) 행입니다. 하위 세부 조항:"]
+            for ch in row_children:
+                ch_title = f"({ch['article_title']})" if ch["article_title"] else ""
+                ch_ev = _row_evidence_id(ch)
+                ch_ev_part = f" [evidence_id: {ch_ev}]" if ch_ev else ""
+                child_lines.append(f"- {ch['article_num']}{ch_title}{ch_ev_part}")
+            child_note = "\n" + "\n".join(child_lines)
         parts.append(
             f"## [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
-            f"{warn_prefix}{wrapped}{range_note}"
+            f"{warn_prefix}{wrapped}{range_note}{child_note}"
         )
 
     target_row = truncated_rows[0] if truncated_rows else rows[0]
@@ -1986,6 +2070,9 @@ def _format_exact_article_rows(
             only_latest=only_latest,
         )
         parts.append(f"{HINT_PREFIX} {next_call} 로 생략된 전문 전체를 확인하세요.")
+    elif first_child_row is not None:
+        child_call = _build_exact_hint_call(first_child_row, only_latest=only_latest)
+        parts.append(f"{HINT_PREFIX} {child_call} 로 첫 번째 하위 세부 조항 원문을 확인하세요.")
     return ServiceResult(text="\n\n".join(parts), is_error=False)
 
 
@@ -2278,6 +2365,7 @@ def svc_get_exact_article(
                         row["effective_date"], has_cur
                     )
                 snotes = _collect_superseded(conn, [row], latest_overrides)
+                chints = _collect_child_subarticles(conn, [row])
                 eff_latest = _is_reg_latest(
                     row["is_latest"],
                     int(row["regulation_id"]) if "regulation_id" in row.keys() else -1,
@@ -2293,6 +2381,7 @@ def svc_get_exact_article(
                     superseded_notes=snotes,
                     char_offset=char_offset,
                     db_ver=db_ver,
+                    child_hints=chints,
                 )
 
         # 경로 A2: 구버전 DB(evidence_id 열 없음) cursor_row_id 직접 조회
@@ -2329,6 +2418,7 @@ def svc_get_exact_article(
                     row["effective_date"], has_cur
                 )
             snotes_leg = _collect_superseded(conn, [row], latest_overrides)
+            chints_leg = _collect_child_subarticles(conn, [row])
             eff_latest_leg = _is_reg_latest(
                 row["is_latest"],
                 int(row["regulation_id"]) if "regulation_id" in row.keys() else -1,
@@ -2344,6 +2434,7 @@ def svc_get_exact_article(
                 superseded_notes=snotes_leg,
                 char_offset=char_offset,
                 db_ver=db_ver,
+                child_hints=chints_leg,
             )
 
         # 경로 B: 단체·규정·조항번호 조회
@@ -2475,6 +2566,7 @@ def svc_get_exact_article(
                     has_cur = _has_current_edition(conn, r["org_name"], r["doc_type"], ref_date)
                     fnotes_b[k] = _future_warning_text(r["effective_date"], has_cur)
         snotes_b = _collect_superseded(conn, rows, latest_overrides)
+        chints_b = _collect_child_subarticles(conn, rows) if len(rows) <= 3 else {}
 
     # 1건이면 그대로 본문 반환
     if len(rows) == 1:
@@ -2488,6 +2580,7 @@ def svc_get_exact_article(
             superseded_notes=snotes_b,
             char_offset=char_offset,
             db_ver=db_ver,
+            child_hints=chints_b,
         )
 
     # 복수 건: 서로 다른 판본이면 건수와 무관하게 후보 목록 반환
@@ -2505,6 +2598,7 @@ def svc_get_exact_article(
             superseded_notes=snotes_b,
             char_offset=char_offset,
             db_ver=db_ver,
+            child_hints=chints_b,
         )
 
     primary = rows[0]

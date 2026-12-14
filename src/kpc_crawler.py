@@ -73,9 +73,12 @@ def _encode_portal_url(raw_url: str) -> str:
     return urlunsplit((scheme, netloc, encoded_path, encoded_query, ""))
 
 
-def _collect_kpc_jobs(client: httpx.Client) -> list[KpcRuleJob]:
-    """대한장애인체육회 본회 및 산하 가맹단체 규정 수집 작업 목록을 구성합니다."""
+def _collect_kpc_jobs_with_failures(
+    client: httpx.Client,
+) -> tuple[list[KpcRuleJob], list[dict[str, Any]]]:
+    """대한장애인체육회 본회 및 산하 가맹단체 규정 수집 작업 목록과 목록 조회 실패 기록을 함께 반환합니다."""
     jobs: list[KpcRuleJob] = []
+    list_failures: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
 
     # 1) 대한장애인체육회 본회 규정 (IohRule)
@@ -113,6 +116,18 @@ def _collect_kpc_jobs(client: httpx.Client) -> list[KpcRuleJob]:
         logger.info("대한장애인체육회 본회 규정 %d건 수집 대상 확보", len(jobs))
     except Exception as exc:
         logger.error("본회 규정 목록 조회 실패: %s", exc)
+        list_failures.append(
+            {
+                "org_name": "대한장애인체육회",
+                "title": "(목록 조회 실패)",
+                "file": "",
+                "ext": "",
+                "size": 0,
+                "status": "failed",
+                "error": f"iohRuleList 조회 실패: {exc}",
+                "state_key": "",
+            }
+        )
 
     # 2) 산하 가맹단체 목록 조회 (34개 단체)
     member_orgs: list[tuple[str, str]] = []
@@ -127,11 +142,25 @@ def _collect_kpc_jobs(client: httpx.Client) -> list[KpcRuleJob]:
         logger.info("가맹단체 %d개 목록 확보", len(member_orgs))
     except Exception as exc:
         logger.error("가맹단체 목록 조회 실패: %s", exc)
+        list_failures.append(
+            {
+                "org_name": "__KPC_ALL_MEMBERS__",
+                "title": "(목록 조회 실패)",
+                "file": "",
+                "ext": "",
+                "size": 0,
+                "status": "failed",
+                "error": f"가맹단체 목록 조회 실패: {exc}",
+                "state_key": "",
+            }
+        )
 
     # 3) 가맹단체별 경영공시(Ⅰ-7. 정관 및 모든 규정) 조회
-    def _fetch_org_rules(item: tuple[str, str]) -> list[KpcRuleJob]:
+    def _fetch_org_rules(item: tuple[str, str]) -> tuple[str, list[KpcRuleJob], str | None]:
         grp_cd, org_name = item
         org_jobs: list[KpcRuleJob] = []
+        last_err: str | None = None
+        any_http_ok = False
         with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=20.0, verify=True) as sub_client:
             for yr in KPC_PBLNT_YEARS:
                 try:
@@ -140,7 +169,9 @@ def _collect_kpc_jobs(client: httpx.Client) -> list[KpcRuleJob]:
                         params={"search_grp_cd": grp_cd, "pblnt_yr": yr, "service_cd": ""},
                     )
                     if rp.status_code >= 400:
+                        last_err = f"HTTP {rp.status_code} ({yr})"
                         continue
+                    any_http_ok = True
                     rule_list = rp.json().get("rule_list") or []
                     if not rule_list:
                         continue
@@ -162,18 +193,41 @@ def _collect_kpc_jobs(client: httpx.Client) -> list[KpcRuleJob]:
                         )
                     break
                 except Exception as exc:
+                    last_err = str(exc)
                     logger.debug("경영공시 조회 실패 (%s %s): %s", org_name, yr, exc)
                     continue
-        return org_jobs
+        if not org_jobs and not any_http_ok and last_err:
+            return org_name, [], last_err
+        return org_name, org_jobs, None
 
     if member_orgs:
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-            for org_jobs in pool.map(_fetch_org_rules, member_orgs):
+            for org_name, org_jobs, org_err in pool.map(_fetch_org_rules, member_orgs):
+                if org_err:
+                    list_failures.append(
+                        {
+                            "org_name": org_name,
+                            "title": "(목록 조회 실패)",
+                            "file": "",
+                            "ext": "",
+                            "size": 0,
+                            "status": "failed",
+                            "error": f"경영공시 조회 실패: {org_err}",
+                            "state_key": "",
+                        }
+                    )
+                    continue
                 for job in org_jobs:
                     if job.portal_url not in seen_urls:
                         seen_urls.add(job.portal_url)
                         jobs.append(job)
 
+    return jobs, list_failures
+
+
+def _collect_kpc_jobs(client: httpx.Client) -> list[KpcRuleJob]:
+    """하위 호환 래퍼: 수집 대상 작업 목록만 반환합니다."""
+    jobs, _ = _collect_kpc_jobs_with_failures(client)
     return jobs
 
 
@@ -364,10 +418,10 @@ def crawl_kpc_rules(
     state_lock = threading.Lock()
 
     with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=25.0, verify=True) as client:
-        jobs = _collect_kpc_jobs(client)
+        jobs, list_failures = _collect_kpc_jobs_with_failures(client)
 
-    logger.info("KPC 전체 수집 대상: %d건", len(jobs))
-    results: list[dict[str, Any]] = []
+    logger.info("KPC 전체 수집 대상: %d건 (목록 장애 %d건)", len(jobs), len(list_failures))
+    results: list[dict[str, Any]] = list(list_failures)
     try:
         if jobs:
             with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:

@@ -95,6 +95,16 @@ _STEP2_HEADER_RE = re.compile(
 _DATA_BLOCK_RE = re.compile(r"<data>\n(.*?)\n</data>", re.DOTALL)
 
 
+def _normalize_eval_article_num(raw_num: str) -> str:
+    """헤더의 '제1조(목적)' / '[별표 2](기준)' / 'Article 1 (Purpose)'에서 조항 번호 본체만 추출합니다."""
+    s = (raw_num or "").strip()
+    if s.startswith("["):
+        m_br = re.match(r"^(\[[^\]]+\])", s)
+        return m_br.group(1).strip().lower() if m_br else s.lower()
+    m = re.match(r"^([^(\[]+?)(?:\s*\(.*\))?$", s)
+    return (m.group(1) if m else s).strip().lower()
+
+
 def _extract_first_citation_from_step1(text: str, target_ev_id: str | None = None) -> dict[str, str] | None:
     """1단계 검색·비교 응답에서 첫 결과(또는 target_ev_id 일치 결과)의 메타와 <data> 스니펫을 추출합니다."""
     matches = list(_STEP1_HEADER_RE.finditer(text))
@@ -118,24 +128,39 @@ def _extract_first_citation_from_step1(text: str, target_ev_id: str | None = Non
         "org": chosen.group("org"),
         "doc": chosen.group("doc"),
         "date": chosen.group("date"),
+        "num": _normalize_eval_article_num(chosen.group("num")),
         "evidence_id": chosen.group("ev") or "",
         "snippet": snippet,
     }
 
 
 def _verify_step2_citation(step1_text: str, step2_text: str, next_tool: str, next_args: dict[str, Any]) -> bool:
-    """1단계 검색·비교 결과와 2단계 get_exact_article 응답의 단체·시행일·evidence_id·본문 일치를 검증합니다."""
+    """1단계 응답과 2단계 도구 응답의 단체·규정명·조항번호·시행일·evidence_id·본문 일치를 검증합니다 (R10)."""
+    if next_tool == "list_available_regulations":
+        has_reg_entries = ("- " in step2_text and "시행일:" in step2_text) or (
+            "건의 규정이 등록되어 있습니다" in step2_text
+        )
+        if not has_reg_entries:
+            return False
+        req_org = str(next_args.get("org_name") or "").strip()
+        if req_org and req_org not in step2_text:
+            return False
+        return True
     if next_tool != "get_exact_article":
-        return len(step2_text) > 20
+        return False
     step1_cit = _extract_first_citation_from_step1(step1_text, target_ev_id=next_args.get("evidence_id"))
     if step1_cit is None:
-        return len(step2_text) > 20
+        return False
     m2 = _STEP2_HEADER_RE.search(step2_text)
     if not m2:
         return False
     if m2.group("org") != step1_cit["org"]:
         return False
+    if m2.group("doc") != step1_cit["doc"]:
+        return False
     if m2.group("date") != step1_cit["date"]:
+        return False
+    if _normalize_eval_article_num(m2.group("num")) != step1_cit["num"]:
         return False
     if step1_cit["evidence_id"] and m2.group("ev") != step1_cit["evidence_id"]:
         return False

@@ -74,12 +74,13 @@ jobs:
           orgs = conn.execute("SELECT COUNT(DISTINCT org_name) FROM regulations WHERE is_latest = 1").fetchone()[0]
           chunks = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
           conn.close()
-          min_allowed = max(int(prev_count * 0.85), 1000 if prev_count >= 1000 else 0)
+          min_allowed = max(int(prev_count * 0.95), 1000 if prev_count >= 1000 else 0)
           print(f"DB shrink guard: prev={prev_count}, new={new_count}, min_allowed={min_allowed}")
           if prev_count > 0 and new_count < min_allowed:
               print(f"ERROR: Latest regulation count dropped too sharply ({prev_count} -> {new_count}). Aborting update.", file=sys.stderr)
               sys.exit(1)
           fb_path = os.environ.get("FALLBACK_DB_PATH", "")
+          major_org_drops = []
           if fb_path and os.path.exists(fb_path):
               fb_conn = sqlite3.connect(fb_path)
               prev_by_org = dict(fb_conn.execute("SELECT org_name, COUNT(*) FROM regulations WHERE is_latest = 1 GROUP BY org_name").fetchall())
@@ -89,18 +90,37 @@ jobs:
               cur_conn.close()
               for org, pcnt in sorted(prev_by_org.items()):
                   ncnt = new_by_org.get(org, 0)
-                  if pcnt >= 3 and ncnt < pcnt * 0.7:
+                  if pcnt >= 10 and ncnt < pcnt * 0.7:
+                      major_org_drops.append(f"{org} ({pcnt} -> {ncnt})")
+                      print(f"::error::주요 단체 규정 수 30% 이상 급감: {org} ({pcnt} -> {ncnt})", file=sys.stderr)
+                  elif pcnt >= 3 and ncnt < pcnt * 0.7:
                       print(f"::warning::단체별 규정 수 30% 이상 급감: {org} ({pcnt} -> {ncnt})")
+          if major_org_drops:
+              print(f"ERROR: Aborting due to major org drops: {', '.join(major_org_drops)}", file=sys.stderr)
+              sys.exit(1)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
               env_f.write(f"NEW_ORGS_COUNT={orgs}\n")
               env_f.write(f"NEW_LATEST_COUNT={new_count}\n")
               env_f.write(f"NEW_CHUNKS_COUNT={chunks}\n")
           PY
 
-      - name: Compress SQLite DB for GitHub Releases distribution
+      - name: Compress and verify SQLite DB for GitHub Releases distribution
         run: |
-          python -c "import gzip, shutil; shutil.copyfileobj(open('db/sports_rules.db','rb'), gzip.open('db/sports_rules.db.gz','wb', compresslevel=6))"
-          sha256sum db/sports_rules.db.gz > db/sports_rules.db.gz.sha256
+          python - <<'PY'
+          import gzip, hashlib, shutil, tempfile
+          from pathlib import Path
+          from src.mcp_server import _decompress_and_validate_sqlite
+
+          db_path = Path("db/sports_rules.db")
+          gz_path = Path("db/sports_rules.db.gz")
+          with open(db_path, "rb") as src, gzip.open(gz_path, "wb", compresslevel=6) as dst:
+              shutil.copyfileobj(src, dst)
+          sha = hashlib.sha256(gz_path.read_bytes()).hexdigest()
+          Path("db/sports_rules.db.gz.sha256").write_text(f"{sha}  db/sports_rules.db.gz\n", encoding="utf-8")
+          with tempfile.TemporaryDirectory() as td:
+              _decompress_and_validate_sqlite(gz_path, Path(td) / "verify.db", expected_sha256=sha)
+          print(f"Verified sports_rules.db.gz ({gz_path.stat().st_size:,} bytes, sha256={sha})")
+          PY
 
       - name: Run code gate and automated tests
         run: |

@@ -114,20 +114,38 @@ def _sha256_file(path: Path) -> str:
 
 
 def _verify_fts_populated(conn: sqlite3.Connection) -> None:
-    """articles_fts 인덱스가 비어 있지 않고 실제 MATCH 조회 결과를 반환하는지 검증합니다."""
-    sample = conn.execute(
-        "SELECT id, content FROM articles WHERE TRIM(COALESCE(content, '')) != '' LIMIT 1"
-    ).fetchone()
-    if sample is None:
+    """articles_fts 인덱스가 articles와 행 수가 일치하고 실제 MATCH 조회 결과를 반환하는지 검증합니다 (R09)."""
+    articles_cnt = int(conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0])
+    if articles_cnt == 0:
         raise ValueError("articles 테이블이 비어 있습니다.")
-    tokens = re.findall(r"[0-9A-Za-z가-힣]{2,}", str(sample[1] or ""))
-    probe_token = tokens[0] if tokens else "정관"
-    hit = conn.execute(
-        "SELECT rowid FROM articles_fts WHERE articles_fts MATCH ? LIMIT 1",
-        [f'"{probe_token}"*'],
-    ).fetchone()
-    if hit is None:
-        raise ValueError("articles_fts 인덱스가 비어 있습니다.")
+    try:
+        fts_cnt = int(conn.execute("SELECT COUNT(*) FROM articles_fts_docsize").fetchone()[0])
+    except sqlite3.OperationalError:
+        fts_cnt = int(conn.execute("SELECT COUNT(*) FROM articles_fts").fetchone()[0])
+    if fts_cnt != articles_cnt:
+        raise ValueError(f"articles_fts 색인 건수 불일치 (articles={articles_cnt}, fts={fts_cnt}).")
+
+    token_re = re.compile(r"[0-9A-Za-z가-힣]{2,}")
+    probe_tokens: list[str] = []
+    for order in ("ASC", "DESC"):
+        rows = conn.execute(
+            f"SELECT content FROM articles WHERE TRIM(COALESCE(content, '')) != '' ORDER BY id {order} LIMIT 25"
+        ).fetchall()
+        for (content,) in rows:
+            toks = token_re.findall(str(content or ""))
+            if toks:
+                if toks[0] not in probe_tokens:
+                    probe_tokens.append(toks[0])
+                break
+    if not probe_tokens:
+        raise ValueError("articles 테이블에 색인 가능한 유효 토큰이 없습니다.")
+    for tok in probe_tokens:
+        hit = conn.execute(
+            "SELECT rowid FROM articles_fts WHERE articles_fts MATCH ? LIMIT 1",
+            [f'"{tok}"*'],
+        ).fetchone()
+        if hit is None:
+            raise ValueError(f"articles_fts 인덱스 MATCH 검증 실패 (token={tok!r}).")
 
 
 def _read_db_stats(db_path: Path) -> dict[str, Any]:
@@ -142,18 +160,26 @@ def _read_db_stats(db_path: Path) -> dict[str, Any]:
         latest = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
         orgs = conn.execute("SELECT COUNT(DISTINCT org_name) FROM regulations WHERE is_latest = 1").fetchone()[0]
         articles = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+        meta_map: dict[str, str] = {}
+        try:
+            for k, v in conn.execute("SELECT key, value FROM db_meta").fetchall():
+                meta_map[str(k)] = str(v)
+        except sqlite3.OperationalError:
+            meta_map = {}
         # FTS5 인덱스 실제 색인·조회 점검
         _verify_fts_populated(conn)
     finally:
         conn.close()
-    db_version = _sha256_file(db_path)[:12]
-    db_built_at = datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    file_sha256 = _sha256_file(db_path)[:12]
+    db_version = meta_map.get("db_version") or file_sha256
+    db_built_at = meta_map.get("built_at") or datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     stats: dict[str, Any] = {
         "orgs": orgs,
         "regulations": regs,
         "latest_regulations": latest,
         "chunks": articles,
         "db_version": db_version,
+        "db_file_sha256": file_sha256,
         "db_built_at": db_built_at,
         "fts_ok": True,
     }
@@ -539,6 +565,25 @@ class _RateLimitASGI:
         await self.app(scope, receive, send)
 
 
+_DEFAULT_CORS_ORIGINS = [
+    "http://localhost",
+    "http://127.0.0.1",
+    "http://localhost:3000",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+
+
+def _resolve_cors_origins() -> list[str]:
+    """허용 CORS Origin 목록을 반환합니다 (R08: 기본값 와일드카드 '*' 제거, 명시 설정 시에만 허용)."""
+    raw = os.environ.get("MCP_CORS_ORIGINS", "").strip()
+    if not raw:
+        return list(_DEFAULT_CORS_ORIGINS)
+    if raw == "*":
+        return ["*"]
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
 def create_http_app(
     transport: str = "streamable-http",
     host: str = "127.0.0.1",
@@ -574,7 +619,7 @@ def create_http_app(
 
     app = CORSMiddleware(
         app,
-        allow_origins=["*"],
+        allow_origins=_resolve_cors_origins(),
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["*"],
         expose_headers=["Mcp-Session-Id"],

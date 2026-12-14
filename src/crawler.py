@@ -457,6 +457,10 @@ def crawl_sports_or_kr(source: dict[str, Any], client: httpx.Client) -> list[Reg
     for page in range(1, max_pages + 1):
         page_url = url if page == 1 else _set_query_param(url, "pageIndex", str(page))
         resp = client.get(page_url)
+        if resp.status_code >= 500:
+            source["_partial_list_error"] = f"HTTP {resp.status_code} on page {page}"
+            logger.warning("목록 페이지 %d 서버 오류 (%s): HTTP %d", page, org_name, resp.status_code)
+            break
         if resp.status_code >= 400:
             break
         soup = BeautifulSoup(resp.text, "html.parser")
@@ -912,6 +916,10 @@ def crawl_kva_org(source: dict[str, Any], client: httpx.Client) -> list[Regulati
     for page in range(1, max_pages + 1):
         purl = source["url"] if page == 1 else _set_query_param(source["url"], "pageIndex", str(page))
         resp = client.get(purl)
+        if resp.status_code >= 500:
+            source["_partial_list_error"] = f"HTTP {resp.status_code} on page {page}"
+            logger.warning("목록 페이지 %d 서버 오류 (%s): HTTP %d", page, source["org_name"], resp.status_code)
+            break
         if resp.status_code >= 400:
             break
         html = _decode_html(resp)
@@ -2169,6 +2177,20 @@ def _crawl_single_source(
                     error="규정 다운로드 링크를 찾지 못했습니다",
                 )
             ]
+        partial_err = source.pop("_partial_list_error", None)
+        if partial_err:
+            org_results.append(
+                CrawlResult(
+                    org_name=source["org_name"],
+                    title="(목록 부분 실패)",
+                    filename="",
+                    filepath=raw_docs_dir,
+                    size_bytes=0,
+                    sha256="",
+                    status="failed",
+                    error=str(partial_err),
+                )
+            )
         for cand in candidates:
             org_results.append(download_candidate(cand, client, state, raw_docs_dir, state_lock=state_lock))
     return org_results
@@ -2219,7 +2241,7 @@ def collect_failed_fallback_targets(
     for r in crawl_results:
         if r.status != "failed":
             continue
-        if r.title in ("(목록 조회 실패)", "(다운로드 후보 없음)"):
+        if r.title in ("(목록 조회 실패)", "(다운로드 후보 없음)", "(목록 부분 실패)"):
             if r.org_name and r.org_name not in seen_orgs:
                 seen_orgs.add(r.org_name)
                 failed_orgs.append(r.org_name)
@@ -2241,6 +2263,23 @@ def collect_failed_fallback_targets(
 
     for item in (kpc_results or []):
         if item.get("status") in ("failed", "error"):
+            item_title = str(item.get("title") or "").strip()
+            item_org = str(item.get("org_name") or "").strip()
+            if item_title in ("(목록 조회 실패)", "(다운로드 후보 없음)", "(목록 부분 실패)"):
+                if item_org == "__KPC_ALL_MEMBERS__":
+                    for rec in files_map.values():
+                        org_v = str(rec.get("org_name") or "").strip()
+                        if org_v and (
+                            org_v.startswith("대한장애인")
+                            or org_v in ("한국농아인스포츠연맹", "한국시각장애인스포츠연맹")
+                        ):
+                            if org_v not in seen_orgs:
+                                seen_orgs.add(org_v)
+                                failed_orgs.append(org_v)
+                elif item_org and item_org not in seen_orgs:
+                    seen_orgs.add(item_org)
+                    failed_orgs.append(item_org)
+                continue
             fn = str(item.get("file") or item.get("filename") or "").strip()
             if fn:
                 if fn not in seen_files:

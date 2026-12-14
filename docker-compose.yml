@@ -6,12 +6,15 @@ services:
     container_name: sports-rules-mcp
     restart: unless-stopped
     ports:
-      - "${MCP_PORT:-8000}:8000"
+      - "${MCP_BIND_ADDR:-127.0.0.1}:${MCP_PORT:-8000}:8000"
     environment:
       MCP_TRANSPORT: ${MCP_TRANSPORT:-streamable-http}
       MCP_HOST: 0.0.0.0
       MCP_PORT: 8000
       MCP_STATELESS_HTTP: ${MCP_STATELESS_HTTP:-true}
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:-}
-      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-*}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-127.0.0.1:*,localhost:*}
+      MCP_CORS_ORIGINS: ${MCP_CORS_ORIGINS:-}
+      MCP_TRUST_PROXY: ${MCP_TRUST_PROXY:-false}
+      MCP_CLIENT_IP_HEADER: ${MCP_CLIENT_IP_HEADER:-}
       SPORTS_RULES_DB_PATH: /app/db/sports_rules.db

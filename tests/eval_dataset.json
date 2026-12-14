@@ -135,5 +135,32 @@
     "expect_chain": true,
     "expected_next_tool": "get_exact_article",
     "expected_evidence": ["## 대한체육회", "## 대한장애인체육회"]
+  },
+  {
+    "id": "neg_05_ambiguous_org",
+    "category": "ambiguous_org_guard",
+    "question": "모호한 단체명(볼링)으로 검색 시 AMBIGUOUS_ORG 반환 확인",
+    "initial_tool": "search_regulations",
+    "initial_args": {"query": "징계", "org_name": "볼링"},
+    "expect_error": true,
+    "expected_evidence": ["[AMBIGUOUS_ORG]", "대한볼링협회", "대한장애인볼링협회", ">>> 다음:"]
+  },
+  {
+    "id": "chain_11_exact_doc_over_alias",
+    "category": "exact_doc_priority",
+    "question": "대한근대5종연맹 징계규정 제1조 원문 확인(DOC_ALIASES 탈취 방지)",
+    "initial_tool": "get_exact_article",
+    "initial_args": {"org_name": "대한근대5종연맹", "doc_type": "징계규정", "article_num": "제1조"},
+    "expect_chain": false,
+    "expected_evidence": ["[대한근대5종연맹] 징계규정", "제1조"]
+  },
+  {
+    "id": "chain_12_wt_article_1",
+    "category": "intl_rule_exact",
+    "question": "세계태권도연맹(WT) 경기규칙 Article 1 원문 확인",
+    "initial_tool": "get_exact_article",
+    "initial_args": {"org_name": "WT", "doc_type": "CompetitionRulesAndInterpretation", "article_num": "Article 1"},
+    "expect_chain": false,
+    "expected_evidence": ["세계태권도연맹(WT)", "Article 1", "Purpose"]
   }
 ]

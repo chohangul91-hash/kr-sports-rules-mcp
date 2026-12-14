@@ -1,0 +1,556 @@
+{
+  "sources": [
+    {
+      "org_name": "서울특별시체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.seoulsports.or.kr/user/nd97968.do",
+      "homepage": "https://www.seoulsports.or.kr/",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "구체육회",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "부산광역시체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "http://sports.busan.kr/contents/01_about/sub05.html",
+      "homepage": "http://sports.busan.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대구광역시체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "http://www.daegusports.or.kr/contents/01_notice/board.html?board_id=board_operation&cate=%EA%B7%9C%EC%A0%95",
+      "homepage": "http://www.daegusports.or.kr/",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "인천광역시체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.icsports.or.kr/fmcs/205",
+      "homepage": "http://www.icsports.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "광주광역시체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.gwangjusports.org/co/contentsView.php?pageID=gjsports0108000000",
+      "homepage": "https://www.gwangjusports.org/",
+      "fallback_urls": [
+        "http://www.gwangjusports.or.kr/"
+      ],
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대전광역시체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.djsc.or.kr/content/127",
+      "homepage": "http://www.djsc.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "울산광역시체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "http://www.ussc.or.kr/intro_09.html",
+      "homepage": "http://www.ussc.or.kr/",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "세종특별자치시체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://sejongsc.or.kr/content/128",
+      "homepage": "https://sejongsc.or.kr/",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "경기도체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://ggsports.or.kr/gg_sports/law",
+      "homepage": "https://ggsports.or.kr/",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "시군체육회",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "강원특별자치도체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.gwsports.or.kr/Home/H60000/H60400/html",
+      "homepage": "https://www.gwsports.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "충청북도체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.cbsports.or.kr/sub.php?menukey=19",
+      "homepage": "https://www.cbsports.or.kr/",
+      "verify_tls": false,
+      "verify_tls_reason": "충청북도체육회 서버 중간 인증서 체인 누락",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "충청남도체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "cnsports_org",
+      "url": "https://www.cnsports.or.kr/home/content.do?menu_cd=000069",
+      "homepage": "https://www.cnsports.or.kr/",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "전북특별자치도체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.jbsports.or.kr/site/menu/MENU_000000000000014",
+      "homepage": "https://www.jbsports.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true,
+      "extra_urls": [
+        "https://www.jbsports.or.kr/site/menu/MENU_000000000000069"
+      ]
+    },
+    {
+      "org_name": "전라남도체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "jnsports_org",
+      "url": "https://www.jnsports.or.kr/menu.es?mid=a10804000000",
+      "homepage": "https://www.jnsports.or.kr/",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "경상북도체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "http://main.gbsports.or.kr/sports/main/sub.php?menu=page&menu_id=58",
+      "homepage": "http://www.gbsports.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "경상남도체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "gnsports_org",
+      "url": "https://www.gnsports.or.kr/home/010609/0050/main.do",
+      "homepage": "https://www.gnsports.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true,
+      "extra_urls": [
+        "https://www.gnsports.or.kr/home/010609/0060/main.do",
+        "https://www.gnsports.or.kr/home/010609/0070/main.do"
+      ]
+    },
+    {
+      "org_name": "제주특별자치도체육회",
+      "regional_group": "시·도체육회",
+      "adapter": "regional_auto",
+      "url": "https://jejusports.or.kr/m/pages.php?p=2_2_1_1",
+      "homepage": "https://jejusports.or.kr/",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "회원종목단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "서울특별시장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "spsa_org",
+      "url": "https://www.spsa.or.kr/archive/regulations",
+      "homepage": "https://www.spsa.or.kr/",
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "부산광역시장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.busad.or.kr/kr/?pCode=Guide",
+      "homepage": "https://www.busad.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true,
+      "extra_urls": [
+        "https://www.busad.or.kr/kr/index.php?pCode=Guide"
+      ]
+    },
+    {
+      "org_name": "대구광역시장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.dasad.or.kr/m/aboard_m/list.html?a_tname=aboard_list_gyujeong",
+      "homepage": "https://www.dasad.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "운영위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "인천광역시장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.i-sports.or.kr/bbs/board.php?bo_table=bbs_0501",
+      "homepage": "https://www.i-sports.or.kr/",
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "광주광역시장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://gjsad.or.kr/page/intro5.php",
+      "homepage": "https://gjsad.or.kr/",
+      "extra_urls": [
+        "https://gjsad.or.kr/bbs/board.php?bo_table=reg5"
+      ],
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "대전광역시장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "http://www.djsad.or.kr/",
+      "homepage": "http://www.djsad.or.kr/",
+      "discover_from_homepage": true,
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "울산광역시장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "http://www.ulpsa.or.kr/intro_07.html",
+      "homepage": "http://www.ulpsa.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true,
+      "extra_urls": [
+        "http://www.ulpsa.or.kr/use_provision.html"
+      ]
+    },
+    {
+      "org_name": "세종특별자치시장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://sjsad.or.kr/%EC%B2%B4%EC%9C%A1%ED%9A%8C-%EC%86%8C%EA%B0%9C/%EA%B4%80%EB%A0%A8%EA%B7%9C%EC%A0%95/",
+      "homepage": "https://sjsad.or.kr/",
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "경기도장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://psg.or.kr/content.do?key=2410210018",
+      "homepage": "https://psg.or.kr/",
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "강원특별자치도장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.gwspsa.or.kr/pages/sub5_1.php",
+      "homepage": "https://www.gwspsa.or.kr/",
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "충청북도장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "http://www.cbsad.or.kr/myboard/rule",
+      "homepage": "http://www.cbsad.or.kr/",
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "충청남도장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.cnpsa.or.kr/menus/9/content",
+      "homepage": "https://www.cnpsa.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "전북특별자치도장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "jbpsa_org",
+      "url": "https://www.jbpsa.or.kr/board.do?sub=32&name=management_regulation&skin=13",
+      "homepage": "https://www.jbpsa.or.kr/",
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "전라남도장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.jnsad.or.kr/wp_2ds/01_06.html",
+      "homepage": "https://www.jnsad.or.kr/",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "경상북도장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.gbpsa.or.kr/2017/01/sub7_11.php",
+      "homepage": "https://www.gbpsa.or.kr/2017/main/main.php",
+      "discover_from_homepage": false,
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "경상남도장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.gnsad.or.kr/bbs/board.php?bo_table=01_05_01",
+      "homepage": "https://www.gnsad.or.kr/",
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    },
+    {
+      "org_name": "제주특별자치도장애인체육회",
+      "regional_group": "시·도장애인체육회",
+      "adapter": "regional_auto",
+      "url": "https://www.jesad.or.kr/contents/index.php?mid=0105",
+      "homepage": "https://www.jesad.or.kr/",
+      "legacy_ssl": true,
+      "extra_urls": [
+        "https://www.jesad.or.kr/contents/index.php?mid=0110"
+      ],
+      "priority_keywords": [
+        "규약",
+        "법제상벌위원회",
+        "가맹단체",
+        "규정"
+      ],
+      "max_files": 200,
+      "enabled": true
+    }
+  ]
+}

@@ -56,6 +56,132 @@ _FALSE_JEONGGWAN_RE = re.compile(r"(?<![검조공지산인판확측행])정관(?
 # 서버 전용 다음 호출 안내 접두어 (외부 데이터에서는 무력화함)
 HINT_PREFIX = ">>> 다음:"
 
+# 시·도체육회 17개 및 시·도장애인체육회 17개 정식 명칭 집합
+REGIONAL_SPORTS_COUNCILS: frozenset[str] = frozenset(
+    {
+        "서울특별시체육회",
+        "부산광역시체육회",
+        "대구광역시체육회",
+        "인천광역시체육회",
+        "광주광역시체육회",
+        "대전광역시체육회",
+        "울산광역시체육회",
+        "세종특별자치시체육회",
+        "경기도체육회",
+        "강원특별자치도체육회",
+        "충청북도체육회",
+        "충청남도체육회",
+        "전북특별자치도체육회",
+        "전라남도체육회",
+        "경상북도체육회",
+        "경상남도체육회",
+        "제주특별자치도체육회",
+    }
+)
+
+REGIONAL_PARA_COUNCILS: frozenset[str] = frozenset(
+    {
+        "서울특별시장애인체육회",
+        "부산광역시장애인체육회",
+        "대구광역시장애인체육회",
+        "인천광역시장애인체육회",
+        "광주광역시장애인체육회",
+        "대전광역시장애인체육회",
+        "울산광역시장애인체육회",
+        "세종특별자치시장애인체육회",
+        "경기도장애인체육회",
+        "강원특별자치도장애인체육회",
+        "충청북도장애인체육회",
+        "충청남도장애인체육회",
+        "전북특별자치도장애인체육회",
+        "전라남도장애인체육회",
+        "경상북도장애인체육회",
+        "경상남도장애인체육회",
+        "제주특별자치도장애인체육회",
+    }
+)
+
+
+REGIONAL_FULL_PREFIXES: tuple[str, ...] = (
+    "서울특별시",
+    "부산광역시",
+    "대구광역시",
+    "인천광역시",
+    "광주광역시",
+    "대전광역시",
+    "울산광역시",
+    "세종특별자치시",
+    "경기도",
+    "강원특별자치도",
+    "강원도",
+    "충청북도",
+    "충청남도",
+    "전북특별자치도",
+    "전라북도",
+    "전라남도",
+    "경상북도",
+    "경상남도",
+    "제주특별자치도",
+    "제주도",
+)
+
+REGIONAL_SHORT_TO_FULL: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("서울시", ("서울특별시",)),
+    ("서울", ("서울특별시",)),
+    ("부산시", ("부산광역시",)),
+    ("부산", ("부산광역시",)),
+    ("대구시", ("대구광역시",)),
+    ("대구", ("대구광역시",)),
+    ("인천시", ("인천광역시",)),
+    ("인천", ("인천광역시",)),
+    ("광주시", ("광주광역시",)),
+    ("광주", ("광주광역시",)),
+    ("대전시", ("대전광역시",)),
+    ("대전", ("대전광역시",)),
+    ("울산시", ("울산광역시",)),
+    ("울산", ("울산광역시",)),
+    ("세종시", ("세종특별자치시",)),
+    ("세종", ("세종특별자치시",)),
+    ("경기", ("경기도",)),
+    ("강원도", ("강원특별자치도", "강원도")),
+    ("강원", ("강원특별자치도", "강원도")),
+    ("충북", ("충청북도",)),
+    ("충남", ("충청남도",)),
+    ("전라북도", ("전북특별자치도", "전라북도")),
+    ("전북도", ("전북특별자치도", "전라북도")),
+    ("전북", ("전북특별자치도", "전라북도")),
+    ("전남", ("전라남도",)),
+    ("경북", ("경상북도",)),
+    ("경남", ("경상남도",)),
+    ("제주도", ("제주특별자치도", "제주도")),
+    ("제주", ("제주특별자치도", "제주도")),
+)
+
+
+def _is_regional_member_org(name: str) -> bool:
+    """시·도 회원종목단체(예: 서울특별시축구협회, 경기도태권도협회) 여부를 판별합니다."""
+    if name in REGIONAL_SPORTS_COUNCILS or name in REGIONAL_PARA_COUNCILS:
+        return False
+    return name.startswith(REGIONAL_FULL_PREFIXES)
+
+
+def _expand_regional_member_candidates(raw_key: str) -> list[str]:
+    """'서울축구협회', '경기태권도협회' 같은 약칭을 정식 시·도종목단체명 후보로 확장합니다."""
+    cands: list[str] = []
+    for short_p, full_prefixes in REGIONAL_SHORT_TO_FULL:
+        if raw_key.startswith(short_p) and len(raw_key) > len(short_p) + 1:
+            rest = raw_key[len(short_p) :]
+            if rest.startswith(("특별시", "광역시", "특별자치시", "특별자치도", "청북", "청남", "라북", "라남", "상북", "상남")):
+                continue
+            if rest.startswith("도") and short_p in ("경기", "강원", "제주"):
+                continue
+            for fp in full_prefixes:
+                cand = f"{fp}{rest}"
+                if cand not in cands:
+                    cands.append(cand)
+            break
+    return cands
+
 # 단체명 약칭·영문 약어 사전 (0건 시 자동 재시도 및 정규화용)
 ORG_ALIASES: dict[str, str] = {
     "체육회": "대한체육회",
@@ -295,6 +421,67 @@ ORG_ALIASES: dict[str, str] = {
     "isa": "국제서핑협회(ISA)",
     "국제서핑협회": "국제서핑협회(ISA)",
     "서핑": "국제서핑협회(ISA)",
+    # 시·도체육회(17개) 약칭
+    "서울시체육회": "서울특별시체육회",
+    "서울체육회": "서울특별시체육회",
+    "부산시체육회": "부산광역시체육회",
+    "부산체육회": "부산광역시체육회",
+    "대구시체육회": "대구광역시체육회",
+    "대구체육회": "대구광역시체육회",
+    "인천시체육회": "인천광역시체육회",
+    "인천체육회": "인천광역시체육회",
+    "광주시체육회": "광주광역시체육회",
+    "광주체육회": "광주광역시체육회",
+    "대전시체육회": "대전광역시체육회",
+    "대전체육회": "대전광역시체육회",
+    "울산시체육회": "울산광역시체육회",
+    "울산체육회": "울산광역시체육회",
+    "세종시체육회": "세종특별자치시체육회",
+    "세종체육회": "세종특별자치시체육회",
+    "경기체육회": "경기도체육회",
+    "강원도체육회": "강원특별자치도체육회",
+    "강원체육회": "강원특별자치도체육회",
+    "충북체육회": "충청북도체육회",
+    "충남체육회": "충청남도체육회",
+    "전라북도체육회": "전북특별자치도체육회",
+    "전북도체육회": "전북특별자치도체육회",
+    "전북체육회": "전북특별자치도체육회",
+    "전남체육회": "전라남도체육회",
+    "경북체육회": "경상북도체육회",
+    "경남체육회": "경상남도체육회",
+    "제주도체육회": "제주특별자치도체육회",
+    "제주체육회": "제주특별자치도체육회",
+    # 시·도장애인체육회(17개) 약칭
+    "서울시장애인체육회": "서울특별시장애인체육회",
+    "서울장애인체육회": "서울특별시장애인체육회",
+    "spsa": "서울특별시장애인체육회",
+    "부산시장애인체육회": "부산광역시장애인체육회",
+    "부산장애인체육회": "부산광역시장애인체육회",
+    "대구시장애인체육회": "대구광역시장애인체육회",
+    "대구장애인체육회": "대구광역시장애인체육회",
+    "인천시장애인체육회": "인천광역시장애인체육회",
+    "인천장애인체육회": "인천광역시장애인체육회",
+    "광주시장애인체육회": "광주광역시장애인체육회",
+    "광주장애인체육회": "광주광역시장애인체육회",
+    "대전시장애인체육회": "대전광역시장애인체육회",
+    "대전장애인체육회": "대전광역시장애인체육회",
+    "울산시장애인체육회": "울산광역시장애인체육회",
+    "울산장애인체육회": "울산광역시장애인체육회",
+    "세종시장애인체육회": "세종특별자치시장애인체육회",
+    "세종장애인체육회": "세종특별자치시장애인체육회",
+    "경기장애인체육회": "경기도장애인체육회",
+    "강원도장애인체육회": "강원특별자치도장애인체육회",
+    "강원장애인체육회": "강원특별자치도장애인체육회",
+    "충북장애인체육회": "충청북도장애인체육회",
+    "충남장애인체육회": "충청남도장애인체육회",
+    "전라북도장애인체육회": "전북특별자치도장애인체육회",
+    "전북도장애인체육회": "전북특별자치도장애인체육회",
+    "전북장애인체육회": "전북특별자치도장애인체육회",
+    "전남장애인체육회": "전라남도장애인체육회",
+    "경북장애인체육회": "경상북도장애인체육회",
+    "경남장애인체육회": "경상남도장애인체육회",
+    "제주도장애인체육회": "제주특별자치도장애인체육회",
+    "제주장애인체육회": "제주특별자치도장애인체육회",
 }
 
 # 규정명 약칭 사전 (단일 대표 매핑 — 하위 호환)
@@ -1005,6 +1192,14 @@ def _resolve_exact_org(
     if exact_row:
         return "exact", exact_row["org_name"]
 
+    for expanded_reg in _expand_regional_member_candidates(key):
+        reg_row = conn.execute(
+            "SELECT DISTINCT org_name FROM regulations WHERE org_name = ? LIMIT 1",
+            [expanded_reg],
+        ).fetchone()
+        if reg_row:
+            return "exact", reg_row["org_name"]
+
     sub_rows = conn.execute(
         "SELECT DISTINCT org_name FROM regulations WHERE org_name LIKE ? ESCAPE '\\' ORDER BY org_name ASC",
         [f"%{_escape_like(cleaned)}%"],
@@ -1209,13 +1404,36 @@ def svc_list_available_regulations(
             def _is_kpc_org(name: str) -> bool:
                 return name.startswith("대한장애인") or name in {"한국농아인스포츠연맹", "한국시각장애인스포츠연맹"}
 
-            domestic = [r for r in org_rows if r["intl_cnt"] < r["cnt"] and not _is_kpc_org(r["org_name"])]
+            regional_sports = [
+                r for r in org_rows if r["intl_cnt"] < r["cnt"] and r["org_name"] in REGIONAL_SPORTS_COUNCILS
+            ]
+            regional_para = [
+                r for r in org_rows if r["intl_cnt"] < r["cnt"] and r["org_name"] in REGIONAL_PARA_COUNCILS
+            ]
+            regional_members = [
+                r for r in org_rows if r["intl_cnt"] < r["cnt"] and _is_regional_member_org(r["org_name"])
+            ]
+            domestic = [
+                r
+                for r in org_rows
+                if r["intl_cnt"] < r["cnt"]
+                and not _is_kpc_org(r["org_name"])
+                and r["org_name"] not in REGIONAL_SPORTS_COUNCILS
+                and r["org_name"] not in REGIONAL_PARA_COUNCILS
+                and not _is_regional_member_org(r["org_name"])
+            ]
             para_orgs = [r for r in org_rows if r["intl_cnt"] < r["cnt"] and _is_kpc_org(r["org_name"])]
             intl = [r for r in org_rows if r["intl_cnt"] == r["cnt"]]
             total_regs = sum(r["cnt"] for r in org_rows)
             group_parts = [f"국내 {len(domestic)}"]
+            if regional_sports:
+                group_parts.append(f"시·도체육회 {len(regional_sports)}")
+            if regional_members:
+                group_parts.append(f"시·도종목단체 {len(regional_members)}")
             if para_orgs:
                 group_parts.append(f"장애인체육 {len(para_orgs)}")
+            if regional_para:
+                group_parts.append(f"시·도장애인체육회 {len(regional_para)}")
             group_parts.append(f"국제 {len(intl)}")
             lines = [
                 f"총 {len(org_rows)}개 단체({'·'.join(group_parts)}), {total_regs}건의 규정이 등록되어 있습니다"
@@ -1225,9 +1443,18 @@ def svc_list_available_regulations(
             if domestic:
                 lines.append("## 국내 체육단체")
                 lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in domestic))
+            if regional_sports:
+                lines.append("\n## 시·도체육회")
+                lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in regional_sports))
+            if regional_members:
+                lines.append("\n## 시·도종목단체")
+                lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in regional_members))
             if para_orgs:
                 lines.append("\n## 국내 장애인체육단체")
                 lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in para_orgs))
+            if regional_para:
+                lines.append("\n## 시·도장애인체육회")
+                lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in regional_para))
             if intl:
                 lines.append("\n## 국제연맹(IF)")
                 lines.append(", ".join(f"{r['org_name']}({r['cnt']})" for r in intl))

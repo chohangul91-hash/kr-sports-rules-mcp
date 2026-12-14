@@ -48,6 +48,15 @@ RE_GAME_RULE_DOC = re.compile(
     r"경기규칙|경기규정|대회규칙|경기운영요령|경기장공인|용기구|장비규칙|심판규칙|채점규칙"
 )
 
+# 조문 수와 무관하게 명백히 규정이 아닌 공지·대회결과·서식·교재·안내문
+NON_REG_UNCONDITIONAL_KW = (
+    "대회종료", "대회결과", "개최요강", "대회요강", "대진표", "경기일정",
+    "기권확인서", "사업계획안", "이사회결과", "총회결과건",
+    "필기교재", "필기예상문제", "자료요구서", "일자리창출사업",
+    "후보자공모안내", "후보자추천안내", "참가신청안내", "등록절차안내",
+    "협조요청사항안내", "유예안내", "공식적안내", "수정안내",
+    "결과보고안내", "양식안내", "개인정보처리방침", "기본동작",
+)
 # 공시·공고·안내·신청서·회의록 등 비규정 문서 필터 (조항 5개 미만 문서에만 적용)
 NON_REG_STRONG_KW = (
     "경영공시", "일반현황", "예산집행내역", "예산결산총괄표", "세입세출결산서",
@@ -56,18 +65,98 @@ NON_REG_STRONG_KW = (
     "채용공고", "입찰공고", "등록공고", "당선인공고", "일정공고", "모집공고", "통합공고문",
     "입사지원서", "자기소개서", "개인정보활용동의서", "개인정보수집이용", "서약서",
     "신청서", "지원서", "입관원서", "이적동의서", "취소요청서", "신고서", "등록서류일체",
-    "요청방법", "인준동의요청", "참여제한확인서", "개최알림", "신청알림", "계획알림",
+    "요청방법", "인준동의요청", "참여제한확인서", "확인서", "제출서류", "개최알림", "신청알림", "계획알림", "수정알림",
     "시험안내", "시험응시안내", "일정안내", "참가안내", "모집안내", "포상안내", "변경안내",
     "선정안내", "캠프안내", "교육안내", "장려금안내", "이용권안내", "동시신청안내",
-    "챌린지안내", "검정안내", "안전매뉴얼안내", "강사모집", "심판변경", "어르신페스티벌",
+    "챌린지안내", "검정안내", "안전매뉴얼안내", "공모안내", "추천안내", "개정안내",
+    "강사모집", "심판변경", "어르신페스티벌",
     "강습회", "워크숍", "랭킹목록", "선수권대회", "AmateurLatin", "필기교재",
     "코드목록", "불소사용금지관련정보", "안전관리대책", "설명자료", "교육자료", "사례집",
 )
 NON_REG_ALWAYS_KW = ("신구조문대비표",)
-NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회"})
-RE_BROKEN_TITLE = re.compile(r"^(?:PDF|.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$", re.IGNORECASE)
+NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회", "경기일정"})
+RE_BROKEN_TITLE = re.compile(
+    r"^(?:PDF|HWP|한글File|한글다운|해당문서|.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$",
+    re.IGNORECASE,
+)
 RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
-RE_TITLE_SUFFIX = re.compile(r"(?:규정|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|별지목록)$")
+RE_TITLE_SUFFIX = re.compile(r"(?:규정|규약|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|별지목록)$")
+RE_TRAILING_EXT = re.compile(r"\.(?:hwpx?|pdf|docx?)$", re.IGNORECASE)
+RE_CTRL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+RE_PUA_CHARS = re.compile(r"[\uE000-\uF8FF\U000F0000-\U000FFFFD]")
+RE_ASCII_FFFD_LIGATURE = re.compile(r"(?<=[A-Za-z])\ufffd(?=[a-z])")
+RE_EVENT_NONREG = re.compile(r"^제\d+회.*대회$")
+
+_REGION_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("서울", ("서울",)),
+    ("부산", ("부산",)),
+    ("대구", ("대구",)),
+    ("인천", ("인천",)),
+    ("광주", ("광주",)),
+    ("대전", ("대전",)),
+    ("울산", ("울산",)),
+    ("세종", ("세종",)),
+    ("경기", ("경기",)),
+    ("강원", ("강원",)),
+    ("충청북", ("충청북", "충북")),
+    ("충북", ("충청북", "충북")),
+    ("충청남", ("충청남", "충남")),
+    ("충남", ("충청남", "충남")),
+    ("전북", ("전북", "전라북")),
+    ("전라북", ("전북", "전라북")),
+    ("전라남", ("전라남", "전남")),
+    ("전남", ("전라남", "전남")),
+    ("경상북", ("경상북", "경북")),
+    ("경북", ("경상북", "경북")),
+    ("경상남", ("경상남", "경남")),
+    ("경남", ("경상남", "경남")),
+    ("제주", ("제주",)),
+)
+RE_CENTRAL_ORG_MENTION = re.compile(r"(?:대한|대한민국)[가-힣A-Za-z0-9·]{2,20}(?:체육회|협회|연맹)")
+
+
+def sanitize_chunk_text(text: str) -> str:
+    """비정상 제어문자·PUA 특수기호·영문 PDF 합자 깨짐(U+FFFD)을 정리합니다."""
+    if not text:
+        return text
+    cleaned = RE_CTRL_CHARS.sub("", text)
+    cleaned = RE_PUA_CHARS.sub("•", cleaned)
+    if "\ufffd" in cleaned:
+        cleaned = RE_ASCII_FFFD_LIGATURE.sub("ti", cleaned)
+    return cleaned
+
+
+def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
+    """확장자 잔존·선행 밑줄·대형 합본 규정집 변형 제목을 정규화합니다."""
+    dt = RE_TRAILING_EXT.sub("", doc_type.strip())
+    dt = dt.lstrip("_").strip()
+    if dt.endswith("입니다."):
+        dt = dt[:-4].strip()
+    # 300조 이상 초대형 합본 규정집은 동일 doc_type('규정집')으로 통일해 최신 판본만 활성화
+    if article_count >= 300:
+        short_org = re.sub(r"(특별시|광역시|특별자치시|특별자치도|도)", "", org_name)
+        if dt in {"규정", "규정집", org_name, f"{org_name}규정", f"{org_name}규정집", short_org, f"{short_org}규정", f"{short_org}규정집"}:
+            return "규정집"
+    return dt or doc_type
+
+
+def is_regional_central_copy(org_name: str, chunks: list[dict[str, Any]]) -> bool:
+    """시·도 단체가 중앙단체 규정을 수정 없이 원문 그대로 올려둔 문서를 판별합니다."""
+    own_tokens: tuple[str, ...] | None = None
+    for prefix, aliases in _REGION_PREFIXES:
+        if org_name.startswith(prefix):
+            own_tokens = aliases
+            break
+    if own_tokens is None or not chunks:
+        return False
+    head = " ".join(str(c.get("content", "")) for c in chunks[:3])[:1500]
+    if not RE_CENTRAL_ORG_MENTION.search(head):
+        return False
+    if any(tok in head for tok in own_tokens):
+        return False
+    if any(k in head for k in ("시체육회", "도체육회", "시·도체육회", "시·도", "시장애인체육회", "도장애인체육회")):
+        return False
+    return True
 
 
 def is_non_regulation_doc(
@@ -77,15 +166,17 @@ def is_non_regulation_doc(
     chunks: list[dict[str, Any]] | None = None,
 ) -> bool:
     """경영공시·예산·감사보고서·공고·안내·신청서·설명자료·신구조문대비표 등 비규정 문서를 판별합니다."""
-    dt = doc_type.strip()
+    dt = RE_TRAILING_EXT.sub("", doc_type.strip())
     if dt in NON_REG_EXACT:
         return True
-    if any(kw in dt for kw in NON_REG_ALWAYS_KW):
+    if any(kw in dt for kw in NON_REG_ALWAYS_KW) or any(kw in dt for kw in NON_REG_UNCONDITIONAL_KW):
         return True
     if orig_filename:
         norm_orig_always = re.sub(r"[\s\-_.각]+", "", unicodedata.normalize("NFC", orig_filename))
         if any(kw in norm_orig_always for kw in NON_REG_ALWAYS_KW):
             return True
+    if RE_EVENT_NONREG.match(dt) and not RE_TITLE_SUFFIX.search(dt):
+        return True
     if article_count >= 5:
         return False
     if any(kw in dt for kw in NON_REG_STRONG_KW):
@@ -895,9 +986,16 @@ def build_database(
         total_regs = 0
         total_chunks = 0
         skipped_non_reg = 0
+        skipped_empty = 0
+        skipped_central_copy = 0
+        deduped_same_org = 0
         recovered_titles = 0
         recovered_dates = 0
 
+        # 1차 로드: 중앙단체 정규화 전문 해시를 먼저 수집해 시·도 단체의 중앙 규정 원문 복제본을 정밀 차단
+        loaded_docs: list[dict[str, Any]] = []
+        empty_source_files: list[str] = []
+        central_full_hashes: set[str] = set()
         for jf in json_files:
             data = json.loads(jf.read_text(encoding="utf-8"))
             article_count = int(data.get("article_count", 0))
@@ -907,8 +1005,46 @@ def build_database(
             if is_non_regulation_doc(raw_doc_type, article_count, orig_filename=orig_fn, chunks=chunks):
                 skipped_non_reg += 1
                 continue
+
+            raw_chunks = data.get("chunks", [])
+            chunks = [c for c in raw_chunks if str(c.get("content", "")).strip()]
+            if not chunks:
+                skipped_empty += 1
+                if data.get("source_file"):
+                    empty_source_files.append(str(data["source_file"]))
+                continue
+
+            org_name = data["org_name"]
+            compact_full = re.sub(r"\s+", "", "".join(str(c.get("content", "")) for c in chunks))
+            full_hash = hashlib.md5(compact_full.encode("utf-8")).hexdigest() if len(compact_full) >= 100 else ""
+            if full_hash and not any(org_name.startswith(p) for p, _ in _REGION_PREFIXES):
+                central_full_hashes.add(full_hash)
+
+            loaded_docs.append({
+                "data": data,
+                "chunks": chunks,
+                "full_hash": full_hash,
+            })
+
+        reg_full_hashes: dict[int, str] = {}
+        reg_preambles: dict[int, str] = {}
+
+        for item in loaded_docs:
+            data = item["data"]
+            chunks = item["chunks"]
+            full_hash = item["full_hash"]
+            org_name = data["org_name"]
+            article_count = int(data.get("article_count", 0))
+            raw_doc_type = data["doc_type"]
+
+            # 시·도 단체가 중앙단체 규정을 원문 그대로 올려둔 중복본 제거
+            is_regional = any(org_name.startswith(p) for p, _ in _REGION_PREFIXES)
+            if is_regional and ((full_hash and full_hash in central_full_hashes) or is_regional_central_copy(org_name, chunks)):
+                skipped_central_copy += 1
+                continue
+
             cleaned_doc, effective_date = recover_doc_meta(
-                data["org_name"],
+                org_name,
                 raw_doc_type,
                 data["effective_date"],
                 data["source_file"],
@@ -916,12 +1052,16 @@ def build_database(
             )
             if effective_date != data["effective_date"]:
                 recovered_dates += 1
-            doc_type = recover_doc_title(data["org_name"], cleaned_doc, chunks)
+            doc_type = recover_doc_title(org_name, cleaned_doc, chunks)
+            doc_type = normalize_doc_type(org_name, doc_type, article_count)
             if doc_type != raw_doc_type:
                 recovered_titles += 1
+            if is_non_regulation_doc(doc_type, article_count):
+                skipped_non_reg += 1
+                continue
 
-            category = classify_regulation_category(data["org_name"], doc_type)
-            legacy_warning = legacy_map.get((data["org_name"], doc_type), "")
+            category = classify_regulation_category(org_name, doc_type)
+            legacy_warning = legacy_map.get((org_name, doc_type), "")
             cur = conn.execute(
                 """
                 INSERT INTO regulations (
@@ -930,7 +1070,7 @@ def build_database(
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                 """,
                 (
-                    data["org_name"],
+                    org_name,
                     doc_type,
                     effective_date,
                     category,
@@ -942,13 +1082,17 @@ def build_database(
                     legacy_warning,
                 ),
             )
-            reg_id = cur.lastrowid
+            reg_id = int(cur.lastrowid)
             total_regs += 1
+            if full_hash:
+                reg_full_hashes[reg_id] = full_hash
+            reg_preambles[reg_id] = re.sub(r"\s+", "", str(chunks[0].get("content", ""))[:200])
 
             for chunk in chunks:
                 raw_article_num = str(chunk.get("article_num", "")).translate(
                     str.maketrans("０１２３４５６７８９", "0123456789")
                 )
+                clean_content = sanitize_chunk_text(str(chunk.get("content", "")))
                 conn.execute(
                     """
                     INSERT INTO articles (
@@ -958,7 +1102,7 @@ def build_database(
                     """,
                     (
                         reg_id,
-                        data["org_name"],
+                        org_name,
                         doc_type,
                         effective_date,
                         category,
@@ -967,7 +1111,7 @@ def build_database(
                         raw_article_num,
                         chunk.get("article_title", ""),
                         chunk.get("chapter", ""),
-                        chunk.get("content", ""),
+                        clean_content,
                         1 if chunk.get("has_table") else 0,
                     ),
                 )
@@ -983,8 +1127,9 @@ def build_database(
                     len(preserved_fallback_orgs),
                     ", ".join(preserved_fallback_orgs),
                 )
+            combined_failed_files = [*failed_source_files, *empty_source_files]
             preserved_fallback_regs = _merge_failed_regulations_from_fallback(
-                conn, fallback_db_path, failed_source_files, failed_orgs
+                conn, fallback_db_path, combined_failed_files, failed_orgs
             )
             if preserved_fallback_regs:
                 logger.warning(
@@ -1029,6 +1174,33 @@ def build_database(
             """,
             [ref_date],
         )
+
+        # 동일 기관 내 서로 다른 doc_type으로 중복 적재된 완전 동일 전문(100% 해시 일치) 정리
+        latest_rows = conn.execute(
+            "SELECT id, org_name, doc_type, effective_date FROM regulations WHERE is_latest = 1 ORDER BY id ASC"
+        ).fetchall()
+        by_org_hash: dict[tuple[str, str], list[tuple[int, str, str]]] = {}
+        for rid, org, dt, eff in latest_rows:
+            fh = reg_full_hashes.get(rid, "")
+            if fh:
+                by_org_hash.setdefault((org, fh), []).append((rid, dt, eff))
+        dup_delete_ids: list[int] = []
+        for (_, _), group in by_org_hash.items():
+            if len(group) <= 1:
+                continue
+            def _rank_canonical(entry: tuple[int, str, str]) -> tuple[int, int, int, int, int]:
+                rid, dt, eff = entry
+                pre = reg_preambles.get(rid, "")
+                title_in_pre = 0 if (dt and dt in pre) else 1
+                has_digits = 1 if re.search(r"\d", dt) else 0
+                eff_num = -int(eff) if eff.isdigit() else 0
+                return (title_in_pre, has_digits, len(dt), eff_num, rid)
+            ranked = sorted(group, key=_rank_canonical)
+            for rid, _, _ in ranked[1:]:
+                dup_delete_ids.append(rid)
+        if dup_delete_ids:
+            conn.executemany("DELETE FROM regulations WHERE id = ?;", [(rid,) for rid in dup_delete_ids])
+            deduped_same_org = len(dup_delete_ids)
 
         conn.execute(
             """
@@ -1083,6 +1255,9 @@ def build_database(
             "latest_regulations_count": latest_count,
             "chunks_count": final_chunks,
             "skipped_non_regulation_count": skipped_non_reg,
+            "skipped_empty_count": skipped_empty,
+            "skipped_central_copy_count": skipped_central_copy,
+            "deduped_same_org_count": deduped_same_org,
             "recovered_title_count": recovered_titles,
             "recovered_date_count": recovered_dates,
             "preserved_fallback_orgs": preserved_fallback_orgs,

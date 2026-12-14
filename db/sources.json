@@ -520,7 +520,7 @@
       "enabled": true
     },
     {
-      "org_name": "대한수중·핀수영협회",
+      "org_name": "대한수중핀수영협회",
       "adapter": "kua_api",
       "url": "https://kua.or.kr/about/regulations",
       "priority_keywords": [
@@ -556,7 +556,7 @@
       "enabled": true
     },
     {
-      "org_name": "대한수상스키·웨이크스포츠협회",
+      "org_name": "대한수상스키웨이크스포츠협회",
       "adapter": "board_detail",
       "url": "http://www.waterskinet.org/board/board.php?db=rule1",
       "priority_keywords": [

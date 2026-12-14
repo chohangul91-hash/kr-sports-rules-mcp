@@ -174,7 +174,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add db/crawler_state.json db/sources.json
+          git add db/crawler_state.json db/sources.json db/regional_sources.json db/regional_member_sources.json
           if git diff --cached --quiet; then
             echo "No metadata changes detected."
           else

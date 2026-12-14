@@ -7,21 +7,48 @@ import logging
 import os
 from pathlib import Path
 
-from src.crawler import STATE_PATH, collect_failed_fallback_targets, run_crawler
+from src.crawler import (
+    REGIONAL_MEMBER_SOURCES_PATH,
+    REGIONAL_SOURCES_PATH,
+    SOURCES_PATH,
+    STATE_PATH,
+    collect_failed_fallback_targets,
+    run_crawler,
+)
 from src.db_builder import DB_PATH, build_database
 from src.intl_crawler import crawl_international_rules
 from src.kpc_crawler import crawl_kpc_rules
 from src.parser import parse_all_raw_docs
 
 
+def _load_org_names(path: Path) -> set[str]:
+    if not path.exists():
+        return set()
+    cfg = json.loads(path.read_text(encoding="utf-8"))
+    return {str(s.get("org_name") or "").strip() for s in cfg.get("sources", []) if s.get("org_name")}
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     logger = logging.getLogger("run_all")
 
-    logger.info("1/3. 국내·장애인체육·국제연맹 규정 파일 수집 시작")
-    crawl_results = run_crawler()
+    logger.info("1/3. 국내 중앙·시·도체육회·시·도종목단체·장애인체육·국제연맹 규정 파일 수집 시작")
+    crawl_results = run_crawler(include_regional=True, include_regional_members=True)
     for r in crawl_results:
         logger.info("  [%s] %s | %s (%d bytes)", r.status, r.org_name, r.filename, r.size_bytes)
+
+    central_orgs = _load_org_names(SOURCES_PATH)
+    regional_council_orgs = _load_org_names(REGIONAL_SOURCES_PATH)
+    regional_member_orgs = _load_org_names(REGIONAL_MEMBER_SOURCES_PATH)
+    for label, org_set in (
+        ("중앙 종목단체", central_orgs),
+        ("시·도체육회·장애인체육회", regional_council_orgs),
+        ("시·도종목단체", regional_member_orgs),
+    ):
+        grp = [r for r in crawl_results if r.org_name in org_set]
+        ok_cnt = sum(1 for r in grp if r.status in ("downloaded", "updated", "skipped"))
+        fail_cnt = sum(1 for r in grp if r.status == "failed")
+        logger.info("  [%s] 총 %d건 (정상 %d · 실패 %d)", label, len(grp), ok_cnt, fail_cnt)
 
     kpc_results = crawl_kpc_rules()
     kpc_ok = sum(1 for r in kpc_results if r.get("status") in ("downloaded", "updated", "skipped"))

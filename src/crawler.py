@@ -157,9 +157,18 @@ def detect_extension_from_bytes(data: bytes, fallback_name: str = "") -> str:
 def sanitize_token(text: str) -> str:
     """파일명 컴포넌트용 문자열 정규화."""
     cleaned = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", text)
-    cleaned = re.sub(r"^(?:\d+[.\s]+|공지\s*)", "", cleaned)
+    cleaned = re.sub(r"^(?:\d+[.\s]+|공지\s*|첨부파일[\s_\-]*)", "", cleaned)
     cleaned = re.sub(r"[\\/:*?\"<>|·\s\-]+", "", cleaned)
-    cleaned = re.sub(r"(?:다운로드|전문|일부개정|개정)+$", "", cleaned)
+    cleaned = re.sub(
+        r"(?:자세히보기|바로보기|미리보기|원문보기|다운로드|파일다운|전문|일부개정|개정)+$",
+        "",
+        cleaned,
+    )
+    cleaned = re.sub(
+        r"(?<=(?:규정|규약|정관|규칙|세칙|지침|내규|강령|요강|요령))확인$",
+        "",
+        cleaned,
+    )
     return cleaned.strip("_")[:40] or "미상규정"
 
 

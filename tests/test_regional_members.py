@@ -301,3 +301,85 @@ def test_council_filter_blocks_gov_and_allows_esports() -> None:
     assert is_excluded_external_url(f"{SCHEME}{esports_host}/regulations", "council.local") is False
     assert is_excluded_external_url(f"{SCHEME}{district_host}/board", "council.local") is True
 
+
+def test_normalize_doc_type_and_sanitize_token_strip_web_ui_artifacts() -> None:
+    from src.crawler import sanitize_token
+    from src.db_builder import normalize_doc_type
+
+    assert normalize_doc_type("부산광역시장애인체육회", "구군지회운영규정자세히보기", 15) == "구군지회운영규정"
+    assert normalize_doc_type("부산광역시장애인체육회", "규약자세히보기", 40) == "규약"
+    assert normalize_doc_type("부산광역시검도회", "규약확인", 30) == "규약"
+    assert normalize_doc_type("울산광역시검도회", "회장선거관리규정확인", 20) == "회장선거관리규정"
+    assert (
+        normalize_doc_type("인천광역시검도회", "첨부파일인천광역시검도회회칙및심사규정", 25)
+        == "인천광역시검도회회칙및심사규정"
+    )
+    assert normalize_doc_type("테스트단체", "본인확인", 5) == "본인확인"
+
+    assert sanitize_token("구군지회운영규정 자세히보기") == "구군지회운영규정"
+    assert sanitize_token("첨부파일 인천광역시검도회 회칙") == "인천광역시검도회회칙"
+    assert sanitize_token("스포츠공정위원회규정 확인") == "스포츠공정위원회규정"
+
+
+def test_run_crawler_includes_regional_sources_and_fallback_mapping(
+    monkeypatch, tmp_path: Path
+) -> None:
+    import src.crawler as crawler_mod
+    from src.crawler import CrawlResult, collect_failed_fallback_targets
+
+    central = tmp_path / "sources.json"
+    regional = tmp_path / "regional_sources.json"
+    members = tmp_path / "regional_member_sources.json"
+    state_p = tmp_path / "crawler_state.json"
+
+    central.write_text(
+        json.dumps({"sources": [{"org_name": "대한체육회", "adapter": "regional_auto", "url": f"{SCHEME}a.local", "enabled": True}]}),
+        encoding="utf-8",
+    )
+    regional.write_text(
+        json.dumps({"sources": [{"org_name": "경기도체육회", "adapter": "regional_auto", "url": f"{SCHEME}b.local", "enabled": True}]}),
+        encoding="utf-8",
+    )
+    members.write_text(
+        json.dumps({"sources": [{"org_name": "서울특별시골프협회", "adapter": "regional_auto", "url": f"{SCHEME}c.local", "enabled": True}]}),
+        encoding="utf-8",
+    )
+
+    seen_orgs: list[str] = []
+
+    def fake_crawl_single(src, state, state_lock, raw_docs_dir):
+        seen_orgs.append(src["org_name"])
+        if src["org_name"] == "경기도체육회":
+            return [
+                CrawlResult(
+                    org_name="경기도체육회",
+                    title="(목록 조회 실패)",
+                    filename="",
+                    filepath=raw_docs_dir,
+                    size_bytes=0,
+                    sha256="",
+                    status="failed",
+                    error="timeout",
+                )
+            ]
+        return []
+
+    monkeypatch.setattr(crawler_mod, "SOURCES_PATH", central)
+    monkeypatch.setattr(crawler_mod, "REGIONAL_SOURCES_PATH", regional)
+    monkeypatch.setattr(crawler_mod, "REGIONAL_MEMBER_SOURCES_PATH", members)
+    monkeypatch.setattr(crawler_mod, "_crawl_single_source", fake_crawl_single)
+
+    results = crawler_mod.run_crawler(
+        sources_path=central,
+        raw_docs_dir=tmp_path / "raw",
+        state_path=state_p,
+        max_workers=1,
+        include_regional=True,
+        include_regional_members=True,
+    )
+    assert set(seen_orgs) == {"대한체육회", "경기도체육회", "서울특별시골프협회"}
+    failed_files, failed_orgs = collect_failed_fallback_targets(results, state_path=state_p)
+    assert failed_files == []
+    assert failed_orgs == ["경기도체육회"]
+
+

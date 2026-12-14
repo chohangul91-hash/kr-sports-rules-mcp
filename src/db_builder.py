@@ -75,7 +75,7 @@ NON_REG_STRONG_KW = (
     "코드목록", "불소사용금지관련정보", "안전관리대책", "설명자료", "교육자료", "사례집",
 )
 NON_REG_ALWAYS_KW = ("신구조문대비표",)
-NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회", "경기일정"})
+NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회", "경기일정", "검색영역열기"})
 RE_BROKEN_TITLE = re.compile(
     r"^(?:PDF|HWP|한글File|한글다운|해당문서|.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$",
     re.IGNORECASE,
@@ -127,12 +127,30 @@ def sanitize_chunk_text(text: str) -> str:
     return cleaned
 
 
+RE_UI_TRAILING_LABEL = re.compile(
+    r"(?:자세히\s*보기|바로\s*보기|미리\s*보기|원문\s*보기|다운로드|파일다운)+$"
+)
+RE_UI_TRAILING_CONFIRM = re.compile(
+    r"(?<=(?:규정|규약|정관|규칙|세칙|지침|내규|강령|요강|요령))확인$"
+)
+RE_UI_LEADING_ATTACH = re.compile(r"^첨부파일[\s_\-]*")
+
+
 def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
-    """확장자 잔존·선행 밑줄·대형 합본 규정집 변형 제목을 정규화합니다."""
+    """확장자 잔존·선행 밑줄·웹페이지 UI 문구·대형 합본 규정집 변형 제목을 정규화합니다."""
     dt = RE_TRAILING_EXT.sub("", doc_type.strip())
     dt = dt.lstrip("_").strip()
     if dt.endswith("입니다."):
         dt = dt[:-4].strip()
+    stripped_lead = RE_UI_LEADING_ATTACH.sub("", dt).strip()
+    if len(stripped_lead) >= 2:
+        dt = stripped_lead
+    stripped_tail = RE_UI_TRAILING_LABEL.sub("", dt).strip()
+    if len(stripped_tail) >= 2:
+        dt = stripped_tail
+    stripped_confirm = RE_UI_TRAILING_CONFIRM.sub("", dt).strip()
+    if len(stripped_confirm) >= 2:
+        dt = stripped_confirm
     # 300조 이상 초대형 합본 규정집은 동일 doc_type('규정집')으로 통일해 최신 판본만 활성화
     if article_count >= 300:
         short_org = re.sub(r"(특별시|광역시|특별자치시|특별자치도|도)", "", org_name)

@@ -584,6 +584,34 @@ def _resolve_cors_origins() -> list[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
+class _OriginCheckASGI:
+    """Origin 헤더가 있는 브라우저 요청이 허용 출처 밖이면 host='0.0.0.0'에서도 403으로 차단합니다.
+
+    Origin 헤더가 없는 비브라우저 MCP 클라이언트(IDE, mcp-remote, CLI)와 /health·OPTIONS는 정상 허용합니다.
+    """
+
+    def __init__(self, app: Any, allowed_origins: list[str]) -> None:
+        self.app = app
+        self.allow_all = "*" in allowed_origins
+        self.allowed = {o.rstrip("/").lower() for o in allowed_origins}
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") == "http" and not self.allow_all:
+            path = scope.get("path", "")
+            method = scope.get("method", "")
+            if path != "/health" and method != "OPTIONS":
+                headers = {k.lower(): v for k, v in scope.get("headers", [])}
+                raw_origin = headers.get(b"origin", b"").decode("latin-1").strip()
+                if raw_origin and raw_origin.rstrip("/").lower() not in self.allowed:
+                    resp = JSONResponse(
+                        {"error": "Forbidden", "detail": "Origin not allowed"},
+                        status_code=403,
+                    )
+                    await resp(scope, receive, send)
+                    return
+        await self.app(scope, receive, send)
+
+
 def create_http_app(
     transport: str = "streamable-http",
     host: str = "127.0.0.1",
@@ -609,9 +637,13 @@ def create_http_app(
     else:
         raise ValueError(f"HTTP 앱은 streamable-http 또는 sse만 지원합니다: {transport}")
 
+    cors_origins = _resolve_cors_origins()
+
     token = os.environ.get("MCP_AUTH_TOKEN", "").strip() if auth_token is None else auth_token.strip()
     if token:
         app = _BearerAuthASGI(app, token)
+
+    app = _OriginCheckASGI(app, cors_origins)
 
     rpm = int(os.environ.get("MCP_RATE_LIMIT_RPM", "60")) if rate_limit_rpm is None else rate_limit_rpm
     if rpm > 0:
@@ -619,7 +651,7 @@ def create_http_app(
 
     app = CORSMiddleware(
         app,
-        allow_origins=_resolve_cors_origins(),
+        allow_origins=cors_origins,
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["*"],
         expose_headers=["Mcp-Session-Id"],

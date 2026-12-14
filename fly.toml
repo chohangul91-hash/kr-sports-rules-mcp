@@ -11,6 +11,7 @@ primary_region = "nrt"
   MCP_STATELESS_HTTP = "true"
   MCP_TRUST_PROXY = "true"
   MCP_CLIENT_IP_HEADER = "Fly-Client-IP"
+  MCP_ALLOWED_HOSTS = "kr-sports-rules-mcp.fly.dev,127.0.0.1:*,localhost:*"
 
 [http_service]
   internal_port = 8000

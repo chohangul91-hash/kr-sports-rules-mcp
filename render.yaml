@@ -15,6 +15,10 @@ services:
         value: "true"
       - key: MCP_TRUSTED_PROXY_HOPS
         value: "1"
+      - key: MCP_CLIENT_IP_HEADER
+        value: True-Client-IP
+      - key: MCP_ALLOWED_HOSTS
+        value: kr-sports-rules-mcp.onrender.com,127.0.0.1:*,localhost:*
       - key: MCP_STATELESS_HTTP
         value: "true"
       - key: MCP_RATE_LIMIT_RPM

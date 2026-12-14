@@ -52,12 +52,21 @@ jobs:
               shutil.copyfileobj(src, dst)
           conn = sqlite3.connect(fallback_path)
           prev_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
+          prev_chunks = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+          prev_nonempty_art_regs = conn.execute(
+              "SELECT COUNT(*) FROM regulations WHERE is_latest = 1 AND article_count > 0"
+          ).fetchone()[0]
           conn.close()
-          print(f"Baseline latest regulations: {prev_count}")
-          if prev_count == 0:
-              sys.exit("ERROR: 기존 DB에 규정이 없어 갱신을 중단합니다.")
+          print(
+              f"Baseline: latest_regs={prev_count}, chunks={prev_chunks}, "
+              f"nonempty_art_regs={prev_nonempty_art_regs}"
+          )
+          if prev_count == 0 or prev_chunks == 0:
+              sys.exit("ERROR: 기존 DB에 규정 또는 청크가 없어 갱신을 중단합니다.")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
               env_f.write(f"PREV_LATEST_COUNT={prev_count}\n")
+              env_f.write(f"PREV_CHUNKS_COUNT={prev_chunks}\n")
+              env_f.write(f"PREV_NONEMPTY_ART_REGS={prev_nonempty_art_regs}\n")
               env_f.write(f"FALLBACK_DB_PATH={fallback_path}\n")
           PY
 
@@ -69,15 +78,32 @@ jobs:
           python - <<'PY'
           import os, sqlite3, sys
           prev_count = int(os.environ.get("PREV_LATEST_COUNT", "0"))
+          prev_chunks = int(os.environ.get("PREV_CHUNKS_COUNT", "0"))
+          prev_nonempty = int(os.environ.get("PREV_NONEMPTY_ART_REGS", "0"))
           conn = sqlite3.connect("db/sports_rules.db")
           new_count = conn.execute("SELECT COUNT(*) FROM regulations WHERE is_latest = 1").fetchone()[0]
           orgs = conn.execute("SELECT COUNT(DISTINCT org_name) FROM regulations WHERE is_latest = 1").fetchone()[0]
           chunks = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+          nonempty_art_regs = conn.execute(
+              "SELECT COUNT(*) FROM regulations WHERE is_latest = 1 AND article_count > 0"
+          ).fetchone()[0]
           conn.close()
           min_allowed = max(int(prev_count * 0.95), 1000 if prev_count >= 1000 else 0)
-          print(f"DB shrink guard: prev={prev_count}, new={new_count}, min_allowed={min_allowed}")
+          min_chunks = int(prev_chunks * 0.90)
+          min_nonempty = int(prev_nonempty * 0.90)
+          print(
+              f"DB shrink guard: regs={prev_count}->{new_count} (min={min_allowed}), "
+              f"chunks={prev_chunks}->{chunks} (min={min_chunks}), "
+              f"nonempty_art_regs={prev_nonempty}->{nonempty_art_regs} (min={min_nonempty})"
+          )
           if prev_count > 0 and new_count < min_allowed:
               print(f"ERROR: Latest regulation count dropped too sharply ({prev_count} -> {new_count}). Aborting update.", file=sys.stderr)
+              sys.exit(1)
+          if prev_chunks > 0 and chunks < min_chunks:
+              print(f"ERROR: Article chunk count dropped too sharply ({prev_chunks} -> {chunks}, min={min_chunks}). Aborting update.", file=sys.stderr)
+              sys.exit(1)
+          if prev_nonempty > 0 and nonempty_art_regs < min_nonempty:
+              print(f"ERROR: Non-empty article regulations dropped too sharply ({prev_nonempty} -> {nonempty_art_regs}, min={min_nonempty}). Aborting update.", file=sys.stderr)
               sys.exit(1)
           fb_path = os.environ.get("FALLBACK_DB_PATH", "")
           major_org_drops = []

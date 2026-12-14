@@ -297,7 +297,7 @@ ORG_ALIASES: dict[str, str] = {
     "서핑": "국제서핑협회(ISA)",
 }
 
-# 규정명 약칭 사전
+# 규정명 약칭 사전 (단일 대표 매핑 — 하위 호환)
 DOC_ALIASES: dict[str, str] = {
     "공정위": "스포츠공정위원회",
     "공정위원회": "스포츠공정위원회",
@@ -313,6 +313,13 @@ DOC_ALIASES: dict[str, str] = {
     "심판규정": "심판",
     "인권규정": "인권보호",
     "행동강령": "임직원행동강령",
+}
+
+# 규정명 약칭 다중 후보 (예: 대한축구협회 '공정위원회규정' 대응)
+DOC_ALIAS_CANDIDATES: dict[str, tuple[str, ...]] = {
+    "징계규정": ("스포츠공정위원회", "공정위원회"),
+    "공정위": ("스포츠공정위원회", "공정위원회"),
+    "공정위원회": ("스포츠공정위원회", "공정위원회"),
 }
 
 # 미수록 국내 단체에 대한 명시적 안내 (대체 가능한 국제연맹 포함)
@@ -802,6 +809,16 @@ def _resolve_org_alias(org_name: str | None) -> str | None:
     return ORG_ALIASES.get(key, cleaned)
 
 
+def _escape_like(val: str) -> str:
+    """SQLite LIKE 와일드카드(%, _, \\)를 리터럴 문자로 이스케이프합니다."""
+    return val.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _has_searchable_token(text: str) -> bool:
+    """검색어에 1글자 이상의 영숫자 또는 한글 토큰이 포함되어 있는지 확인합니다."""
+    return bool(re.search(r"[0-9A-Za-z가-힣]", text or ""))
+
+
 def _normalize_doc_raw(doc_type: str) -> str:
     return re.sub(r"\s+", "", doc_type.strip())
 
@@ -809,6 +826,21 @@ def _normalize_doc_raw(doc_type: str) -> str:
 def _resolve_doc_alias(doc_type: str) -> str:
     cleaned = _normalize_doc_raw(doc_type)
     return DOC_ALIASES.get(cleaned, cleaned)
+
+
+def _resolve_doc_alias_candidates(doc_type: str) -> list[str]:
+    """원본 규정명에 대응하는 별칭 후보 목록(원본 제외, 중복 제거)을 반환합니다."""
+    cleaned = _normalize_doc_raw(doc_type)
+    raw_cands: list[str] = []
+    if cleaned in DOC_ALIAS_CANDIDATES:
+        raw_cands.extend(DOC_ALIAS_CANDIDATES[cleaned])
+    elif cleaned in DOC_ALIASES:
+        raw_cands.append(DOC_ALIASES[cleaned])
+    out: list[str] = []
+    for c in raw_cands:
+        if c and c != cleaned and c not in out:
+            out.append(c)
+    return out
 
 
 def _expand_query_alias(query: str) -> str | None:
@@ -974,8 +1006,8 @@ def _resolve_exact_org(
         return "exact", exact_row["org_name"]
 
     sub_rows = conn.execute(
-        "SELECT DISTINCT org_name FROM regulations WHERE org_name LIKE ? ORDER BY org_name ASC",
-        [f"%{cleaned}%"],
+        "SELECT DISTINCT org_name FROM regulations WHERE org_name LIKE ? ESCAPE '\\' ORDER BY org_name ASC",
+        [f"%{_escape_like(cleaned)}%"],
     ).fetchall()
     if len(sub_rows) == 1:
         return "exact", sub_rows[0]["org_name"]
@@ -1010,8 +1042,8 @@ def _hybrid_search_rows(
             where_clauses.append("a.org_name = ?")
             base_params.append(org_name.strip())
         else:
-            where_clauses.append("a.org_name LIKE ?")
-            base_params.append(f"%{org_name.strip()}%")
+            where_clauses.append("a.org_name LIKE ? ESCAPE '\\'")
+            base_params.append(f"%{_escape_like(org_name.strip())}%")
     if category:
         where_clauses.append("a.category = ?")
         base_params.append(category)
@@ -1044,29 +1076,30 @@ def _hybrid_search_rows(
 
     if not results:
         tokens = [t for t in re.findall(r"[0-9A-Za-z가-힣]+", q_clean) if t]
-        like_patterns = [f"%{q_clean}%"] + [f"%{t}%" for t in tokens if t != q_clean]
+        like_patterns = [f"%{_escape_like(q_clean)}%"] + [f"%{_escape_like(t)}%" for t in tokens if t != q_clean]
         like_conds = " OR ".join(
-            "(a.article_title LIKE ? OR a.content LIKE ? OR a.doc_type LIKE ?)"
+            "(a.article_title LIKE ? ESCAPE '\\' OR a.content LIKE ? ESCAPE '\\' OR a.doc_type LIKE ? ESCAPE '\\')"
             for _ in like_patterns
         )
         like_params: list[Any] = []
         for pat in like_patterns:
             like_params.extend([pat, pat, pat])
 
+        esc_q = f"%{_escape_like(q_clean)}%"
         sql_like = f"""
             SELECT a.*, 0.0 AS rank_score
             FROM articles a
             WHERE ({like_conds}) {extra_where}
             ORDER BY
-                CASE WHEN a.article_title LIKE ? THEN 0 ELSE 1 END,
-                CASE WHEN a.content LIKE ? THEN 0 ELSE 1 END,
+                CASE WHEN a.article_title LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END,
+                CASE WHEN a.content LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END,
                 a.effective_date DESC,
                 a.id ASC
             LIMIT ?
         """
         for row in conn.execute(
             sql_like,
-            [*like_params, *base_params, f"%{q_clean}%", f"%{q_clean}%", limit * 2],
+            [*like_params, *base_params, esc_q, esc_q, limit * 2],
         ).fetchall():
             if row["id"] not in seen_ids:
                 seen_ids.add(row["id"])
@@ -1088,9 +1121,10 @@ def svc_list_available_regulations(
     """단체별 규정 요약 또는 조건별 규정 목록을 조회합니다."""
     ref_date = _today_kst_yyyymmdd(as_of)
     clamped_limit = max(1, min(int(limit), MAX_LIST_LIMIT))
-    resolved_org = _resolve_org_alias(org_name)
+    org_input = org_name.strip() if org_name and org_name.strip() else None
+    resolved_org = _resolve_org_alias(org_input)
     raw_kw = _normalize_doc_raw(keyword) if keyword and keyword.strip() else None
-    alias_kw = _resolve_doc_alias(keyword) if keyword and keyword.strip() else None
+    alias_kws = _resolve_doc_alias_candidates(keyword) if keyword and keyword.strip() else []
     resolved_kw = raw_kw
     resolved_cat = _normalize_category(category)
     db_ver = _db_fingerprint(db_path)
@@ -1113,7 +1147,7 @@ def svc_list_available_regulations(
         cur_mismatches: list[str] = []
         if resolved_org and resolved_org != cur_org:
             cur_mismatches.append(f"org_name(요청={resolved_org}, 커서={cur_org or '없음'})")
-        if raw_kw and raw_kw != cur_kw and alias_kw != cur_kw:
+        if raw_kw and raw_kw != cur_kw and cur_kw not in alias_kws:
             cur_mismatches.append(f"keyword(요청={raw_kw}, 커서={cur_kw or '없음'})")
         if resolved_cat and resolved_cat != cur_cat:
             cur_mismatches.append(f"category(요청={resolved_cat}, 커서={cur_cat or '없음'})")
@@ -1127,8 +1161,10 @@ def svc_list_available_regulations(
             )
         if not resolved_org and cur_org:
             resolved_org = cur_org
+            org_input = cur_org
         if cur_kw:
             resolved_kw = cur_kw
+            alias_kws = _resolve_doc_alias_candidates(cur_kw)
         if not resolved_cat and cur_cat:
             resolved_cat = cur_cat
         if "lat" in cur_data and only_latest is True:
@@ -1138,6 +1174,12 @@ def svc_list_available_regulations(
             "INVALID_INPUT",
             f"지원하지 않는 category 값입니다: '{category}' (허용값: admin, game_rule, international_rule).",
             'list_available_regulations(category="international_rule") 또는 category 없이 호출하세요.',
+        )
+    if resolved_kw and not _has_searchable_token(resolved_kw):
+        return _error_result(
+            "INVALID_INPUT",
+            f"규정명 키워드('{keyword}')에 검색 가능한 문자(한글·영문·숫자)가 없습니다.",
+            'list_available_regulations(keyword="정관") 처럼 유효한 키워드를 입력하세요.',
         )
 
     with _connect(db_path) as conn:
@@ -1196,20 +1238,59 @@ def svc_list_available_regulations(
             )
             return ServiceResult(text="\n".join(lines), is_error=False)
 
-        # 2) 단체명·규정명 키워드·카테고리 필터 조회 (원본 키워드 우선, 0건 시에만 DOC_ALIASES 폴백)
-        def _query_list_rows(kw_val: str | None) -> tuple[int, list[sqlite3.Row]]:
+        # 2) 단체명 확정 (타 도구와 일관되게 _resolve_exact_org 사용 — 모호 단체 혼합 차단)
+        canonical_org: str | None = None
+        if org_input:
+            org_status, org_resolved = _resolve_exact_org(conn, org_input)
+            if org_status == "ambiguous":
+                cands = list(org_resolved)
+                return _error_result(
+                    "AMBIGUOUS_ORG",
+                    f"단체명 '{org_input}'이(가) 모호합니다({len(cands)}곳 일치: {', '.join(cands)}).",
+                    f"list_available_regulations(org_name={_q(cands[0])}) 처럼 정식 명칭으로 다시 호출하세요.",
+                )
+            if org_status == "not_found":
+                unavail = _unavailable_org_error(org_name)
+                if unavail:
+                    return unavail
+                suggestions = list(org_resolved)
+                if suggestions:
+                    return _error_result(
+                        "NOT_FOUND",
+                        f"조건에 일치하는 규정이 없습니다 (단체: {org_name}, 키워드: {keyword or '없음'}, 분류: {category or '전체'}).",
+                        f"list_available_regulations(org_name={_q(suggestions[0])}) (유사 단체: {', '.join(suggestions)})",
+                    )
+                return _error_result(
+                    "NOT_FOUND",
+                    f"조건에 일치하는 규정이 없습니다 (단체: {org_name}, 키워드: {keyword or '없음'}, 분류: {category or '전체'}).",
+                    "list_available_regulations() 로 등록된 단체 목록을 먼저 확인하세요.",
+                )
+            canonical_org = str(org_resolved)
+            resolved_org = canonical_org
+
+        # 3) 규정명 키워드·카테고리 필터 조회
+        # - 단체 지정 시: 원본 키워드 우선, 0건일 때만 DOC_ALIASES 후보 순차 폴백
+        # - 전체 단체 탐색(org_name 없음) 시: 원본 키워드와 별칭 후보를 합집합 조회(원본 일치 상단 정렬)
+        def _query_list_rows(kw_vals: list[str] | None) -> tuple[int, list[sqlite3.Row]]:
             where_clauses: list[str] = []
             params: list[Any] = []
             if only_latest:
                 lat_cond, lat_params = _latest_filter_sql("is_latest", "id", latest_overrides)
                 where_clauses.append(lat_cond)
                 params.extend(lat_params)
-            if resolved_org:
-                where_clauses.append("org_name LIKE ?")
-                params.append(f"%{resolved_org}%")
-            if kw_val:
-                where_clauses.append("REPLACE(doc_type, ' ', '') LIKE ?")
-                params.append(f"%{kw_val}%")
+            if canonical_org:
+                where_clauses.append("org_name = ?")
+                params.append(canonical_org)
+            order_prefix = ""
+            order_params: list[Any] = []
+            if kw_vals:
+                kw_or = " OR ".join("REPLACE(doc_type, ' ', '') LIKE ? ESCAPE '\\'" for _ in kw_vals)
+                where_clauses.append(f"({kw_or})")
+                for kv in kw_vals:
+                    params.append(f"%{_escape_like(kv)}%")
+                if len(kw_vals) > 1:
+                    order_prefix = "CASE WHEN REPLACE(doc_type, ' ', '') LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, "
+                    order_params.append(f"%{_escape_like(kw_vals[0])}%")
             if resolved_cat:
                 where_clauses.append("category = ?")
                 params.append(resolved_cat)
@@ -1220,18 +1301,23 @@ def svc_list_available_regulations(
                 SELECT id, org_name, doc_type, effective_date, category, article_count, annex_count, is_latest, legacy_warning
                 FROM regulations
                 {where_sql}
-                ORDER BY org_name ASC, doc_type ASC, effective_date DESC
+                ORDER BY {order_prefix}org_name ASC, doc_type ASC, effective_date DESC
                 LIMIT ? OFFSET ?
                 """,
-                [*params, clamped_limit, offset],
+                [*params, *order_params, clamped_limit, offset],
             ).fetchall()
             return cnt, fetched
 
-        total_matched, rows = _query_list_rows(resolved_kw)
-        if not rows and offset == 0 and alias_kw and alias_kw != resolved_kw:
-            total_matched, rows = _query_list_rows(alias_kw)
-            if rows:
-                resolved_kw = alias_kw
+        if resolved_kw and not canonical_org and alias_kws:
+            total_matched, rows = _query_list_rows([resolved_kw, *alias_kws])
+        else:
+            total_matched, rows = _query_list_rows([resolved_kw] if resolved_kw else None)
+            if not rows and offset == 0 and alias_kws:
+                for akw in alias_kws:
+                    total_matched, rows = _query_list_rows([akw])
+                    if rows:
+                        resolved_kw = akw
+                        break
 
         if not rows:
             if offset > 0 and total_matched > 0:
@@ -1367,6 +1453,12 @@ def svc_search_regulations(
             "INVALID_INPUT",
             "검색어(query)가 비어 있습니다.",
             'search_regulations(query="징계") 처럼 1글자 이상의 검색어를 입력하세요.',
+        )
+    if not _has_searchable_token(query):
+        return _error_result(
+            "INVALID_INPUT",
+            f"검색어('{query.strip()}')에 검색 가능한 문자(한글·영문·숫자)가 없습니다.",
+            'search_regulations(query="징계") 처럼 유효한 검색어를 입력하세요.',
         )
 
     resolved_cat = _normalize_category(category)
@@ -1680,8 +1772,11 @@ def _format_ambiguous_candidates(
     only_latest: bool = True,
     org_query: str = "",
     doc_query: str = "",
+    ref_date: str | None = None,
+    latest_overrides: tuple[frozenset[int], frozenset[int]] | None = None,
 ) -> ServiceResult:
-    """여러 조항/판본이 일치할 때 [AMBIGUOUS]와 후보 목록(최대 20건, cursor 이어 읽기 지원)을 반환합니다."""
+    """여러 조항/판본이 일치할 때 [AMBIGUOUS]와 후보 목록(최대 20건, 판본 표지·cursor 이어 읽기 지원)을 반환합니다."""
+    eff_ref = ref_date or _today_kst_yyyymmdd()
     total = len(rows)
     if offset >= total:
         return _error_result(
@@ -1700,6 +1795,7 @@ def _format_ambiguous_candidates(
         "원하는 항목의 evidence_id를 지정해 다시 조회하세요.",
         "",
     ]
+    preferred_row: sqlite3.Row | None = None
     for idx, r in enumerate(shown, start=offset + 1):
         ev_id = _row_evidence_id(r)
         title_part = f"({r['article_title']})" if r["article_title"] else ""
@@ -1708,8 +1804,22 @@ def _format_ambiguous_candidates(
         if len(preview_raw) > 80:
             preview_clean += "..."
         ev_str = f"evidence_id={ev_id}" if ev_id else f"id={r['id']}"
+        legacy_warn = r["legacy_warning"] if "legacy_warning" in r.keys() else ""
+        is_future = _is_future_effective_date(r["effective_date"], eff_ref)
+        reg_id = int(r["regulation_id"]) if "regulation_id" in r.keys() else -1
+        eff_latest = _is_reg_latest(r["is_latest"], reg_id, latest_overrides)
+        if is_future:
+            edition_tag = "[시행 예정]"
+        elif legacy_warn:
+            edition_tag = "[구버전 주의]"
+        elif eff_latest:
+            edition_tag = "[최신]"
+            if preferred_row is None:
+                preferred_row = r
+        else:
+            edition_tag = "[구버전]"
         lines.append(
-            f"{idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) "
+            f"{idx}. {edition_tag} [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) "
             f"- {r['article_num']}{title_part} | {ev_str} | {preview_clean}"
         )
 
@@ -1738,7 +1848,7 @@ def _format_ambiguous_candidates(
         next_parts.append(f"cursor={_q(next_cur)}")
         lines.append(f"\n(남은 {remaining}건 — 다음 페이지: get_exact_article({', '.join(next_parts)}))")
 
-    first = shown[0]
+    first = preferred_row if preferred_row is not None else shown[0]
     first_call = _build_exact_hint_call(first, only_latest=False)
     lines.append("")
     lines.append(f"{HINT_PREFIX} {first_call} 처럼 원하는 후보의 evidence_id로 조회하세요.")
@@ -1856,12 +1966,12 @@ def svc_get_exact_article(
                 mismatches.append(f"org_name(요청={org_clean}, 실제={row['org_name']})")
         if doc_clean:
             raw_doc_chk = _normalize_doc_raw(doc_clean)
-            alias_doc_chk = _resolve_doc_alias(doc_clean)
+            alias_doc_cands = _resolve_doc_alias_candidates(doc_clean)
             norm_actual_doc = re.sub(r"\s+", "", row["doc_type"])
-            if (
-                _match_doc_type_tier(raw_doc_chk, norm_actual_doc) is None
-                and _match_doc_type_tier(alias_doc_chk, norm_actual_doc) is None
-            ):
+            matched_doc = _match_doc_type_tier(raw_doc_chk, norm_actual_doc) is not None or any(
+                _match_doc_type_tier(ac, norm_actual_doc) is not None for ac in alias_doc_cands
+            )
+            if not matched_doc:
                 mismatches.append(f"doc_type(요청={doc_clean}, 실제={row['doc_type']})")
         if num_clean:
             norm_cands_lower = {c.lower() for c in _normalize_article_num(num_clean)}
@@ -2011,7 +2121,7 @@ def svc_get_exact_article(
 
         # 경로 B: 단체·규정·조항번호 조회
         raw_doc = _normalize_doc_raw(doc_clean)
-        alias_doc = _resolve_doc_alias(doc_clean)
+        alias_doc_cands = _resolve_doc_alias_candidates(doc_clean)
         num_candidates = _normalize_article_num(num_clean)
         num_candidates_lower = list(dict.fromkeys(c.lower() for c in num_candidates))
 
@@ -2061,12 +2171,15 @@ def svc_get_exact_article(
             tier = _match_doc_type_tier(raw_doc, norm_doc)
             if tier is not None:
                 scored_regs.append((tier, reg))
-        if not scored_regs and alias_doc != raw_doc:
-            for reg in cand_regs:
-                norm_doc = re.sub(r"\s+", "", reg["doc_type"])
-                tier = _match_doc_type_tier(alias_doc, norm_doc)
-                if tier is not None:
-                    scored_regs.append((tier, reg))
+        if not scored_regs and alias_doc_cands:
+            for alias_doc in alias_doc_cands:
+                for reg in cand_regs:
+                    norm_doc = re.sub(r"\s+", "", reg["doc_type"])
+                    tier = _match_doc_type_tier(alias_doc, norm_doc)
+                    if tier is not None:
+                        scored_regs.append((tier, reg))
+                if scored_regs:
+                    break
 
         if not scored_regs:
             exact_org = matched_orgs[0]
@@ -2167,6 +2280,8 @@ def svc_get_exact_article(
         only_latest=only_latest,
         org_query=org_clean,
         doc_query=doc_clean,
+        ref_date=ref_date,
+        latest_overrides=latest_overrides,
     )
 
 
@@ -2183,6 +2298,12 @@ def svc_compare_provisions(
             "INVALID_INPUT",
             "비교 주제(topic)가 비어 있습니다.",
             'compare_provisions(topic="징계", org_list=["대한체육회", "대한검도회"]) 처럼 주제를 입력하세요.',
+        )
+    if not _has_searchable_token(topic):
+        return _error_result(
+            "INVALID_INPUT",
+            f"비교 주제('{topic.strip()}')에 검색 가능한 문자(한글·영문·숫자)가 없습니다.",
+            'compare_provisions(topic="징계", org_list=["대한체육회", "대한검도회"]) 처럼 유효한 주제를 입력하세요.',
         )
     if not org_list:
         return _error_result(

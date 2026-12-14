@@ -148,6 +148,9 @@ AI는 보통 **검색 → 조항 전문 확인 → 답변** 순서로 움직입�
 
 ## 최근 업데이트
 
+<details>
+<summary>버전별 변경 내역 보기 (최신: v0.6.3 · 2026-12-14)</summary>
+
 | 버전 | 날짜 | 바뀐 점 |
 | --- | --- | --- |
 | [v0.6.3](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.6.3) | 2026-12-14 | v0.6.2 재리뷰 결함(R01~R11)을 전면 해소하고 전체 2,487건을 `PARSER_VERSION=2026-12-14.3`으로 재파싱·재구축(**최신 규정 2,284건 · 88,511개 청크**)했습니다. `DOC_ALIASES` 원본 우선 조회(R01), 충돌 `(org_name, doc_type)` 13개 그룹 독립 규정 분리 및 비규정 설명자료 제외(R02), 회전 PDF(`rot=270`) Vision OCR 수정 및 미OCR 20건·`(cid:)` 4건 복구(R03), WT `Article 1~25` 배너 표 평탄화 및 영·한 목차/중복 제목 비분리(R04), 전 도구 과거 판본 `[구버전]` 경고·`00000000` 현행 오인 차단(R05), 영문 콜론·참조/`제N장 부칙`/정관 별표 고발기준/그림자 중복 보정(R06), KPC·페이지네이션 실패 폴백 및 CI 급감·압축 검증 강화(R07), `fly.toml` 프록시 IP·`MCP_CORS_ORIGINS` 비와일드카드 기본값(R08), FTS5 `docsize` 전수 일치·`/health` `db_meta` 동기화(R09), 평가 하네스 2단계 규정명·조항번호·목록 검증(R10), `evidence_id` 단체 완전 일치·`bool` 커서 차단·영한 대역 제목 열 분리(R11)를 적용했습니다 |
@@ -163,6 +166,8 @@ AI는 보통 **검색 → 조항 전문 확인 → 답변** 순서로 움직입�
 | [v0.2.1](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.2.1) | 2026-12-13 | 조항 조회가 이름이 비슷한 다른 규정을 돌려주던 문제와 자동 갱신이 중간에 멈추던 문제를 고쳤습니다 |
 | [v0.2.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.2.0) | 2026-12-13 | 국제연맹 경기규칙 8종과 분류 필터를 추가하고, 수집 범위를 넓히고, 공고·신청서 등 규정이 아닌 문서를 뺐습니다 |
 | [v0.1.0](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.1.0) | 2026-12-13 | 첫 공개 |
+
+</details>
 
 ## 자주 묻는 질문
 

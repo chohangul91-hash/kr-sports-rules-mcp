@@ -132,12 +132,14 @@ def sanitize_chunk_text(text: str) -> str:
 
 
 RE_UI_TRAILING_LABEL = re.compile(
-    r"(?:자세히\s*보기|바로\s*보기|미리\s*보기|원문\s*보기|다운로드|파일다운)+$"
+    r"(?:자세히\s*보기|바로\s*보기|미리\s*보기|원문\s*보기|다운로드|파일다운"
+    r"|[\s_]*[\(\[［]?\s*(?:HWPX?|PDF|DOCX?|XLSX?)\s*\d+(?:\.\d+)?\s*[KMGT]?B\s*[\)\]］]?)+$",
+    re.IGNORECASE,
 )
 RE_UI_TRAILING_CONFIRM = re.compile(
     r"(?<=(?:규정|규약|정관|규칙|세칙|지침|내규|강령|요강|요령))확인$"
 )
-RE_UI_LEADING_ATTACH = re.compile(r"^(?:첨부파일|첨부)[\s_\-]*")
+RE_UI_LEADING_ATTACH = re.compile(r"^(?:첨부파일|첨부|붙임\s*\d*[._]?|별첨\s*\d*[._]?)[\s_\-]*")
 RE_UI_LEADING_BOARD_PREFIX = re.compile(
     r"^(?:\[(?:공지|필독|고정|상단고정|안내|규정|중요)\]\s*|"
     r"(?:상단\s*고정\s*공지|상단\s*고정|고정\s*공지|공지\s*사항|필독\s*공지)[\s_\-]*)+"
@@ -151,7 +153,8 @@ RE_UI_LEADING_CATEGORY_PREFIX = re.compile(
 
 def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
     """확장자 잔존·선행 밑줄·웹페이지 UI 문구·대형 합본 규정집 변형 제목을 정규화합니다."""
-    dt = RE_TRAILING_EXT.sub("", doc_type.strip())
+    dt = unicodedata.normalize("NFC", doc_type or "").strip()
+    dt = RE_TRAILING_EXT.sub("", dt)
     dt = dt.lstrip("_").strip()
     if dt.endswith("입니다."):
         dt = dt[:-4].strip()
@@ -833,14 +836,35 @@ RE_EDITION_REV_SUFFIX = re.compile(
 )
 RE_EDITION_AMEND_CHARTER = re.compile(r"^개정(정관)_?전문[\d.\-_]*$")
 RE_LEADING_YEAR_PREFIX = re.compile(r"^(?:19|20)\d{2}(?:년도?)?(?=[가-힣])")
+RE_EDITION_BRACKET_HIST = re.compile(
+    r"[\s_]*[\(\[［][^()\[\]［］]*(?:제정|개정|시행|승인|공포|수정|확정|현행|\d{2,4}[.\-/]\d{1,2}[.\-/]\d{1,2})[^()\[\]［］]*[\)\]］]$"
+)
+RE_EDITION_TRAILING_DOT_DATE = re.compile(
+    r"[\s._\-]*((?:19|20)?\d{2})\.\s*(\d{1,2})\.\s*(\d{1,2})\.?"
+    r"(?:[\s._\-]*(?:(?:일부|전부|전면|신규|부분)?(?:개정|제정|수정|시행|승인|공포|확정|변경)(?:본|안|공고)?|"
+    r"(?:대한|시도|시·도)?체육회\s*승인|문체부\s*승인|게시용|공고|전문|\d{1,2}))*$"
+)
+RE_EDITION_TRAILING_COMPACT_DATE = re.compile(
+    r"(?<!\d)[\s._\-]*((?:19|20)\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])"
+    r"(?:[\s._\-]*(?:(?:일부|전부|전면)?(?:개정|제정|수정|시행|승인)(?:본|안)?|게시용|공고))*$"
+)
+RE_EDITION_TRAILING_META_AFTER_SUFFIX = re.compile(
+    r"(?<=(?:정관|규정|규칙|지침|세칙|내규|요강|요령|규약|기준|준칙|강령))"
+    r"(?:[\s._\-]*(?:제?\d{1,3}차|전문|일부개정|전부개정|전면개정|개정본|개정안|개정|제정|수정본|최종|홈페이지|공고|\d{1,2}게시용|게시용))+$"
+)
 
 
 def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str, str]:
-    """규정명 앞뒤에 붙은 판본·차수·개정본·개정안·최종 표기와 선두 연도 주기를 정규화합니다 (R01/R02)."""
+    """규정명 앞뒤에 붙은 판본·차수·개정본·개정안·날짜·괄호 이력 표기와 선두 연도 주기를 정규화합니다."""
     dt = unicodedata.normalize("NFC", doc_type or "").strip()
     eff = effective_date
     if not dt:
         return dt, eff
+
+    # 말미에 붙은 UI 파일크기 꼬리표가 단독 호출 시에도 먼저 제거되도록 보장
+    stripped_ui = RE_UI_TRAILING_LABEL.sub("", dt).strip(" _-")
+    if len(stripped_ui) >= 2:
+        dt = stripped_ui
 
     m_charter = RE_EDITION_AMEND_CHARTER.match(dt)
     if m_charter:
@@ -850,13 +874,42 @@ def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str
     if stripped_ord_prefix and len(stripped_ord_prefix) >= 2:
         dt = stripped_ord_prefix
 
-    stripped_suffix = RE_EDITION_REV_SUFFIX.sub("", dt).strip(" _-")
-    if stripped_suffix and len(stripped_suffix) >= 2:
-        dt = stripped_suffix
+    for _ in range(6):
+        prev = dt
+        for pat in (
+            RE_EDITION_REV_SUFFIX,
+            RE_EDITION_ORDINAL_SUFFIX,
+            RE_EDITION_BRACKET_HIST,
+            RE_EDITION_TRAILING_META_AFTER_SUFFIX,
+        ):
+            cand = pat.sub("", dt).strip(" _-")
+            if len(cand) >= 2 and not cand.isdigit():
+                dt = cand
 
-    stripped_ord_suffix = RE_EDITION_ORDINAL_SUFFIX.sub("", dt).strip(" _-")
-    if stripped_ord_suffix and len(stripped_ord_suffix) >= 2:
-        dt = stripped_ord_suffix
+        m_dot = RE_EDITION_TRAILING_DOT_DATE.search(dt)
+        if m_dot:
+            cand = dt[: m_dot.start()].strip(" _-")
+            if len(cand) >= 2 and not cand.isdigit():
+                y_raw, m_raw, d_raw = int(m_dot.group(1)), int(m_dot.group(2)), int(m_dot.group(3))
+                y_full = (2000 + y_raw) if y_raw < 100 else y_raw
+                parsed_eff = _valid_yyyymmdd(y_full, m_raw, d_raw)
+                if parsed_eff:
+                    dt = cand
+                    if eff == "00000000":
+                        eff = parsed_eff
+
+        m_cmp = RE_EDITION_TRAILING_COMPACT_DATE.search(dt)
+        if m_cmp:
+            cand = dt[: m_cmp.start()].strip(" _-")
+            if len(cand) >= 2 and not cand.isdigit():
+                parsed_eff = _valid_yyyymmdd(int(m_cmp.group(1)), int(m_cmp.group(2)), int(m_cmp.group(3)))
+                if parsed_eff:
+                    dt = cand
+                    if eff == "00000000":
+                        eff = parsed_eff
+
+        if dt == prev:
+            break
 
     m_cycle = RE_EDITION_CYCLE_PREFIX.match(dt)
     if m_cycle:
@@ -1256,6 +1309,7 @@ def build_database(
                 recovered_dates += 1
             doc_type = recover_doc_title(org_name, cleaned_doc, chunks)
             doc_type = normalize_doc_type(org_name, doc_type, article_count)
+            doc_type, effective_date = _normalize_edition_doc_type(doc_type, effective_date)
             if doc_type != raw_doc_type:
                 recovered_titles += 1
             if is_non_regulation_doc(doc_type, article_count):

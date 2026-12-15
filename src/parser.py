@@ -37,7 +37,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-14.6"
+PARSER_VERSION = "2026-12-15.1"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -166,13 +166,51 @@ def rows_to_markdown_table(rows: list[list[str]]) -> str:
     return "\n".join(md_lines)
 
 
+def _extract_hwpx_t_text(t_elem: ET.Element, deleting: list[bool]) -> str:
+    """<hp:t> 내부 텍스트와 인라인 태그(<hp:lineBreak/>, <hp:tab/> 등) 뒤 tail 본문을 추출합니다.
+
+    변경 추적 삭제 구간(<hp:deleteBegin/>~<hp:deleteEnd/>)은 제외하며,
+    deleting 상태를 문단 단위로 관리해 짝 없는 deleteBegin의 전파를 차단합니다.
+    """
+    out: list[str] = []
+    if t_elem.text and not deleting[0]:
+        out.append(t_elem.text)
+    for child in t_elem:
+        clt = _local_tag(child.tag)
+        if clt == "deleteBegin":
+            deleting[0] = True
+        elif clt == "deleteEnd":
+            deleting[0] = False
+        elif not deleting[0]:
+            if clt == "lineBreak":
+                out.append("\n")
+            elif clt in ("tab", "fwSpace", "nbSpace"):
+                out.append(" ")
+            elif clt == "hypen":
+                out.append("-")
+        if child.tail and not deleting[0]:
+            out.append(child.tail)
+    return "".join(out)
+
+
+def _extract_hwpx_p_inline_text(p_elem: ET.Element) -> str:
+    """단일 <hp:p> 내부의 모든 <hp:t> 텍스트를 삭제 추적 제외·인라인 tail 보존 상태로 추출합니다."""
+    deleting = [False]
+    parts: list[str] = []
+    for elem in p_elem.iter():
+        if _local_tag(elem.tag) == "t":
+            txt = _extract_hwpx_t_text(elem, deleting)
+            if txt:
+                parts.append(txt)
+    return "".join(parts).strip()
+
+
 def _extract_text_from_cell(tc_elem: ET.Element) -> str:
     """표 셀(<hp:tc>) 내부의 문단 텍스트를 추출합니다(중첩 표 포함)."""
     parts: list[str] = []
     for elem in tc_elem.iter():
         if _local_tag(elem.tag) == "p":
-            p_texts = [t.text for t in elem.iter() if _local_tag(t.tag) == "t" and t.text]
-            line = "".join(p_texts).strip()
+            line = _extract_hwpx_p_inline_text(elem)
             if line:
                 parts.append(line)
     # 중복 중첩 문단 제거 (상위 p와 하위 p가 동시에 iter되는 경우 방지)
@@ -182,8 +220,7 @@ def _extract_text_from_cell(tc_elem: ET.Element) -> str:
         if _local_tag(child.tag) == "subList":
             for p in child:
                 if _local_tag(p.tag) == "p":
-                    p_texts = [t.text for t in p.iter() if _local_tag(t.tag) == "t" and t.text]
-                    line = "".join(p_texts).strip()
+                    line = _extract_hwpx_p_inline_text(p)
                     if line:
                         direct_parts.append(line)
     return "\n".join(direct_parts if direct_parts else parts)
@@ -258,6 +295,7 @@ def _walk_hwpx_paragraph(p_elem: ET.Element, blocks: list[tuple[str, bool]]) -> 
     셀 내부의 <hp:p>를 재귀적으로 펼쳐 조항 및 중첩 표를 온전히 보존합니다.
     """
     buf: list[str] = []
+    deleting = [False]
 
     def flush_buf() -> None:
         text = "".join(buf).strip()
@@ -287,11 +325,19 @@ def _walk_hwpx_paragraph(p_elem: ET.Element, blocks: list[tuple[str, bool]]) -> 
                     blocks.append((tbl_text, is_tbl))
             return
         if lt == "t":
-            if node.text:
-                buf.append(node.text)
+            txt = _extract_hwpx_t_text(node, deleting)
+            if txt:
+                buf.append(txt)
+            return
+        if lt == "deleteBegin":
+            deleting[0] = True
+            return
+        if lt == "deleteEnd":
+            deleting[0] = False
             return
         if lt in ("lineBreak", "tab"):
-            buf.append("\n" if lt == "lineBreak" else " ")
+            if not deleting[0]:
+                buf.append("\n" if lt == "lineBreak" else " ")
             return
         for child in node:
             walk(child)

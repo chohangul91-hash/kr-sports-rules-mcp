@@ -2291,28 +2291,44 @@ def crawl_regional_auto(source: dict[str, Any], client: httpx.Client) -> list[Re
     def _collect_from_urls(urls: list[str]) -> list[RegulationCandidate]:
         collected: list[RegulationCandidate] = []
         seen_keys: set[str] = set()
+        partial_errors: list[str] = []
         for target_url in urls:
             sub_src = {**source, "url": target_url, "max_files": max_files}
+            sub_src.pop("_partial_list_error", None)
             cands: list[RegulationCandidate] = []
+            url_errors: list[str] = []
             try:
                 cands = crawl_generic_direct(sub_src, client)
             except Exception as exc:
+                url_errors.append(f"direct {type(exc).__name__} on {target_url}")
                 logger.debug("regional_auto direct 실패 (%s): %s", target_url, exc)
+            sub_err = sub_src.pop("_partial_list_error", None)
+            if sub_err:
+                partial_errors.append(str(sub_err))
             if not cands:
                 try:
                     cands = crawl_board_detail(sub_src, client)
                 except Exception as exc:
+                    url_errors.append(f"board_detail {type(exc).__name__} on {target_url}")
                     logger.debug("regional_auto board_detail 실패 (%s): %s", target_url, exc)
+                sub_err = sub_src.pop("_partial_list_error", None)
+                if sub_err:
+                    partial_errors.append(str(sub_err))
             if not cands:
                 try:
                     cands = _collect_html_body_candidates(target_url, source["org_name"], client)
                 except Exception as exc:
+                    url_errors.append(f"html_body {type(exc).__name__} on {target_url}")
                     logger.debug("regional_auto html_body 실패 (%s): %s", target_url, exc)
+            if not cands and url_errors:
+                partial_errors.append(url_errors[-1])
             for c in cands:
                 k = _cand_key(c)
                 if k not in seen_keys:
                     seen_keys.add(k)
                     collected.append(c)
+        for err in partial_errors:
+            _record_partial_list_error(source, err)
         return collected
 
     all_cands = _collect_from_urls(target_urls)
@@ -2376,7 +2392,7 @@ def crawl_spsa_org(source: dict[str, Any], client: httpx.Client) -> list[Regulat
     """서울특별시장애인체육회 전용 어댑터: /archive/regulations (?offset=N) + /images/sub/{code}.{ext} 폴백."""
     max_files = _resolve_max_files(source)
     max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
-    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, search_keywords=None)
+    pages = _fetch_paginated_pages(source["url"], client, max_pages=max_pages, search_keywords=None, source=source)
     candidates: list[RegulationCandidate] = []
     seen_codes: set[str] = set()
     for page_url, html in pages:
@@ -2488,16 +2504,23 @@ def crawl_jbpsa_org(source: dict[str, Any], client: httpx.Client) -> list[Regula
     resolved_url = source["url"]
     try:
         r = client.post(redirect_url, headers={"Referer": homepage, "X-Requested-With": "XMLHttpRequest"}, timeout=15.0)
-        if r.status_code < 400:
+        if r.status_code >= 500:
+            _record_partial_list_error(source, f"jbpsa menuRedirect HTTP {r.status_code}")
+        elif r.status_code < 400:
             body = r.text.strip()
             if body.startswith("OK|"):
                 body = body[3:].strip()
             if body and not body.startswith("<"):
                 resolved_url = urljoin(homepage, body)
     except Exception as exc:
+        _record_partial_list_error(source, f"jbpsa menuRedirect {type(exc).__name__}")
         logger.debug("jbpsa menuRedirect 실패: %s", exc)
     sub_src = {**source, "url": resolved_url, "discover_from_homepage": False}
-    return crawl_regional_auto(sub_src, client)
+    sub_src.pop("_partial_list_error", None)
+    cands = crawl_regional_auto(sub_src, client)
+    if sub_src.get("_partial_list_error"):
+        _record_partial_list_error(source, str(sub_src["_partial_list_error"]))
+    return cands
 
 
 def crawl_gnsports_org(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
@@ -2516,6 +2539,9 @@ def crawl_gnsports_org(source: dict[str, Any], client: httpx.Client) -> list[Reg
     for page_url in urls:
         try:
             resp = client.get(page_url, timeout=20.0)
+            if resp.status_code >= 500:
+                _record_partial_list_error(source, f"gnsports HTTP {resp.status_code} on {page_url}")
+                continue
             if resp.status_code >= 400:
                 continue
             base_url = str(resp.url)
@@ -2574,6 +2600,7 @@ def crawl_gnsports_org(source: dict[str, Any], client: httpx.Client) -> list[Reg
                     )
                 )
         except Exception as exc:
+            _record_partial_list_error(source, f"gnsports {type(exc).__name__} on {page_url}")
             logger.debug("gnsports 수집 실패 (%s): %s", page_url, exc)
     return _select_prioritized(
         candidates,

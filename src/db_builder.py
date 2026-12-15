@@ -63,18 +63,19 @@ NON_REG_STRONG_KW = (
     "경영공시", "일반현황", "예산집행내역", "예산결산총괄표", "세입세출결산서",
     "감사보고서", "재무제표", "운영성과표", "외부평가", "혁신평가", "징계처분결과", "징게처분결과",
     "징계제도운영현황", "회의록", "회의결과", "의사록", "이사회초록", "대의원총회초록",
-    "채용공고", "입찰공고", "등록공고", "당선인공고", "일정공고", "모집공고", "통합공고문",
+    "채용공고", "입찰공고", "등록공고", "당선인공고", "일정공고", "모집공고", "통합공고문", "선거공고",
     "입사지원서", "자기소개서", "개인정보활용동의서", "개인정보수집이용", "서약서",
     "신청서", "지원서", "입관원서", "이적동의서", "취소요청서", "신고서", "등록서류일체",
     "요청방법", "인준동의요청", "참여제한확인서", "확인서", "제출서류", "개최알림", "신청알림", "계획알림", "수정알림",
     "시험안내", "시험응시안내", "일정안내", "참가안내", "모집안내", "포상안내", "변경안내",
     "선정안내", "캠프안내", "교육안내", "장려금안내", "이용권안내", "동시신청안내",
     "챌린지안내", "검정안내", "안전매뉴얼안내", "공모안내", "추천안내", "개정안내",
+    "수상자선정결과", "지원사업안내",
     "강사모집", "심판변경", "어르신페스티벌",
     "강습회", "워크숍", "랭킹목록", "선수권대회", "AmateurLatin", "필기교재",
     "코드목록", "불소사용금지관련정보", "안전관리대책", "설명자료", "교육자료", "사례집",
 )
-NON_REG_ALWAYS_KW = ("신구조문대비표",)
+NON_REG_ALWAYS_KW = ("신구조문대비표", "대조표")
 NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회", "경기일정", "검색영역열기"})
 RE_BROKEN_TITLE = re.compile(
     r"^(?:PDF|HWP|한글File|한글다운|해당문서|.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$",
@@ -208,8 +209,14 @@ def is_non_regulation_doc(
             return True
     if article_count == 0 and chunks:
         head = (chunks[0].get("content", "") or "")[:400]
-        if ("청탁방지담당관 지정" in head and "청탁금지법 교육" in head) or (
-            "공무원 행동강령" in head and "부패방지 및 국민권익위원회" in head
+        if (
+            ("청탁방지담당관 지정" in head and "청탁금지법 교육" in head)
+            or ("공무원 행동강령" in head and "부패방지 및 국민권익위원회" in head)
+            or "접근성 품질인증서" in head
+            or any(
+                tok in head
+                for tok in ("신구조문표", "신·구 비교표", "신·구대조표", "신․구대조표", "신구 대조표", "신구대조표")
+            )
         ):
             return True
     return False
@@ -679,11 +686,11 @@ def recover_doc_meta(
                     past = [d for d in all_dates if d < clean_date]
                     if past:
                         clean_date = max(past)
-                    elif clean_date == "20261213":
+                    elif clean_date in crawl_placeholder_dates:
                         clean_date = "00000000"
             else:
                 clean_date = max(all_dates)
-        elif clean_date == "20261213":
+        elif clean_date in crawl_placeholder_dates and clean_date != "00000000":
             clean_date = "00000000"
 
     clean_doc, clean_date = _normalize_edition_doc_type(clean_doc, clean_date)

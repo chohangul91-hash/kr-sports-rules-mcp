@@ -74,6 +74,7 @@ NON_REG_STRONG_KW = (
     "강사모집", "심판변경", "어르신페스티벌",
     "강습회", "워크숍", "랭킹목록", "선수권대회", "AmateurLatin", "필기교재",
     "코드목록", "불소사용금지관련정보", "안전관리대책", "설명자료", "교육자료", "사례집",
+    "배치지원계획", "확약서", "대회개요", "출발시간표",
 )
 NON_REG_ALWAYS_KW = ("신구조문대비표", "대조표")
 NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회", "경기일정", "검색영역열기"})
@@ -192,7 +193,7 @@ def is_non_regulation_doc(
     if any(kw in dt for kw in NON_REG_ALWAYS_KW) or any(kw in dt for kw in NON_REG_UNCONDITIONAL_KW):
         return True
     if orig_filename:
-        norm_orig_always = re.sub(r"[\s\-_.각]+", "", unicodedata.normalize("NFC", orig_filename))
+        norm_orig_always = re.sub(r"[\s\-_.+각]+", "", unicodedata.normalize("NFC", orig_filename))
         if any(kw in norm_orig_always for kw in NON_REG_ALWAYS_KW) or any(
             kw in norm_orig_always for kw in NON_REG_UNCONDITIONAL_KW
         ):
@@ -204,7 +205,7 @@ def is_non_regulation_doc(
     if any(kw in dt for kw in NON_REG_STRONG_KW):
         return True
     if orig_filename:
-        norm_orig = re.sub(r"[\s\-_.]+", "", unicodedata.normalize("NFC", orig_filename))
+        norm_orig = re.sub(r"[\s\-_.+]+", "", unicodedata.normalize("NFC", orig_filename))
         if any(kw in norm_orig for kw in NON_REG_STRONG_KW):
             return True
     if article_count == 0 and chunks:
@@ -213,6 +214,7 @@ def is_non_regulation_doc(
             ("청탁방지담당관 지정" in head and "청탁금지법 교육" in head)
             or ("공무원 행동강령" in head and "부패방지 및 국민권익위원회" in head)
             or "접근성 품질인증서" in head
+            or "Tee Times" in head
             or any(
                 tok in head
                 for tok in ("신구조문표", "신·구 비교표", "신·구대조표", "신․구대조표", "신구 대조표", "신구대조표")
@@ -598,6 +600,10 @@ CREATE VIRTUAL TABLE articles_fts USING fts5(
 
 RE_HASH_SOURCE_FILE = re.compile(r"^([^_]+)_(.+)_(\d{8})_[0-9a-fA-F]{5,12}\.[^.]+$")
 RE_KO_DATE = re.compile(r"(19\d{2}|20\d{2})\s*[.\-년/]\s*(\d{1,2})\s*[.\-월/]\s*(\d{1,2})")
+RE_FUTURE_EFFECTIVE_DATE = re.compile(
+    r"이\s*(?:규정|정관|규약|규칙|세칙|지침|내규|요강|요령)(?:은|는)\s*"
+    r"(20\d{2})\s*[.\-년/]\s*(\d{1,2})\s*[.\-월/]\s*(\d{1,2})\s*\.?\s*일?\s*(?:부터|로부터)\s*시행"
+)
 _EN_MONTHS = {
     "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
     "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
@@ -674,13 +680,24 @@ def recover_doc_meta(
             chunks[-1].get("content", "")[-2000:] if len(chunks) > 1 else "",
         ]
         bound_date = today_str if clean_date == "00000000" else max(clean_date, today_str)
+        future_max = f"{int(today_str[:4]) + 2}1231"
         all_dates: list[str] = []
         for t in scan_texts:
             all_dates.extend(_extract_dates_from_text(t, max_date=bound_date))
-        if not all_dates and addendum_texts:
+        future_eff_dates: list[str] = []
+        for t in addendum_texts:
+            for y_s, m_s, d_s in RE_FUTURE_EFFECTIVE_DATE.findall(t):
+                y, m, d = int(y_s), int(m_s), int(d_s)
+                if 1 <= m <= 12 and 1 <= d <= 31:
+                    cand = f"{y:04d}{m:02d}{d:02d}"
+                    if bound_date < cand <= future_max:
+                        future_eff_dates.append(cand)
+        if not all_dates and not future_eff_dates and addendum_texts:
             all_dates.extend(_extract_dates_from_text(chunks[0].get("content", "")[:2000], max_date=bound_date))
 
-        if all_dates:
+        if future_eff_dates:
+            clean_date = max(future_eff_dates)
+        elif all_dates:
             if clean_date != "00000000":
                 if clean_date not in all_dates:
                     past = [d for d in all_dates if d < clean_date]

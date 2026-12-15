@@ -100,17 +100,21 @@ def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool, bool]]:
             """
         ).fetchall()
 
-        # 4) 다중 페이지(2p+)인데 페이지당 텍스트 밀도가 극도로 낮은 PDF (기호·쪽번호·윤곽선·CID-only PDF)
+        # 4) 다중 페이지(2p+)인데 페이지당 텍스트 밀도가 극도로 낮은 PDF (기호·쪽번호·윤곽선·대형 혼합 스캔 PDF)
         low_density_candidates = conn.execute(
             """
             SELECT r.org_name, r.doc_type, r.source_file, r.is_latest,
-                   COALESCE(SUM(LENGTH(a.content)), 0) AS total_chars
+                   COALESCE(SUM(LENGTH(a.content)), 0) AS total_chars,
+                   SUM(CASE WHEN a.chunk_type = 'article' THEN 1 ELSE 0 END) AS art_chunks,
+                   COUNT(a.id) AS total_chunks
             FROM regulations r
             LEFT JOIN articles a ON a.regulation_id = r.id
             WHERE r.file_format = '.pdf'
               AND (r.is_latest = 1 OR r.doc_type LIKE '%올림픽참가규정%')
             GROUP BY r.id
             HAVING total_chars < 3000
+               OR art_chunks = 0
+               OR (total_chunks <= 2 AND total_chars < 50000)
             ORDER BY r.org_name, r.doc_type, r.source_file
             """
         ).fetchall()

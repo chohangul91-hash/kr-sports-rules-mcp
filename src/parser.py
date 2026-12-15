@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import asdict, dataclass
@@ -452,11 +453,21 @@ def _extract_blocks_via_pdfkit(pdf_path: Path) -> list[tuple[str, bool]]:
 
 
 def _load_ocr_index() -> dict[str, str]:
-    """원본 PDF의 SHA-256 -> OCR 캐시 파일명 색인을 읽습니다."""
+    """원본 PDF의 SHA-256 -> OCR 캐시 파일명(NFC 정규화) 색인을 읽습니다."""
     index_path = OCR_CACHE_DIR / OCR_INDEX_NAME
     if not index_path.exists():
         return {}
-    return json.loads(index_path.read_text(encoding="utf-8"))
+    raw = json.loads(index_path.read_text(encoding="utf-8"))
+    return {k: unicodedata.normalize("NFC", str(v)) for k, v in raw.items()}
+
+
+def _resolve_ocr_cache_path(cache_name: str) -> Path | None:
+    """macOS APFS(NFD)와 Linux/Git(NFC) 파일명 차이를 모두 허용해 OCR 캐시 경로를 찾습니다."""
+    for form in ("NFC", "NFD"):
+        cand = OCR_CACHE_DIR / unicodedata.normalize(form, cache_name)
+        if cand.exists():
+            return cand
+    return None
 
 
 def find_ocr_cache_file(pdf_path: Path) -> Path | None:
@@ -465,20 +476,20 @@ def find_ocr_cache_file(pdf_path: Path) -> Path | None:
     cache_name = index.get(hashlib.sha256(pdf_path.read_bytes()).hexdigest())
     if cache_name is None:
         # 색인에 등록된 캐시는 내용이 다른 PDF이므로, 파일명 일치는 미등록 캐시에만 허용
-        cache_name = f"{pdf_path.name}.txt"
+        cache_name = unicodedata.normalize("NFC", f"{pdf_path.name}.txt")
         if cache_name in index.values():
             return None
-    cache_file = OCR_CACHE_DIR / cache_name
-    return cache_file if cache_file.exists() else None
+    return _resolve_ocr_cache_path(cache_name)
 
 
 def save_ocr_cache(pdf_path: Path, text: str) -> Path:
-    """OCR 결과를 저장하고 원본 SHA-256 색인을 갱신합니다."""
+    """OCR 결과를 저장하고 원본 SHA-256 색인(NFC 정규화 파일명)을 갱신합니다."""
     OCR_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_file = OCR_CACHE_DIR / f"{pdf_path.name}.txt"
+    norm_name = unicodedata.normalize("NFC", f"{pdf_path.name}.txt")
+    cache_file = OCR_CACHE_DIR / norm_name
     cache_file.write_text(text.strip() + "\n", encoding="utf-8")
-    index = {k: v for k, v in _load_ocr_index().items() if v != cache_file.name}
-    index[hashlib.sha256(pdf_path.read_bytes()).hexdigest()] = cache_file.name
+    index = {k: v for k, v in _load_ocr_index().items() if v != norm_name}
+    index[hashlib.sha256(pdf_path.read_bytes()).hexdigest()] = norm_name
     (OCR_CACHE_DIR / OCR_INDEX_NAME).write_text(
         json.dumps(index, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )

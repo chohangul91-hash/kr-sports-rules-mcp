@@ -74,12 +74,14 @@ NON_REG_STRONG_KW = (
     "강사모집", "심판변경", "어르신페스티벌",
     "강습회", "워크숍", "랭킹목록", "선수권대회", "AmateurLatin", "필기교재",
     "코드목록", "불소사용금지관련정보", "안전관리대책", "설명자료", "교육자료", "사례집",
-    "배치지원계획", "확약서", "대회개요", "출발시간표",
+    "배치지원계획", "확약서", "대회개요", "시간표",
 )
 NON_REG_ALWAYS_KW = ("신구조문대비표", "대조표")
 NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회", "경기일정", "검색영역열기"})
 RE_BROKEN_TITLE = re.compile(
-    r"^(?:PDF|HWP|한글File|한글다운|해당문서|.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$",
+    r"^(?:PDF|HWPX?|DOCX?|FILE|DOCUMENT|DOWNLOAD|ATTACHMENT|한글\s*File|한글\s*다운|"
+    r"파일|첨부|첨부파일|다운로드|문서|해당문서|원문|본문|자료|게시물)(?:\s*\d+)?$"
+    r"|^(?:.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$",
     re.IGNORECASE,
 )
 RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
@@ -135,7 +137,16 @@ RE_UI_TRAILING_LABEL = re.compile(
 RE_UI_TRAILING_CONFIRM = re.compile(
     r"(?<=(?:규정|규약|정관|규칙|세칙|지침|내규|강령|요강|요령))확인$"
 )
-RE_UI_LEADING_ATTACH = re.compile(r"^첨부파일[\s_\-]*")
+RE_UI_LEADING_ATTACH = re.compile(r"^(?:첨부파일|첨부)[\s_\-]*")
+RE_UI_LEADING_BOARD_PREFIX = re.compile(
+    r"^(?:\[(?:공지|필독|고정|상단고정|안내|규정|중요)\]\s*|"
+    r"(?:상단\s*고정\s*공지|상단\s*고정|고정\s*공지|공지\s*사항|필독\s*공지)[\s_\-]*)+"
+    r"(?:(?:협회\s*규정|연맹\s*규정|규정\s*자료실|자료실)[\s_\-]*)?"
+)
+RE_UI_LEADING_CATEGORY_PREFIX = re.compile(
+    r"^(?:협회\s*규정|연맹\s*규정|규정\s*자료실|자료실)[\s_\-]*"
+    r"(?=.{3,}(?:규정|정관|규약|규칙|세칙|지침|내규|강령|요강|요령|기준|준칙)$)"
+)
 
 
 def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
@@ -144,6 +155,12 @@ def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
     dt = dt.lstrip("_").strip()
     if dt.endswith("입니다."):
         dt = dt[:-4].strip()
+    stripped_board = RE_UI_LEADING_BOARD_PREFIX.sub("", dt).strip()
+    if len(stripped_board) >= 2:
+        dt = stripped_board
+    stripped_cat = RE_UI_LEADING_CATEGORY_PREFIX.sub("", dt).strip()
+    if len(stripped_cat) >= 2:
+        dt = stripped_cat
     stripped_lead = RE_UI_LEADING_ATTACH.sub("", dt).strip()
     if len(stripped_lead) >= 2:
         dt = stripped_lead
@@ -600,9 +617,16 @@ CREATE VIRTUAL TABLE articles_fts USING fts5(
 
 RE_HASH_SOURCE_FILE = re.compile(r"^([^_]+)_(.+)_(\d{8})_[0-9a-fA-F]{5,12}\.[^.]+$")
 RE_KO_DATE = re.compile(r"(19\d{2}|20\d{2})\s*[.\-년/]\s*(\d{1,2})\s*[.\-월/]\s*(\d{1,2})")
+_RE_FUTURE_DATE_PAT = r"(20\d{2})\s*[.\-년/]\s*(\d{1,2})\s*[.\-월/]\s*(\d{1,2})\s*\.?\s*일?"
+_RE_DOC_SUBJECT_PAT = r"(?:이|본|동)\s*(?:규정|정관|규약|규칙|세칙|지침|내규|요강|요령|기준|준칙)(?:은|는)"
 RE_FUTURE_EFFECTIVE_DATE = re.compile(
-    r"이\s*(?:규정|정관|규약|규칙|세칙|지침|내규|요강|요령)(?:은|는)\s*"
-    r"(20\d{2})\s*[.\-년/]\s*(\d{1,2})\s*[.\-월/]\s*(\d{1,2})\s*\.?\s*일?\s*(?:부터|로부터)\s*시행"
+    r"(?:"
+    + _RE_DOC_SUBJECT_PAT
+    + r"\s*|제\s*1\s*조\s*\(\s*시행일\s*\)\s*(?:①\s*)?(?:"
+    + _RE_DOC_SUBJECT_PAT
+    + r"\s*)?)"
+    + _RE_FUTURE_DATE_PAT
+    + r"\s*(?:부터|로부터)?\s*시행"
 )
 _EN_MONTHS = {
     "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,

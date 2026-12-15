@@ -108,5 +108,9 @@ def test_ocr_cache_is_found_by_content_not_filename(tmp_path: Path, monkeypatch)
 
 
 def test_committed_ocr_index_matches_cache_files() -> None:
+    import unicodedata
+
     index = json.loads((parser.OCR_CACHE_DIR / parser.OCR_INDEX_NAME).read_text(encoding="utf-8"))
-    assert sorted(index.values()) == sorted(p.name for p in parser.OCR_CACHE_DIR.glob("*.txt"))
+    expected = sorted(unicodedata.normalize("NFC", str(v)) for v in index.values())
+    actual = sorted(unicodedata.normalize("NFC", p.name) for p in parser.OCR_CACHE_DIR.glob("*.txt"))
+    assert expected == actual

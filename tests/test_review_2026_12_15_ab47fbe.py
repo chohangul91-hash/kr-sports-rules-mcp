@@ -129,3 +129,15 @@ def test_r02_pdf_empty_page_ratio_distinguishes_blank_vs_scanned_pages() -> None
         if p.exists():
             ratio = _pdf_empty_page_ratio(p)
             assert ratio >= 0.5, f"실제 이미지·윤곽선 PDF({fname}) 미탐지: {ratio:.2f}"
+
+
+def test_prev_804fcf1_r01_kfa_referee_regulation_searchable_in_db() -> None:
+    """804fcf1 R01 완결: 대한축구협회 심판규정 제1조가 OCR 캐시 후 DB에서 정상 조회되어야 한다."""
+    res = svc_get_exact_article(
+        org_name="대한축구협회",
+        doc_type="심판규정",
+        article_num="제1조",
+    )
+    assert not res.is_error, f"대한축구협회 심판규정 제1조 조회 실패:\n{res.text[:300]}"
+    assert "제1조" in res.text
+    assert "심판위원회" in res.text

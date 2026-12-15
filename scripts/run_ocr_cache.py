@@ -44,18 +44,18 @@ def _pdf_page_stats(pdf_path: Path) -> tuple[int, bool]:
 
 
 def _pdf_empty_page_ratio(pdf_path: Path) -> float:
-    """텍스트가 거의 없는(공백 제외 15자 미만) 이미지 전용 페이지 비율을 반환합니다."""
+    """텍스트가 거의 없으면서(공백 제외 15자 미만) 이미지나 벡터 윤곽선이 있는 스캔·윤곽선 페이지 비율을 반환합니다."""
     try:
         with pdfplumber.open(pdf_path) as pdf:
             total = len(pdf.pages)
             if total == 0:
                 return 0.0
-            empty = 0
+            visual_empty = 0
             for pg in pdf.pages:
                 txt = re.sub(r"\s+", "", pg.extract_text() or "")
-                if len(txt) < 15:
-                    empty += 1
-            return empty / total
+                if len(txt) < 15 and (len(pg.images) > 0 or len(pg.curves) >= 50):
+                    visual_empty += 1
+            return visual_empty / total
     except Exception:
         return 0.0
 

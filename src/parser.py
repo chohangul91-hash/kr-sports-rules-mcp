@@ -1242,6 +1242,49 @@ RE_TITLE_PARTICLE_SUFFIX = re.compile(
 RE_TOC_LINE = re.compile(r"(?:(?:\.\s*){3,}\s*\d+|(?:…{2,}|·{3,})\.?\s*\d*)\s*$")
 RE_TOC_LEADER_PREFIX = re.compile(r"^(?:…{3,}|·{4,}|\.{4,})(?:\s*(?:[tom]\.\d+|\d+))?\s*$")
 RE_TOC_PLAIN_PAGE = re.compile(r"(?:[A-Za-z가-힣\)）\]]\s+|/\s*)(\d{1,3})\s*$")
+_OCR_TOC_NOISE_CHARS = frozenset("ecsrinvtoas.:,·…-_")
+_RE_OCR_TOC_DOTS_TAIL = re.compile(r"(?:\.{3,}|…{2,}|·{3,})[A-Za-z0-9\.\s:·…\-_]{0,120}$")
+_RE_OCR_TOC_QUAD_REPEAT = re.compile(r"([ecsrnvi\.])\1{3,}")
+_RE_OCR_TOC_REPEAT_PAIR = re.compile(r"([ecsrnv])\1{2,}|(?:ce|ec|es|se){2,}")
+_OCR_TOC_SHORT_NOISE = frozenset(
+    {"c", "ce", "cc", "cs", "sc", "se", "es", "ee", "ss", "wi", "vi", "vo", "vse", "ve", "wo", "nse", "enc", "cnc", "vce", "vec", "nee"}
+)
+
+
+def _is_ocr_garbled_toc_line(line: str) -> bool:
+    """OCR이 목차 점선 리더와 쪽번호를 영문자 반복 노이즈(예: 'sessssscerseses... L4O')로 오인식한 줄인지 판정합니다."""
+    s = line.strip()
+    if len(s) < 18:
+        return False
+    m_dots = _RE_OCR_TOC_DOTS_TAIL.search(s)
+    if m_dots:
+        tail_tokens = m_dots.group(0).strip().split()
+        if tail_tokens and len(tail_tokens[-1]) <= 4 and re.fullmatch(r"[0-9A-Za-z:]+", tail_tokens[-1]):
+            body_part = re.sub(r"\s+", "", " ".join(tail_tokens[:-1]))
+            if body_part and sum(ch.lower() in _OCR_TOC_NOISE_CHARS for ch in body_part) / len(body_part) >= 0.85:
+                return True
+    tokens = s.split()
+    if len(tokens) < 3:
+        return False
+    if not (1 <= len(tokens[-1]) <= 4 and re.fullmatch(r"[0-9A-Za-z]+", tokens[-1])):
+        return False
+    noise_chars = 0
+    has_strong_repeat = False
+    for tok in reversed(tokens[:-1]):
+        low = tok.lower()
+        ratio = sum(ch in _OCR_TOC_NOISE_CHARS for ch in low) / len(low)
+        is_noise_tok = (
+            (len(low) >= 12 and ratio >= 0.85 and (len(set(low)) <= 5 or bool(_RE_OCR_TOC_QUAD_REPEAT.search(low))))
+            or (len(low) >= 4 and ratio == 1.0 and bool(_RE_OCR_TOC_REPEAT_PAIR.search(low)))
+            or (len(low) <= 3 and low in _OCR_TOC_SHORT_NOISE)
+        )
+        if is_noise_tok:
+            noise_chars += len(low)
+            if len(low) >= 12 and (len(set(low)) <= 5 or _RE_OCR_TOC_QUAD_REPEAT.search(low)):
+                has_strong_repeat = True
+        else:
+            break
+    return has_strong_repeat and noise_chars >= 14
 RE_EN_CAPS_RULE = re.compile(r"^(\d{1,2})\.\s+([A-Z][A-Z0-9\s,&/\-()]{2,65})$")
 RE_ADDENDUM_ART_TITLE = re.compile(
     r"(?:시행|경과|적용|효력|폐지|개정|유효|특례|준용|승계|임기|존속|처분|다른\s*규정|부칙)"
@@ -1314,7 +1357,7 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
     s = _normalize_line_chars(line).strip()
     if not s:
         return None
-    if RE_TOC_LINE.search(s):
+    if RE_TOC_LINE.search(s) or _is_ocr_garbled_toc_line(s):
         return None
 
     # 1. 별표 (대괄호/꺾쇠 포함 우선)
@@ -1444,7 +1487,7 @@ def _is_toc_gap_line(ln: str) -> bool:
     if re.fullmatch(r"[\s_\-=—–·.*]+", ln):
         return True
     # 긴 점선 목차 구분줄(예: ISU 'B. Tracks and Venue ........ 9' 158자)은 길이 상한보다 먼저 허용 (R03)
-    if RE_TOC_LINE.search(ln) or RE_TOC_LEADER_PREFIX.match(ln):
+    if RE_TOC_LINE.search(ln) or _is_ocr_garbled_toc_line(ln) or RE_TOC_LEADER_PREFIX.match(ln):
         return True
     if len(ln) > 110:
         return False
@@ -1504,7 +1547,7 @@ def _scan_toc_and_promoted_rules(
     cand_indices: list[int] = []
     cand_is_rule: dict[int, bool] = {}
     for idx, (bi, li, ln) in enumerate(flat):
-        if RE_TOC_LINE.search(ln) or (bi, li) in toc_positions:
+        if RE_TOC_LINE.search(ln) or _is_ocr_garbled_toc_line(ln) or (bi, li) in toc_positions:
             cand_indices.append(idx)
             hdr = flat_hdrs[idx]
             cand_is_rule[idx] = bool(hdr and hdr[1].startswith("Rule "))

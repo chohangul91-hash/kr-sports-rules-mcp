@@ -149,10 +149,11 @@ AI는 보통 **검색 → 조항 전문 확인 → 답변** 순서로 움직입�
 ## 최근 업데이트
 
 <details>
-<summary>버전별 변경 내역 보기 (최신: v0.7.5 · 2026-12-15)</summary>
+<summary>버전별 변경 내역 보기 (최신: v0.7.6 · 2026-12-15)</summary>
 
 | 버전 | 날짜 | 바뀐 점 |
 | --- | --- | --- |
+| [v0.7.6](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.7.6) | 2026-12-15 | 파일명에 게시일·업로드일이 붙은 시행 예정본의 부칙·영문 표지(`In Force` 등) 미래 시행일 구조적 복원 및 `as_of` 기준일 분리, 대형 혼합 스캔 PDF OCR 선별 하드코딩 제거·빈 페이지 비율 판정 추가, `세계장애인육상연맹(WorldParaAthletics) ClassificationRulesAndRegulations` OCR 캐시 추가(0→110조항 복구)를 적용하고 DB를 재구축했습니다(**209개 단체 · 최신 규정 3,591건 · 170,465개 청크**) |
 | [v0.7.5](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.7.5) | 2026-12-15 | 대형 혼합 스캔 PDF(`HAVING` 3,000자 상한 제거) OCR 대상 자동 선별 보강, 일반 첨부 라벨(`파일` 등) 제목 복원(`광주광역시체육회 정관`) 및 게시판 UI·분류 접두어(`상단고정공지`·`협회규정` 등) 일괄 제거, 일반 행사 시간표(`시간표`) 비규정 필터 일반화, 부칙 시행 예정일 정규식 변형(`본 규정은`·`부터` 생략·주어 생략) 보강 및 OCR 캐시 NFC/NFD 정규화를 적용하고 DB를 재구축했습니다(**209개 단체 · 최신 규정 3,591건 · 170,355개 청크**) |
 | [v0.7.4](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.7.4) | 2026-12-15 | `is_non_regulation_doc` URL `+` 인코딩 정규화 및 배치지원계획·확약서·대회개요·출발시간표·`Tee Times` 필터 보강(비규정 6건 제거), `recover_doc_meta` 부칙 규정 전체 시행 예정일 복원, `DEPLOY.md` 적재 수치 동기화를 적용하고 DB를 재구축했습니다(**210개 단체 · 최신 규정 3,592건 · 170,356개 청크**) |
 | [v0.7.3](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/v0.7.3) | 2026-12-15 | HWP/HWPX 인라인 태그 뒤 본문(`.tail`) 누락(861건) 복구 및 추적 삭제(`deleteBegin`..`deleteEnd`) 제외, 지역 크롤러 부분 목록 실패 폴백 전파, `crawl_date` 시행일 오염 일반화 초기화, 비규정 문서(접근성 품질인증서·선거공고·수상자 선정결과·지원사업 안내·대조표) 7건 필터링을 적용하고 DB를 재구축했습니다(**211개 단체 · 최신 규정 3,598건 · 170,362개 청크**) |

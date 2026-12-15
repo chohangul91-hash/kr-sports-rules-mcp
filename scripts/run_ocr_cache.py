@@ -19,7 +19,7 @@ import pdfplumber
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
-from src.db_builder import build_database  # noqa: E402
+from src.db_builder import build_database, is_non_regulation_doc  # noqa: E402
 from src.parser import (  # noqa: E402
     OCR_CACHE_DIR,
     RAW_DOCS_DIR,
@@ -41,6 +41,23 @@ def _pdf_page_stats(pdf_path: Path) -> tuple[int, bool]:
             return pages, has_rot
     except Exception:
         return 0, False
+
+
+def _pdf_empty_page_ratio(pdf_path: Path) -> float:
+    """텍스트가 거의 없는(공백 제외 15자 미만) 이미지 전용 페이지 비율을 반환합니다."""
+    try:
+        with pdfplumber.open(pdf_path) as pdf:
+            total = len(pdf.pages)
+            if total == 0:
+                return 0.0
+            empty = 0
+            for pg in pdf.pages:
+                txt = re.sub(r"\s+", "", pg.extract_text() or "")
+                if len(txt) < 15:
+                    empty += 1
+            return empty / total
+    except Exception:
+        return 0.0
 
 
 def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool, bool]]:
@@ -159,14 +176,17 @@ def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool, bool]]:
         sf = r["source_file"]
         if sf in seen:
             continue
-        # 설명자료 등 비규정 PDF 제외
-        if "설명자료" in sf or "cc4718" in sf:
+        # 비규정 문서(설명자료 등)는 구조적 필터로 제외
+        if is_non_regulation_doc(r["doc_type"], int(r["art_chunks"]), orig_filename=sf):
             continue
         pdf_path = RAW_DOCS_DIR / sf
         if not pdf_path.exists():
             continue
         pages, _ = _pdf_page_stats(pdf_path)
-        if pages >= 2 and (int(r["total_chars"]) / pages) < 120:
+        if pages >= 2 and (
+            (int(r["total_chars"]) / pages) < 120
+            or _pdf_empty_page_ratio(pdf_path) >= 0.5
+        ):
             _add(r["org_name"], r["doc_type"], sf, True)
 
     return targets

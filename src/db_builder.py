@@ -622,16 +622,38 @@ _RE_DOC_SUBJECT_PAT = r"(?:이|본|동)\s*(?:규정|정관|규약|규칙|세칙|
 RE_FUTURE_EFFECTIVE_DATE = re.compile(
     r"(?:"
     + _RE_DOC_SUBJECT_PAT
-    + r"\s*|제\s*1\s*조\s*\(\s*시행일\s*\)\s*(?:①\s*)?(?:"
+    + r"\s*|제\s*\d+\s*조\s*\(\s*시행일\s*\)\s*(?:①\s*)?(?:"
     + _RE_DOC_SUBJECT_PAT
     + r"\s*)?)"
     + _RE_FUTURE_DATE_PAT
     + r"\s*(?:부터|로부터)?\s*시행"
 )
+_RE_PROVISO_PREFIX = re.compile(r"(?:다만|단\s*,)\s*$")
 _EN_MONTHS = {
     "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
     "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
 }
+_EN_MONTH_PAT = "|".join(_EN_MONTHS.keys())
+_EN_EFF_LABEL_PAT = (
+    r"(?:in\s+force|effective\s+(?:date|from)|valid\s+from|"
+    r"comes?\s+into\s+force(?:\s+on)?|entry\s+into\s+force)"
+)
+RE_EN_FUTURE_DMY_SLASH = re.compile(
+    _EN_EFF_LABEL_PAT + r"\s*:?\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](20\d{2})\b",
+    re.IGNORECASE,
+)
+RE_EN_FUTURE_ISO = re.compile(
+    _EN_EFF_LABEL_PAT + r"\s*:?\s*(20\d{2})[/.\-](\d{1,2})[/.\-](\d{1,2})\b",
+    re.IGNORECASE,
+)
+RE_EN_FUTURE_DMY_WORD = re.compile(
+    _EN_EFF_LABEL_PAT + r"\s*:?\s*(\d{1,2})(?:st|nd|rd|th)?\s+(" + _EN_MONTH_PAT + r")\s+(20\d{2})\b",
+    re.IGNORECASE,
+)
+RE_EN_FUTURE_MDY_WORD = re.compile(
+    _EN_EFF_LABEL_PAT + r"\s*:?\s*(" + _EN_MONTH_PAT + r")\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b",
+    re.IGNORECASE,
+)
 RE_EN_DATE_DMY = re.compile(
     r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(19\d{2}|20\d{2})\b",
     re.IGNORECASE,
@@ -640,6 +662,67 @@ RE_EN_DATE_MY = re.compile(
     r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(19\d{2}|20\d{2})\b",
     re.IGNORECASE,
 )
+
+
+def _valid_yyyymmdd(y: int, m: int, d: int) -> str | None:
+    """달력상 유효한 날짜만 YYYYMMDD 문자열로 반환합니다."""
+    try:
+        datetime(y, m, d)
+    except ValueError:
+        return None
+    return f"{y:04d}{m:02d}{d:02d}"
+
+
+def _extract_future_effective_dates(
+    chunks: list[dict[str, Any]],
+    bound_date: str,
+    future_max: str,
+) -> list[str]:
+    """부칙(국문) 및 표지·전문(영문 국제규정)에서 문서 전체의 미래 시행일을 추출합니다.
+
+    경과조치나 '다만, 제○조는 ...' 같은 일부 조항 예외는 제외합니다.
+    """
+    found: list[str] = []
+
+    # 1) 국문 부칙의 문서 전체 시행일 조항
+    for c in chunks:
+        if c.get("chunk_type") != "addendum":
+            continue
+        t = str(c.get("content", "") or "")
+        for m in RE_FUTURE_EFFECTIVE_DATE.finditer(t):
+            prefix_ctx = t[max(0, m.start() - 15) : m.start()]
+            if _RE_PROVISO_PREFIX.search(prefix_ctx):
+                continue
+            cand = _valid_yyyymmdd(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            if cand and bound_date < cand <= future_max:
+                found.append(cand)
+
+    # 2) 영문 국제규정 표지·전문의 명시적 시행일 ('In Force: DD/MM/YYYY', 'Effective Date: ...')
+    front_texts = [str(c.get("content", "") or "")[:2500] for c in chunks if c.get("chunk_type") == "preamble"]
+    if chunks and chunks[0].get("chunk_type") != "preamble":
+        front_texts.append(str(chunks[0].get("content", "") or "")[:2500])
+
+    for t in front_texts:
+        for d_s, m_s, y_s in RE_EN_FUTURE_DMY_SLASH.findall(t):
+            a, b, y = int(d_s), int(m_s), int(y_s)
+            # 국제 스포츠 연맹 표준은 DD/MM/YYYY; 두 번째 수가 12 초과이면 MM/DD/YYYY 폴백
+            cand = _valid_yyyymmdd(y, b, a) if b <= 12 else _valid_yyyymmdd(y, a, b)
+            if cand and bound_date < cand <= future_max:
+                found.append(cand)
+        for y_s, m_s, d_s in RE_EN_FUTURE_ISO.findall(t):
+            cand = _valid_yyyymmdd(int(y_s), int(m_s), int(d_s))
+            if cand and bound_date < cand <= future_max:
+                found.append(cand)
+        for d_s, mon_s, y_s in RE_EN_FUTURE_DMY_WORD.findall(t):
+            cand = _valid_yyyymmdd(int(y_s), _EN_MONTHS[mon_s.lower()], int(d_s))
+            if cand and bound_date < cand <= future_max:
+                found.append(cand)
+        for mon_s, d_s, y_s in RE_EN_FUTURE_MDY_WORD.findall(t):
+            cand = _valid_yyyymmdd(int(y_s), _EN_MONTHS[mon_s.lower()], int(d_s))
+            if cand and bound_date < cand <= future_max:
+                found.append(cand)
+
+    return found
 
 
 def _extract_dates_from_text(text: str, max_date: str | None = None) -> list[str]:
@@ -676,6 +759,7 @@ def recover_doc_meta(
     source_file: str,
     chunks: list[dict[str, Any]],
     crawl_date: str = "",
+    as_of: str | None = None,
 ) -> tuple[str, str]:
     """해시 접미사 파일명 정리 및 본문 부칙/개정일 기반 시행일 역추출.
 
@@ -692,47 +776,49 @@ def recover_doc_meta(
         if clean_doc.startswith(f"{org_name}_") and m_hash.group(3) in clean_doc:
             clean_doc = m_hash.group(2)
 
-    # 2) 시행일 미상(00000000) 또는 수집일 대체(파일 수집일/당일/초기 수집일)인 경우 본문에서 실제 시행/개정일 역추출
-    today_str = datetime.now().strftime("%Y%m%d")
-    crawl_placeholder_dates = {"00000000", "20261213", today_str}
+    # 2) 시행일 역추출:
+    #    - 문서 전체 미래 시행일(부칙 시행일 / 영문 표지 In Force 등)은 파일명에 게시일·업로드일이 있더라도 항상 우선 반영
+    #    - 과거 시행일 역추출은 시행일 미상(00000000) 또는 수집일 대체(crawl_placeholder_dates)인 경우에만 수행
+    today_str = _today_kst_yyyymmdd(as_of)
+    crawl_placeholder_dates = {"00000000", "20261213"}
+    if as_of is None:
+        crawl_placeholder_dates.add(today_str)
     if crawl_date:
         crawl_placeholder_dates.add(crawl_date)
-    if clean_date in crawl_placeholder_dates and chunks:
-        addendum_texts = [c.get("content", "") for c in chunks if c.get("chunk_type") == "addendum"]
-        scan_texts = addendum_texts if addendum_texts else [
-            chunks[0].get("content", "")[:2000],
-            chunks[-1].get("content", "")[-2000:] if len(chunks) > 1 else "",
-        ]
+
+    if chunks:
         bound_date = today_str if clean_date == "00000000" else max(clean_date, today_str)
         future_max = f"{int(today_str[:4]) + 2}1231"
-        all_dates: list[str] = []
-        for t in scan_texts:
-            all_dates.extend(_extract_dates_from_text(t, max_date=bound_date))
         future_eff_dates: list[str] = []
-        for t in addendum_texts:
-            for y_s, m_s, d_s in RE_FUTURE_EFFECTIVE_DATE.findall(t):
-                y, m, d = int(y_s), int(m_s), int(d_s)
-                if 1 <= m <= 12 and 1 <= d <= 31:
-                    cand = f"{y:04d}{m:02d}{d:02d}"
-                    if bound_date < cand <= future_max:
-                        future_eff_dates.append(cand)
-        if not all_dates and not future_eff_dates and addendum_texts:
-            all_dates.extend(_extract_dates_from_text(chunks[0].get("content", "")[:2000], max_date=bound_date))
+        if clean_date in crawl_placeholder_dates or clean_date <= today_str:
+            future_eff_dates = _extract_future_effective_dates(chunks, bound_date=bound_date, future_max=future_max)
 
         if future_eff_dates:
             clean_date = max(future_eff_dates)
-        elif all_dates:
-            if clean_date != "00000000":
-                if clean_date not in all_dates:
-                    past = [d for d in all_dates if d < clean_date]
-                    if past:
-                        clean_date = max(past)
-                    elif clean_date in crawl_placeholder_dates:
-                        clean_date = "00000000"
-            else:
-                clean_date = max(all_dates)
-        elif clean_date in crawl_placeholder_dates and clean_date != "00000000":
-            clean_date = "00000000"
+        elif clean_date in crawl_placeholder_dates:
+            addendum_texts = [c.get("content", "") for c in chunks if c.get("chunk_type") == "addendum"]
+            scan_texts = addendum_texts if addendum_texts else [
+                chunks[0].get("content", "")[:2000],
+                chunks[-1].get("content", "")[-2000:] if len(chunks) > 1 else "",
+            ]
+            all_dates: list[str] = []
+            for t in scan_texts:
+                all_dates.extend(_extract_dates_from_text(t, max_date=bound_date))
+            if not all_dates and addendum_texts:
+                all_dates.extend(_extract_dates_from_text(chunks[0].get("content", "")[:2000], max_date=bound_date))
+
+            if all_dates:
+                if clean_date != "00000000":
+                    if clean_date not in all_dates:
+                        past = [d for d in all_dates if d < clean_date]
+                        if past:
+                            clean_date = max(past)
+                        elif clean_date in crawl_placeholder_dates:
+                            clean_date = "00000000"
+                else:
+                    clean_date = max(all_dates)
+            elif clean_date != "00000000":
+                clean_date = "00000000"
 
     clean_doc, clean_date = _normalize_edition_doc_type(clean_doc, clean_date)
     return clean_doc, clean_date
@@ -1164,6 +1250,7 @@ def build_database(
                 data["source_file"],
                 chunks,
                 crawl_date=state_meta.get(data["source_file"], {}).get("crawl_date", ""),
+                as_of=as_of,
             )
             if effective_date != data["effective_date"]:
                 recovered_dates += 1

@@ -34,11 +34,11 @@ from src.parser import (
     _is_pdf_layout_container_table,
     _walk_hwpx_paragraph,
 )
-from src.rules_service import DEFAULT_DB_PATH, svc_get_exact_article
+from src.rules_service import get_db_path, svc_get_exact_article
 
 
 def _db_path() -> Path:
-    return Path(DEFAULT_DB_PATH)
+    return get_db_path()
 
 
 def _has_db() -> bool:

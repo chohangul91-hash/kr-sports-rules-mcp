@@ -169,25 +169,49 @@ def _verify_step2_citation(step1_text: str, step2_text: str, next_tool: str, nex
     if not data2_blocks:
         return False
     body2 = "\n".join(data2_blocks)
-    # 1단계 스니펫의 생략 표지 제거 후 핵심 본문 줄이 2단계 본문에 실제로 들어있는지 확인
-    snippet_clean = step1_cit["snippet"]
-    if snippet_clean.startswith("..."):
-        snippet_clean = snippet_clean[3:]
-    if snippet_clean.endswith("...(생략)"):
-        snippet_clean = snippet_clean[:-7]
-    snippet_clean = snippet_clean.strip()
-    if snippet_clean:
-        probe = snippet_clean[:80].strip()
-        if probe and probe not in body2:
-            # 앞부분이 잘렸을 경우 가운데 40자 구간으로 재확인
-            mid_start = max(0, len(snippet_clean) // 2 - 20)
-            mid_probe = snippet_clean[mid_start : mid_start + 40].strip()
-            if not mid_probe or mid_probe not in body2:
-                return False
+    # 1단계 스니펫의 모든 비공백 구간이 2단계 본문에 순서대로 원문 일치하는지 검증 (R07)
+    if not _verify_body_segments_match(step1_cit["snippet"], body2, exact_match=False):
+        return False
     return True
 
 
 _TRUNC_MARKER_RE = re.compile(r"\.{3}\([^)\n]*생략[^)\n]*\)\.{0,3}")
+
+
+def _sanitize_for_eval(text: str) -> str:
+    """wrap_external_data가 <data> 내부에 적용하는 이스케이프 규칙을 동일하게 반영합니다."""
+    sanitized = (text or "").replace(rules_service.HINT_PREFIX, "[다음]")
+    return sanitized.replace("</data>", "&lt;/data&gt;").replace("<data>", "&lt;data&gt;")
+
+
+def _verify_body_segments_match(raw_snippet: str, reference_text: str, *, exact_match: bool) -> bool:
+    """응답 본문이 참조 원문과 정확히 일치하거나, 생략 표지로 분할된 모든 구간이 순서대로 원문 포함되는지 검증합니다 (R07)."""
+    snippet = (raw_snippet or "").strip()
+    ref_clean = _sanitize_for_eval(reference_text or "").strip()
+    if not snippet:
+        return not ref_clean
+    has_trunc = (
+        snippet.startswith("...")
+        or snippet.endswith("...")
+        or bool(_TRUNC_MARKER_RE.search(snippet))
+    )
+    if exact_match and not has_trunc:
+        return snippet == ref_clean
+    trimmed = snippet
+    if trimmed.startswith("..."):
+        trimmed = trimmed[3:]
+    if trimmed.endswith("...") and not _TRUNC_MARKER_RE.search(trimmed[-20:]):
+        trimmed = trimmed[:-3]
+    parts = [p.strip() for p in _TRUNC_MARKER_RE.split(trimmed) if p.strip()]
+    if not parts:
+        return False
+    pos = 0
+    for part in parts:
+        found = ref_clean.find(part, pos)
+        if found < 0:
+            return False
+        pos = found + len(part)
+    return True
 
 
 def _verify_citations_against_db(
@@ -195,8 +219,10 @@ def _verify_citations_against_db(
     tool_name: str,
     args: dict[str, Any],
     conn: sqlite3.Connection,
+    *,
+    require_latest_override: bool | None = None,
 ) -> bool:
-    """도구 응답의 evidence_id·단체·규정명·시행일·최신 판본·본문을 실제 SQLite DB와 교차 검증합니다 (R05)."""
+    """도구 응답의 evidence_id·단체·규정명·시행일·최신 판본·전체 본문을 실제 SQLite DB와 교차 검증합니다 (R05/R07)."""
     if tool_name not in {"get_exact_article", "search_regulations", "compare_provisions"}:
         return True
     header_re = _STEP2_HEADER_RE if tool_name == "get_exact_article" else _STEP1_HEADER_RE
@@ -204,48 +230,61 @@ def _verify_citations_against_db(
     if not matches:
         return tool_name != "get_exact_article"
 
-    require_latest = bool(args.get("only_latest", True)) and not bool(args.get("evidence_id"))
+    if require_latest_override is not None:
+        require_latest = require_latest_override
+    else:
+        require_latest = bool(args.get("only_latest", True)) and not bool(args.get("evidence_id"))
+
+    latest_overrides: tuple[frozenset[int], frozenset[int]] | None = None
+    if require_latest:
+        ref_date = rules_service._today_kst_yyyymmdd(args.get("as_of"))
+        db_ver = rules_service._db_fingerprint(rules_service.get_db_path())
+        row_conn = conn
+        prev_factory = row_conn.row_factory
+        row_conn.row_factory = sqlite3.Row
+        try:
+            latest_overrides = rules_service._get_dynamic_latest_overrides(row_conn, db_ver, ref_date)
+        finally:
+            row_conn.row_factory = prev_factory
+
     for idx, m in enumerate(matches):
         ev_id = (m.group("ev") or "").strip()
         if not ev_id:
             return False
         row = conn.execute(
             """
-            SELECT org_name, doc_type, effective_date, article_num, is_latest, content
-            FROM articles
-            WHERE evidence_id = ?
+            SELECT a.regulation_id, a.org_name, a.doc_type, a.effective_date, a.article_num,
+                   a.is_latest, r.is_latest, a.content
+            FROM articles a
+            JOIN regulations r ON r.id = a.regulation_id
+            WHERE a.evidence_id = ?
             """,
             [ev_id],
         ).fetchone()
         if row is None:
             return False
-        db_org, db_doc, db_date, db_num, db_latest, db_content = row
+        reg_id, db_org, db_doc, db_date, db_num, db_art_latest, db_reg_latest, db_content = row
         if db_org != m.group("org") or db_doc != m.group("doc") or db_date != m.group("date"):
             return False
         if _normalize_eval_article_num(db_num) != _normalize_eval_article_num(m.group("num")):
             return False
-        if require_latest and int(db_latest) != 1:
+        if int(db_art_latest) != int(db_reg_latest):
             return False
+        if require_latest:
+            if not rules_service._is_reg_latest(db_art_latest, int(reg_id), latest_overrides):
+                return False
 
         end_pos = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
         section = text[m.end():end_pos]
         dm = _DATA_BLOCK_RE.search(section)
         if not dm:
             return False
-        snippet = dm.group(1).strip()
-        if snippet.startswith("..."):
-            snippet = snippet[3:]
-        if snippet.endswith("...(생략)"):
-            snippet = snippet[:-7]
-        snippet = _TRUNC_MARKER_RE.sub("", snippet).strip()
-        # 가장 긴 비공백 조각으로 실제 DB 원문 포함 여부 검증
-        probes = [ln.strip() for ln in snippet.splitlines() if len(ln.strip()) >= 8]
-        probe = probes[0][:60] if probes else snippet[:60].strip()
-        if probe and probe not in db_content:
-            mid_start = max(0, len(snippet) // 2 - 20)
-            mid_probe = snippet[mid_start : mid_start + 40].strip()
-            if not mid_probe or mid_probe not in db_content:
-                return False
+        raw_snippet = dm.group(1).strip()
+        # get_exact_article에서 생략/분할 표시가 없는 응답은 원문 전체 일치, 그 외는 분할된 모든 구간을 순서대로 전수 검증
+        is_ranged_exact = tool_name == "get_exact_article" and "(구간 " in section
+        exact_check = (tool_name == "get_exact_article") and (not is_ranged_exact)
+        if not _verify_body_segments_match(raw_snippet, db_content, exact_match=exact_check):
+            return False
     return True
 
 
@@ -297,10 +336,17 @@ async def run_deterministic_eval(dataset_path: Path = DEFAULT_DATASET) -> dict[s
                         res2 = await mcp_server.mcp.call_tool(next_tool, next_args)
                         text2 = _extract_text(res2)
                         is_err2 = bool(getattr(res2, "is_error", False))
+                        step1_only_latest = bool(case["initial_args"].get("only_latest", True))
                         citation_ok = (
                             (not is_err2)
                             and _verify_step2_citation(text1, text2, next_tool, next_args)
-                            and _verify_citations_against_db(text2, next_tool, next_args, conn)
+                            and _verify_citations_against_db(
+                                text2,
+                                next_tool,
+                                next_args,
+                                conn,
+                                require_latest_override=step1_only_latest,
+                            )
                         )
                         chain_ok = citation_ok
                         step2_info = {

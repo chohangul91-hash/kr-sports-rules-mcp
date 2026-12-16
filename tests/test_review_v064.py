@@ -56,7 +56,7 @@ def test_r01_atomic_build_preserves_existing_db_on_failure(tmp_path: Path) -> No
 
 def test_r02_edition_suffix_normalization_and_diff_table_exclusion() -> None:
     """R02: 판본·연도 접미사가 다른 동일 규정들이 중복 is_latest=1로 남지 않고 신구조문대비표는 제외되어야 한다."""
-    conn = sqlite3.connect(str(db_builder.DB_PATH))
+    conn = sqlite3.connect(str(svc.get_db_path()))
     try:
         # 1) 대한바이애슬론연맹 경기력향상위원회규정(_최종 통합) -> 최신 1건만
         biathlon = conn.execute(

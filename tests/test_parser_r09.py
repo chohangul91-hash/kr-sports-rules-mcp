@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 
 from src import parser
-from src.db_builder import DB_PATH
+from src.rules_service import get_db_path
 
 
 def test_ignore_html_comments_and_preserve_real_chapter(tmp_path: Path) -> None:
@@ -78,7 +78,7 @@ def test_parser_version_invalidates_stale_cache(tmp_path: Path) -> None:
 
 def test_kumdo_annex2_row_alignment() -> None:
     """대한검도회 스포츠공정위원회규정 별표 2의 대상·위반행위·기간이 같은 행에 유지되는지 검증."""
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(get_db_path()))
     row = conn.execute(
         """
         SELECT content FROM articles

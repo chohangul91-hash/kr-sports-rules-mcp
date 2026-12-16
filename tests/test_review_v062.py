@@ -19,7 +19,10 @@ from src import crawler, kpc_crawler, mcp_server, parser, rules_service
 from tests import eval_harness
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = Path(os.environ.get("SPORTS_RULES_DB_PATH", str(REPO_ROOT / "db" / "sports_rules.db")))
+
+
+def _db_path() -> Path:
+    return rules_service.get_db_path()
 
 
 # --- R01 [P0]: DOC_ALIASES 무조건 치환 ---
@@ -31,7 +34,7 @@ def test_r01_doc_alias_must_not_hijack_exact_doc_type() -> None:
         org_name="대한근대5종연맹",
         doc_type="징계규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res.is_error is False
     assert "] 징계규정 (" in res.text, f"다른 규정이 반환됨: {res.text.splitlines()[0]}"
@@ -41,7 +44,7 @@ def test_r01_doc_alias_must_not_hijack_exact_doc_type() -> None:
         org_name="대한사격연맹",
         doc_type="심판규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_shot.is_error is False
     assert "] 심판규정 (" in res_shot.text
@@ -51,7 +54,7 @@ def test_r01_doc_alias_must_not_hijack_exact_doc_type() -> None:
         org_name="대한체육회",
         doc_type="징계규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_ksoc.is_error is False and "스포츠공정위원회규정" in res_ksoc.text
 
@@ -61,11 +64,11 @@ def test_r01_doc_alias_must_not_break_exact_lookup_or_evidence_validation() -> N
     res_kfa = rules_service.svc_list_available_regulations(
         org_name="대한축구협회",
         keyword="등록규정",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_kfa.is_error is False and "등록규정" in res_kfa.text
 
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(_db_path()))
     ev_row = conn.execute(
         "SELECT evidence_id FROM articles WHERE org_name='대한근대5종연맹' AND doc_type='징계규정' AND article_num='제1조' AND is_latest=1 LIMIT 1"
     ).fetchone()
@@ -76,7 +79,7 @@ def test_r01_doc_alias_must_not_break_exact_lookup_or_evidence_validation() -> N
         org_name="대한근대5종연맹",
         doc_type="징계규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_ev.is_error is False, f"본인 규정명으로 검증 실패: {res_ev.text}"
 
@@ -90,7 +93,7 @@ def test_r02_icehockey_referee_and_conflict_regs_not_overwritten_by_other_docs()
         org_name="대한아이스하키협회",
         doc_type="심판위원회규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_ref.is_error is False
     assert "상임심판제도" not in res_ref.text, f"다른 규정(상임심판제도 운영 내규)이 반환됨: {res_ref.text[:160]}"
@@ -99,7 +102,7 @@ def test_r02_icehockey_referee_and_conflict_regs_not_overwritten_by_other_docs()
         org_name="대한아이스하키협회",
         doc_type="이해충돌방지제도운영지침",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_conf.is_error is False, f"실제 24조항 지침이 비최신으로 숨겨짐: {res_conf.text[:160]}"
 
@@ -107,7 +110,7 @@ def test_r02_icehockey_referee_and_conflict_regs_not_overwritten_by_other_docs()
         org_name="대한아이스하키협회",
         doc_type="국내대회규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_dom.is_error is False and "국내대회" in res_dom.text
 
@@ -115,7 +118,7 @@ def test_r02_icehockey_referee_and_conflict_regs_not_overwritten_by_other_docs()
         org_name="대한주짓수회",
         doc_type="복무규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_jj.is_error is False
 
@@ -129,7 +132,7 @@ def test_r03_rotated_tennis_hr_regulation_must_not_drop_article_1() -> None:
         org_name="대한테니스협회",
         doc_type="인사규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res.is_error is False and ("제1조" in res.text or "제 1조" in res.text)
 
@@ -140,7 +143,7 @@ def test_r03_unocred_image_pdfs_and_chess_2024_constitution_recovered() -> None:
         org_name="대한축구협회",
         doc_type="코리아컵규정",
         article_num="전문",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert len(re.findall(r"[가-힣]", res_cup.text)) >= 200, f"기호만 남은 빈 본문: {res_cup.text[:120]}"
 
@@ -148,7 +151,7 @@ def test_r03_unocred_image_pdfs_and_chess_2024_constitution_recovered() -> None:
         org_name="대한유도회",
         doc_type="회장선거규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_judo.is_error is False and len(res_judo.text) >= 120, f"제목만 남은 빈 제1조: {res_judo.text}"
 
@@ -156,7 +159,7 @@ def test_r03_unocred_image_pdfs_and_chess_2024_constitution_recovered() -> None:
         org_name="대한체스연맹",
         keyword="정관",
         only_latest=True,
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert "시행일: 20240305" in res_chess.text, f"2024 정관이 비어 2020 구버전이 최신으로 반환됨: {res_chess.text}"
 
@@ -170,7 +173,7 @@ def test_r04_wt_article_1_must_be_queryable_and_toc_stubs_suppressed() -> None:
         org_name="WT",
         doc_type="CompetitionRulesAndInterpretation",
         article_num="Article 1",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert res_wt.is_error is False and "Purpose" in res_wt.text, f"WT Article 1 조회 실패: {res_wt.text[:180]}"
 
@@ -178,7 +181,7 @@ def test_r04_wt_article_1_must_be_queryable_and_toc_stubs_suppressed() -> None:
         org_name="FEI",
         doc_type="JumpingRules",
         article_num="Article 200",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert "GENERAL 10" not in res_fei.text, f"FEI 목차 청크가 그대로 반환됨: {res_fei.text[:220]}"
 
@@ -186,7 +189,7 @@ def test_r04_wt_article_1_must_be_queryable_and_toc_stubs_suppressed() -> None:
         org_name="대한체조협회",
         doc_type="마케팅규정",
         article_num="제1조",
-        db_path=DB_PATH,
+        db_path=_db_path(),
     )
     assert "일치 항목 총 2건" not in res_gym.text, f"한국어 무점선 목차 스텁이 제1조와 중복 반환됨: {res_gym.text[:220]}"
 
@@ -196,7 +199,7 @@ def test_r04_wt_article_1_must_be_queryable_and_toc_stubs_suppressed() -> None:
 
 def test_r05_superseded_edition_must_be_labeled_and_00000000_not_current(tmp_path: Path) -> None:
     """구버전 evidence_id 조회 시 [구버전] 경고가 표시되어야 하고, 00000000은 현행본으로 취급되면 안 된다."""
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(_db_path()))
     old_ev = conn.execute(
         """
         SELECT a.evidence_id
@@ -209,7 +212,7 @@ def test_r05_superseded_edition_must_be_labeled_and_00000000_not_current(tmp_pat
     ).fetchone()
     conn.close()
     assert old_ev is not None
-    res_old = rules_service.svc_get_exact_article(evidence_id=old_ev[0], db_path=DB_PATH)
+    res_old = rules_service.svc_get_exact_article(evidence_id=old_ev[0], db_path=_db_path())
     assert res_old.is_error is False
     assert "[구버전]" in res_old.text, f"구버전 판본에 [구버전] 표시 누락: {res_old.text[:200]}"
 
@@ -259,14 +262,14 @@ def test_r06_parser_english_colon_inline_ref_and_chapter_addendum() -> None:
 
     # 정관 [별표] 임직원 범죄 고발 기준 제1조가 본문 제1조와 충돌하지 않아야 함
     res_kd = rules_service.svc_get_exact_article(
-        org_name="대한검도회", doc_type="정관", article_num="제1조", db_path=DB_PATH
+        org_name="대한검도회", doc_type="정관", article_num="제1조", db_path=_db_path()
     )
     assert res_kd.is_error is False and "일치 항목 총 2건" not in res_kd.text and "근거 및 명칭" in res_kd.text
 
 
 def test_r06_cid_below_50_and_shadow_repeat_in_live_db() -> None:
     """한국도핑방지위원회 금지목록국제표준에 (cid:) 깨짐이 없고 대한당구연맹 국가대표선발규정에 제6조가 정상 분리되어야 한다."""
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(_db_path()))
     cid_cnt = conn.execute(
         "SELECT COUNT(*) FROM articles WHERE org_name='한국도핑방지위원회' AND doc_type='금지목록국제표준' AND is_latest=1 AND content LIKE '%(cid:%'"
     ).fetchone()[0]
@@ -309,7 +312,7 @@ def test_r08_fly_toml_must_enable_proxy_client_ip_and_cors_not_wildcard_for_evil
         "fly.toml에 MCP_TRUST_PROXY / MCP_CLIENT_IP_HEADER 미설정"
     )
 
-    monkeypatch.setenv("SPORTS_RULES_DB_PATH", str(DB_PATH))
+    monkeypatch.setenv("SPORTS_RULES__db_path()", str(_db_path()))
     monkeypatch.delenv("MCP_CORS_ORIGINS", raising=False)
     app = mcp_server.create_http_app(
         transport="streamable-http", host="0.0.0.0", stateless_http=True, auth_token="", rate_limit_rpm=0
@@ -377,11 +380,11 @@ def test_r09_fts_validation_catches_partial_desync_and_allows_valid_english_db(t
 
 def test_r09_health_db_version_and_built_at_match_db_meta(monkeypatch: pytest.MonkeyPatch) -> None:
     """/health의 db_version과 db_built_at는 db_meta의 내용 기반 버전·구축일과 일치해야 한다."""
-    monkeypatch.setenv("SPORTS_RULES_DB_PATH", str(DB_PATH))
+    monkeypatch.setenv("SPORTS_RULES__db_path()", str(_db_path()))
     mcp_server._HEALTH_DB_CACHE["key"] = None
     payload, status = mcp_server._get_health_payload()
     assert status == 200
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(_db_path()))
     meta = dict(conn.execute("SELECT key, value FROM db_meta").fetchall())
     conn.close()
     assert payload.get("db_version") == meta["db_version"], (
@@ -418,7 +421,7 @@ def test_r10_eval_harness_must_reject_wrong_doc_and_garbage_list_step2() -> None
 
 def test_r11_boundary_checks_org_partial_bool_cursor_and_bilingual_title() -> None:
     """evidence_id 검증은 부분 문자열 org_name='대한'을 거부하고, bool offset 커서를 거부하며, KFA 축구경기규칙 제6조 제목이 섞이지 않아야 한다."""
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(_db_path()))
     ev = conn.execute(
         "SELECT evidence_id FROM articles WHERE org_name='대한축구협회' AND is_latest=1 LIMIT 1"
     ).fetchone()[0]
@@ -428,13 +431,13 @@ def test_r11_boundary_checks_org_partial_bool_cursor_and_bilingual_title() -> No
     conn.close()
 
     res_partial = rules_service.svc_get_exact_article(
-        evidence_id=ev, org_name="대한", db_path=DB_PATH
+        evidence_id=ev, org_name="대한", db_path=_db_path()
     )
     assert res_partial.is_error is True and res_partial.error_code == "INVALID_INPUT"
 
-    db_ver = rules_service._db_fingerprint(DB_PATH)
+    db_ver = rules_service._db_fingerprint(_db_path())
     bool_cur = rules_service._encode_cursor({"k": "list", "v": db_ver, "o": True, "org": "대한체육회"})
-    res_bool = rules_service.svc_list_available_regulations(cursor=bool_cur, db_path=DB_PATH)
+    res_bool = rules_service.svc_list_available_regulations(cursor=bool_cur, db_path=_db_path())
     assert res_bool.is_error is True and res_bool.error_code == "INVALID_INPUT"
 
     assert "The Other 주심 Match Officials" not in kfa_t6, f"영한 제목이 가로로 섞임: {kfa_t6!r}"

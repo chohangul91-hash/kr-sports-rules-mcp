@@ -15,8 +15,8 @@ from src import mcp_server
 from src.db_builder import _normalize_edition_doc_type, is_non_regulation_doc
 from src.parser import ParsedChunk, _drop_header_only_duplicate_stubs, chunk_regulation_blocks
 from src.rules_service import (
-    DEFAULT_DB_PATH,
     _match_doc_type_tier,
+    get_db_path,
     svc_get_exact_article,
     svc_list_available_regulations,
     svc_search_regulations,
@@ -43,9 +43,9 @@ def test_r01_edition_normalization_unit() -> None:
 
 def test_r01_no_split_latest_editions_in_db() -> None:
     """R01: 동일 규정의 차수·구명칭 판본이 is_latest=1로 복수 공존하지 않는다."""
-    if not DEFAULT_DB_PATH.exists():
+    if not get_db_path().exists():
         pytest.skip("sports_rules.db 없음")
-    with sqlite3.connect(DEFAULT_DB_PATH) as conn:
+    with sqlite3.connect(get_db_path()) as conn:
         checks = [
             ("대한스키스노보드협회", "%국가대표선발%운영규정%"),
             ("대한검도회", "%정관"),
@@ -81,7 +81,7 @@ def test_r02_spaced_untitled_article_parsing() -> None:
 
 def test_r02_badminton_article_12_in_db() -> None:
     """R02: 대한배드민턴협회 국가대표운영지침 제12조가 DB에서 정상 조회된다."""
-    if not DEFAULT_DB_PATH.exists():
+    if not get_db_path().exists():
         pytest.skip("sports_rules.db 없음")
     res = svc_get_exact_article(
         org_name="대한배드민턴협회",
@@ -106,7 +106,7 @@ def test_r03_duplicate_heading_stub_dedup_unit() -> None:
 
 def test_r03_uipm_rule_1_3_guides_children_in_db() -> None:
     """R03: UIPM Rule 1.3 조회 시 중복 스텁 없이 하위 세부 조항 안내가 제공된다."""
-    if not DEFAULT_DB_PATH.exists():
+    if not get_db_path().exists():
         pytest.skip("sports_rules.db 없음")
     res = svc_get_exact_article(
         org_name="국제근대5종연맹(UIPM)",
@@ -128,8 +128,8 @@ def test_r04_non_regulation_material_filtered() -> None:
     assert is_non_regulation_doc("징계_사례집", article_count=50) is True
     assert is_non_regulation_doc("지도자강습회에관한규정", article_count=12) is False
 
-    if DEFAULT_DB_PATH.exists():
-        with sqlite3.connect(DEFAULT_DB_PATH) as conn:
+    if get_db_path().exists():
+        with sqlite3.connect(get_db_path()) as conn:
             cnt = conn.execute(
                 "SELECT COUNT(*) FROM regulations WHERE doc_type LIKE '%필기교재%'"
             ).fetchone()[0]
@@ -138,7 +138,7 @@ def test_r04_non_regulation_material_filtered() -> None:
 
 def test_r05_eval_harness_rejects_poisoned_citation(monkeypatch: pytest.MonkeyPatch) -> None:
     """R05: 평가 하네스가 조작된 판본·evidence_id·본문을 DB 교차 검증으로 실패 처리한다."""
-    if not DEFAULT_DB_PATH.exists():
+    if not get_db_path().exists():
         pytest.skip("sports_rules.db 없음")
     orig_call_tool = mcp_server.mcp.call_tool
 
@@ -165,7 +165,7 @@ def test_r06_case_insensitive_doc_type_lookup() -> None:
     """R06: 영문 대소문자가 다른 규정명 입력도 get_exact_article에서 정상 일치한다."""
     assert _match_doc_type_tier("k3k4리그규정", "K3K4리그규정") == 0
     assert _match_doc_type_tier("lawsofthegame", "LawsOfTheGame") == 0
-    if not DEFAULT_DB_PATH.exists():
+    if not get_db_path().exists():
         pytest.skip("sports_rules.db 없음")
     res = svc_get_exact_article(
         org_name="대한축구협회",
@@ -178,7 +178,7 @@ def test_r06_case_insensitive_doc_type_lookup() -> None:
 
 def test_r07_list_followup_hint_is_executable() -> None:
     """R07: list_available_regulations의 >>> 다음: 안내 호출이 플레이스홀더 없이 즉시 실행 성공한다."""
-    if not DEFAULT_DB_PATH.exists():
+    if not get_db_path().exists():
         pytest.skip("sports_rules.db 없음")
     first = svc_list_available_regulations(org_name="대한체육회")
     assert not first.is_error

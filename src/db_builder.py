@@ -163,6 +163,19 @@ RE_UI_TRAILING_LABEL = re.compile(
 RE_UI_TRAILING_CONFIRM = re.compile(
     r"(?<=(?:규정|규약|정관|규칙|세칙|지침|내규|강령|요강|요령))확인$"
 )
+RE_BOARD_POLITE_SUFFIX = re.compile(
+    r"(?:[\s_]*(?:안내|공지|알림))?[\s_]*(?:입니다|드립니다|합니다|바랍니다)[.!?\s]*$"
+)
+RE_UI_TRAILING_BOARD_NOTICE = re.compile(
+    r"(?<=(?:규정|규약|정관|규칙|세칙|지침|내규|강령|요강|요령|기준|준칙))"
+    r"(?:[\s._\-]*(?:\d{2,4}년도?)?[\s._\-]*(?:안내(?!서)|공지용|공지|게시용|게시|알림))+$"
+)
+RE_REPEALED_SUFFIX = re.compile(
+    r"(?:[\s_]+폐지|[\s_]*[\(\[［]\s*폐지\s*[\)\]］])+$"
+)
+RE_REPEALED_SOURCE_MARKER = re.compile(
+    r"(?:_폐지|[\(\[［]\s*폐지\s*[\)\]］])(?:_\d{8})?$"
+)
 RE_UI_LEADING_ATTACH = re.compile(r"^(?:첨부파일|첨부|붙임\s*\d*[._]?|별첨\s*\d*[._]?)[\s_\-]*")
 RE_UI_LEADING_BOARD_PREFIX = re.compile(
     r"^(?:\[(?:공지|필독|고정|상단고정|안내|규정|중요)\]\s*|"
@@ -175,13 +188,28 @@ RE_UI_LEADING_CATEGORY_PREFIX = re.compile(
 )
 
 
+def is_repealed_regulation(raw_doc_type: str, source_file: str = "") -> bool:
+    """규정명 또는 원본 파일명 표기상 폐지된 규정 판본인지 판별합니다 (R04)."""
+    dt = unicodedata.normalize("NFC", raw_doc_type or "").strip()
+    if RE_REPEALED_SUFFIX.search(dt):
+        return True
+    stem = Path(unicodedata.normalize("NFC", source_file or "")).stem
+    return bool(stem and RE_REPEALED_SOURCE_MARKER.search(stem))
+
+
+def _repealed_warning_text(effective_date: str) -> str:
+    date_part = f"(폐지 기준일: {effective_date})" if effective_date and effective_date != "00000000" else ""
+    return f"폐지된 규정입니다{date_part}. 현행 규정이 아니므로 적용 시 주의하세요."
+
+
 def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
-    """확장자 잔존·선행 밑줄·웹페이지 UI 문구·대형 합본 규정집 변형 제목을 정규화합니다."""
+    """확장자 잔존·선행 밑줄·웹페이지 UI/게시판 문구·폐지 표기·대형 합본 규정집 변형 제목을 정규화합니다."""
     dt = unicodedata.normalize("NFC", doc_type or "").strip()
     dt = RE_TRAILING_EXT.sub("", dt)
     dt = dt.lstrip("_").strip()
-    if dt.endswith("입니다."):
-        dt = dt[:-4].strip()
+    stripped_polite = RE_BOARD_POLITE_SUFFIX.sub("", dt).strip(" _-")
+    if len(stripped_polite) >= 2:
+        dt = stripped_polite
     stripped_board = RE_UI_LEADING_BOARD_PREFIX.sub("", dt).strip()
     if len(stripped_board) >= 2:
         dt = stripped_board
@@ -197,6 +225,12 @@ def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
     stripped_confirm = RE_UI_TRAILING_CONFIRM.sub("", dt).strip()
     if len(stripped_confirm) >= 2:
         dt = stripped_confirm
+    stripped_notice = RE_UI_TRAILING_BOARD_NOTICE.sub("", dt).strip(" _-")
+    if len(stripped_notice) >= 2:
+        dt = stripped_notice
+    stripped_repealed = RE_REPEALED_SUFFIX.sub("", dt).strip(" _-")
+    if len(stripped_repealed) >= 2:
+        dt = stripped_repealed
     # 300조 이상 초대형 합본 규정집은 동일 doc_type('규정집')으로 통일해 최신 판본만 활성화
     if article_count >= 300:
         short_org = re.sub(r"(특별시|광역시|특별자치시|특별자치도|도)", "", org_name)
@@ -978,10 +1012,11 @@ def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str
     if not dt:
         return dt, eff
 
-    # 말미에 붙은 UI 파일크기 꼬리표가 단독 호출 시에도 먼저 제거되도록 보장
-    stripped_ui = RE_UI_TRAILING_LABEL.sub("", dt).strip(" _-")
-    if len(stripped_ui) >= 2:
-        dt = stripped_ui
+    # 말미에 붙은 UI 파일크기·게시판 어미·폐지 꼬리표가 단독 호출 시에도 먼저 제거되도록 보장
+    for pre_pat in (RE_BOARD_POLITE_SUFFIX, RE_UI_TRAILING_LABEL, RE_UI_TRAILING_BOARD_NOTICE, RE_REPEALED_SUFFIX):
+        stripped_pre = pre_pat.sub("", dt).strip(" _-")
+        if len(stripped_pre) >= 2:
+            dt = stripped_pre
 
     m_charter = RE_EDITION_AMEND_CHARTER.match(dt)
     if m_charter:
@@ -1003,6 +1038,8 @@ def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str
             RE_EDITION_ORDINAL_SUFFIX,
             RE_EDITION_BRACKET_HIST,
             RE_EDITION_TRAILING_META_AFTER_SUFFIX,
+            RE_UI_TRAILING_BOARD_NOTICE,
+            RE_REPEALED_SUFFIX,
         ):
             cand = pat.sub("", dt).strip(" _-")
             if len(cand) >= 2 and not cand.isdigit():
@@ -1451,7 +1488,10 @@ def build_database(
             )
             if effective_date != data["effective_date"]:
                 recovered_dates += 1
+            is_repealed = is_repealed_regulation(raw_doc_type, data["source_file"]) or is_repealed_regulation(cleaned_doc)
             doc_type = recover_doc_title(org_name, cleaned_doc, chunks)
+            if is_repealed_regulation(doc_type):
+                is_repealed = True
             doc_type = normalize_doc_type(org_name, doc_type, article_count)
             doc_type, effective_date = _normalize_edition_doc_type(doc_type, effective_date)
             if doc_type != raw_doc_type:
@@ -1462,6 +1502,9 @@ def build_database(
 
             category = classify_regulation_category(org_name, doc_type)
             legacy_warning = legacy_map.get((org_name, doc_type), "")
+            if is_repealed:
+                repeal_msg = _repealed_warning_text(effective_date)
+                legacy_warning = f"{repeal_msg} / {legacy_warning}" if legacy_warning else repeal_msg
             cur = conn.execute(
                 """
                 INSERT INTO regulations (

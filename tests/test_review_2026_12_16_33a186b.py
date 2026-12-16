@@ -15,14 +15,14 @@ import pytest
 
 from src.db_builder import _normalize_edition_doc_type, normalize_doc_type
 from src.rules_service import (
-    DEFAULT_DB_PATH,
+    get_db_path,
     svc_get_exact_article,
     svc_search_regulations,
 )
 
 
 def _db_path() -> Path:
-    return Path(DEFAULT_DB_PATH)
+    return get_db_path()
 
 
 @pytest.mark.parametrize(

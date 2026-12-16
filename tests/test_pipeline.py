@@ -16,7 +16,8 @@ from src.crawler import (
     extract_date_yyyymmdd,
     normalize_filename,
 )
-from src.db_builder import DB_PATH, build_database
+from src.db_builder import build_database
+from src.rules_service import get_db_path
 from src.mcp_server import (
     compare_provisions,
     create_http_app,
@@ -178,7 +179,7 @@ def test_db_builder_is_latest_tagging(tmp_path: Path) -> None:
 
 
 def test_mcp_tools_against_built_db() -> None:
-    assert DB_PATH.exists(), "db/sports_rules.db가 구축되어 있어야 합니다."
+    assert get_db_path().exists(), "db/sports_rules.db가 구축되어 있어야 합니다."
 
     # 1) 기본 요약 호출: 1,744건 전체 덤프 대신 컴팩트한 단체별 요약 반환
     summary_res = list_available_regulations()
@@ -261,7 +262,7 @@ def test_prompt_injection_sanitization_and_smart_truncation() -> None:
     assert "&lt;/data&gt;" in wrapped
 
     # 실제 DB에서 1,500자 초과 조항/별표를 찾아 full=False 축약 vs full=True 전문 비교
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(get_db_path()))
     conn.row_factory = sqlite3.Row
     long_row = conn.execute(
         """
@@ -363,7 +364,7 @@ def test_exact_article_regression_no_false_doc_match_and_full_cap(tmp_path: Path
     assert fw_res.is_error is False
     assert "## [대한수영연맹] 정관 (" in _text(fw_res)
 
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(get_db_path()))
     fw_cnt = conn.execute("SELECT COUNT(*) FROM articles WHERE article_num GLOB '*[０-９]*'").fetchone()[0]
     longest = conn.execute(
         "SELECT org_name, doc_type, article_num, evidence_id FROM articles WHERE is_latest = 1 ORDER BY LENGTH(content) DESC LIMIT 1"

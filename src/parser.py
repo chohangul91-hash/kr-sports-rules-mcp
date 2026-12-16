@@ -38,7 +38,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-16.2"
+PARSER_VERSION = "2026-12-16.3"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -1318,9 +1318,11 @@ RE_ARTICLE_REF_SUFFIX = re.compile(
     r"\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|및|또는|따라|\s*(?:제?\d+\s*(?:호|목)|각\s*호|및|또는|참조|관련))|"
     r"~|-|,|\.|;|\)|\]|）|】|」|』|>|〉|»|\"|'|’|”)"
 )
-# 공백 뒤에 이어지는 경우: '제12조 이 규정에서...' 같은 무제목 조항 본문은 살리고, 명백한 참조 패턴만 제외 (R02/R01)
+# 공백 뒤에 이어지는 경우: '제12조 이 규정에서...' 같은 무제목 조항 본문은 살리고, 명백한 참조 패턴과 띄어쓴 단독 조사('제53조 의 규정에')를 제외 (R02/R01/R03)
 RE_ARTICLE_SPACED_REF_SUFFIX = re.compile(
     r"^(?:(?:항|호|목)(?![가-힣])|내지\b|및\b|또는\b|참조\b|"
+    r"(?:의(?!\s*\d)|을|를|은|는|과|와|으로|로|에서|에서는|에서도|에게|부터|까지|까지는|까지도|"
+    r"에(?:는|도|만|서|게)?|가(?!\.)|로서|로서의|으로써|로부터)(?=\s+\S|[.,])|"
     r"관련(?:\s*(?:조항|규정|법령|조문)?\s*(?:에|을|를|은|는|참조)|$)|"
     r"제\s*\d+\s*(?:항|호|목)|"
     r"[①-⑳ⓛ]\s*항(?:에|의|을|를|은|는|이|가|과|와|부터|까지|(?![가-힣]))|"
@@ -1336,9 +1338,11 @@ RE_ARTICLE_SPACED_REF_SUFFIX = re.compile(
 RE_TITLE_PARTICLE_SUFFIX = re.compile(
     r"^(?:에|의|를|을|과|와|은|는|로|으로|부터|까지|항|호|목|내지|및|또는|규정|~|-|,|\.|;|\)|\]|）|】|」|』|>|〉|»|\"|'|’|”)"
 )
-# 괄호 제목 뒤 공백을 두고 접속사·항 인용이 이어지는 본문 인용(예: '제31조(징계의 정도 결정) 또는 ...', '제6조(선거인) 제1항에 의한 ...')
+# 괄호 제목 뒤 공백을 두고 접속사·단독 조사·항 인용이 이어지는 본문 인용(예: '제31조(징계의 정도 결정) 또는 ...', '제12조(징계) 의 규정에...')
 RE_TITLE_SPACED_REF_SUFFIX = re.compile(
     r"^(?:(?:또는|및)(?![가-힣])|"
+    r"(?:의(?!\s*\d)|을|를|은|는|과|와|으로|로|에서|에서는|에서도|에게|부터|까지|까지는|까지도|"
+    r"에(?:는|도|만|서|게)?|가(?!\.)|로서|로서의|으로써|로부터)(?=\s+\S|[.,])|"
     r"제\s*\d+\s*(?:항|호|목)(?:에\s*(?:따라|의한|의거|규정)|\s*(?:및|또는|부터|까지))|"
     r"[①-⑳ⓛ]\s*항(?:에|의|을|를|은|는|이|가|과|와|부터|까지|(?![가-힣])))"
 )
@@ -1400,7 +1404,19 @@ def _is_ocr_garbled_toc_line(line: str) -> bool:
     return has_strong_repeat and noise_chars >= 14
 RE_EN_CAPS_RULE = re.compile(r"^(\d{1,2})\.\s+([A-Z][A-Z0-9\s,&/\-()]{2,65})$")
 RE_ADDENDUM_ART_TITLE = re.compile(
-    r"(?:시행|경과|적용|효력|폐지|개정|유효|특례|준용|승계|임기|존속|처분|다른\s*규정|부칙)"
+    r"(?:시행|경과|적용|효력|폐지|개정|유효|특례|준용|승계|임기|존속|처분|다른\s*규정|부\s*칙)"
+)
+RE_ADDENDUM_STRICT_TITLE = re.compile(
+    r"^(?:시행(?:일|시기|일시)?|경과\s*조치|적용\s*례|효력|폐지|다른\s*규정(?:의\s*(?:폐지|개정))?|유효\s*기간|부\s*칙)$"
+)
+RE_ADDENDUM_ENFORCEMENT_BODY = re.compile(
+    r"(?:(?:이|본)\s*(?:규정|정관|규약|규칙|세칙|지침|내규|기준|요강|요령|강령|준칙)[은는]\s*"
+    r"[^\n]{0,120}(?:시행한다|효력을\s*발생한다|적용한다|폐지한다)|"
+    r"시행\s*당시\s*[^\n]{0,80}(?:본다|따른다|적용한다|유지한다|효력을)|"
+    r"종전(?:의)?\s*(?:규정|정관|규약|규칙|세칙|지침|내규|기준)[^\n]{0,80}(?:폐지한다|본다|따른다))"
+)
+RE_ADDENDUM_SPLIT_CHIK = re.compile(
+    r"^칙(?:\s*[<〈\[【(（][^>〉\]】)）\n]{0,50}[>〉\]】)）]?)?$"
 )
 RE_NEW_REG_TITLE_CUE = re.compile(
     r"^(?:별지\s*\d+|제\s*정\s*\d{4}|전부개정\s*\d{4}|.{2,45}(?:규정|세칙|지침|내규|요강|정관|규칙|준칙)(?:\s*[/(（][^)\n]{1,25}[)）]?|\s*/\s*[^\n]{1,25})?)$"
@@ -1409,11 +1425,47 @@ RE_ANNEX_BRACKET = re.compile(r"^[\[【<〈]\s*(별\s*표\s*\d*(?:\s*의\s*\d+)?
 RE_ANNEX_PLAIN = re.compile(r"^(별\s*표\s*\d+(?:\s*의\s*\d+)?)\s*[:：\-]?\s*(.*)$")
 RE_ANNEX_REF_PREFIX = re.compile(r"^(?:과|와|에|을|를|은|는|이|가|의|및|또는|참조\b|제\s*\d+\s*[조항호목])")
 RE_ADDENDUM = re.compile(
-    r"^(?:[\-–—*·=~\s]+)?(?:[<〈\[【「『(（]\s*)?부\s*칙(?:\s*[>〉\]】」』)）])?"
+    r"^(?:[\-–—*·=~\s]+)?(?:(?:제정|개정|일부개정|전부개정|전면개정)\s+)?"
+    r"(?:[<〈\[【「『(（]\s*)?부\s*칙(?:\s*[>〉\]】」』)）])?"
     r"(?:\s*(?:(?P<note>[<〈\[【(（][^>〉\]】)）\n]{0,50}[>〉\]】)）]?)(?P<extra>\s*[<〈\[【(（][^>〉\]】)）\n]{1,65}[>〉\]】)）])?|[\-–—*·=~\s]+))?$"
 )
 RE_ADDENDUM_UNCLOSED_DATE = re.compile(r"^[\s\d.\-/'년월일제개정전부일부전문시행승인공포의결호,]*$")
 RE_ADDENDUM_BAD_NOTE = re.compile(r"(?:별지|서식|한다|하여야|따라|불구하고|비고)")
+RE_KO_ART_NUM_ORD = re.compile(r"^제(\d+)조(?:의(\d+))?$")
+RE_EN_NUM_PREFIX = re.compile(r"^Rule\s+(\d+(?:\.\d+)+)$")
+
+
+def _parse_ko_article_ord(article_num: str) -> tuple[int, int] | None:
+    m = RE_KO_ART_NUM_ORD.match(article_num)
+    if not m:
+        return None
+    return int(m.group(1)), int(m.group(2) or 0)
+
+
+def _parse_en_num_tuple(article_num: str) -> tuple[int, ...] | None:
+    m = RE_EN_NUM_PREFIX.match(article_num)
+    if not m:
+        return None
+    return tuple(int(p) for p in m.group(1).split("."))
+
+
+def _is_header_only_ko_article_line(line: str) -> bool:
+    s = _normalize_line_chars(line).strip()
+    m = RE_ARTICLE.match(s)
+    if not m:
+        return False
+    return not (m.group(6) or "").strip()
+
+
+def _is_addendum_article_header(title: str, line: str, *, strict: bool = False) -> bool:
+    clean_title = re.sub(r"\s+", "", title or "")
+    if strict:
+        if clean_title and RE_ADDENDUM_STRICT_TITLE.match(clean_title):
+            return True
+    else:
+        if title and RE_ADDENDUM_ART_TITLE.search(title):
+            return True
+    return bool(RE_ADDENDUM_ENFORCEMENT_BODY.search(line))
 
 
 def _is_addendum_header(line: str) -> bool:
@@ -1888,6 +1940,11 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
     annex_saw_new_reg_cue = False
     active_en_parent: tuple[str, str] | None = None
     active_en_parent_title = ""
+    seen_ko_body_articles: set[str] = set()
+    cur_ko_ord: tuple[int, int] | None = None
+    active_en_num_tuple: tuple[int, ...] | None = None
+    seen_en_num_majors_in_scope: set[int] = set()
+    seen_en_num_articles_in_scope: set[str] = set()
 
     def flush() -> None:
         nonlocal cur_lines, cur_has_table
@@ -1912,20 +1969,45 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
     if not has_title_pages:
         toc_positions, promoted_rules = _scan_toc_and_promoted_rules(blocks)
 
-    def _peek_next_nonempty_line(cur_bi: int, cur_lines_in_blk: list[str], cur_li: int) -> str:
+    def _peek_next_nonempty_with_table(cur_bi: int, cur_lines_in_blk: list[str], cur_li: int) -> tuple[str, bool]:
         for nxt_raw in cur_lines_in_blk[cur_li + 1:]:
             nxt = _normalize_line_chars(nxt_raw).strip()
             if nxt:
-                return nxt
+                return nxt, False
         for nxt_bi in range(cur_bi + 1, len(blocks)):
             nxt_text, nxt_is_table = blocks[nxt_bi]
             if nxt_is_table:
-                return ""
+                return "", True
             for nxt_raw in nxt_text.split("\n"):
                 nxt = _normalize_line_chars(nxt_raw).strip()
                 if nxt:
-                    return nxt
-        return ""
+                    return nxt, False
+        return "", False
+
+    def _peek_next_substantive_en_line(cur_bi: int, cur_lines_in_blk: list[str], cur_li: int) -> tuple[str, bool]:
+        """PDF 쪽 번호·바닥글(Page X of Y, © ...)을 건너뛰고 다음 실질 줄이나 표를 탐색합니다."""
+        def _is_footer(s: str) -> bool:
+            return bool(
+                re.search(r"(?:^©|\bPage\s+\d+\s+of\s+\d+\b|^\d{1,3}\s*/\s*\d{1,3}$)", s, re.IGNORECASE)
+            )
+
+        for nxt_raw in cur_lines_in_blk[cur_li + 1:]:
+            nxt = _normalize_line_chars(nxt_raw).strip()
+            if nxt and not _is_footer(nxt):
+                return nxt, False
+        for nxt_bi in range(cur_bi + 1, len(blocks)):
+            nxt_text, nxt_is_table = blocks[nxt_bi]
+            if nxt_is_table:
+                return "", True
+            for nxt_raw in nxt_text.split("\n"):
+                nxt = _normalize_line_chars(nxt_raw).strip()
+                if nxt and not _is_footer(nxt):
+                    return nxt, False
+        return "", False
+
+    def _peek_next_nonempty_line(cur_bi: int, cur_lines_in_blk: list[str], cur_li: int) -> str:
+        nxt, _ = _peek_next_nonempty_with_table(cur_bi, cur_lines_in_blk, cur_li)
+        return nxt
 
     for bi, (block_text, is_table) in enumerate(blocks):
         if is_table:
@@ -1949,6 +2031,10 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     addendum_sub_count = 0
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    cur_ko_ord = None
+                    active_en_num_tuple = None
+                    seen_en_num_majors_in_scope.clear()
+                    seen_en_num_articles_in_scope.clear()
                     cur_lines.append(flat_tbl)
                     continue
             cur_lines.append("\n" + block_text + "\n")
@@ -1981,6 +2067,9 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                 current_chapter = line
                 active_en_parent = None
                 active_en_parent_title = ""
+                active_en_num_tuple = None
+                seen_en_num_majors_in_scope.clear()
+                seen_en_num_articles_in_scope.clear()
                 # '제7장 부 칙'·'제10장 부칙' 형태는 부칙 청크로 진입 (R06)
                 if RE_CHAPTER_ADDENDUM.search(line):
                     flush()
@@ -1993,6 +2082,7 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     addendum_sub_count = 0
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    cur_ko_ord = None
                     cur_lines.append(line)
                     continue
                 if in_annex_or_addendum:
@@ -2003,7 +2093,57 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     addendum_sub_count = 0
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    seen_ko_body_articles.clear()
+                    cur_ko_ord = None
                 continue
+
+            # PDF 추출 시 '부' / '칙'이 두 줄로 갈라지거나 '부'가 탈락해 단독 '칙'만 남은 부칙 헤더 복원 (R02)
+            if line == "부" and cur_type != "preamble":
+                nxt_line = _peek_next_nonempty_line(bi, raw_lines_in_blk, li)
+                if nxt_line and RE_ADDENDUM_SPLIT_CHIK.match(nxt_line):
+                    flush()
+                    cur_type = "addendum"
+                    cur_num = "부칙"
+                    cur_title = f"부{nxt_line}"
+                    in_annex_or_addendum = True
+                    addendum_saw_new_reg_cue = False
+                    addendum_saw_first_art = False
+                    addendum_sub_count = 0
+                    annex_sub_mode = False
+                    annex_saw_new_reg_cue = False
+                    cur_ko_ord = None
+                    active_en_num_tuple = None
+                    seen_en_num_majors_in_scope.clear()
+                    seen_en_num_articles_in_scope.clear()
+                    cur_lines.append(line)
+                    continue
+            if RE_ADDENDUM_SPLIT_CHIK.match(line) and cur_type != "preamble":
+                if cur_type == "addendum":
+                    cur_lines.append(line)
+                    continue
+                nxt_line = _peek_next_nonempty_line(bi, raw_lines_in_blk, li)
+                nxt_hdr = _detect_chunk_header(nxt_line) if nxt_line else None
+                if (
+                    nxt_hdr
+                    and nxt_hdr[0] == "article"
+                    and _is_addendum_article_header(nxt_hdr[2], nxt_line, strict=False)
+                ):
+                    flush()
+                    cur_type = "addendum"
+                    cur_num = "부칙"
+                    cur_title = f"부{line}"
+                    in_annex_or_addendum = True
+                    addendum_saw_new_reg_cue = False
+                    addendum_saw_first_art = False
+                    addendum_sub_count = 0
+                    annex_sub_mode = False
+                    annex_saw_new_reg_cue = False
+                    cur_ko_ord = None
+                    active_en_num_tuple = None
+                    seen_en_num_majors_in_scope.clear()
+                    seen_en_num_articles_in_scope.clear()
+                    cur_lines.append(line)
+                    continue
 
             if (bi, li) in toc_positions:
                 cur_lines.append(line)
@@ -2023,6 +2163,54 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     continue
             if header:
                 new_type, new_num, new_title = header
+                # 영문 번호형(N.M Title) 국제규칙 본문 내 이전 조항 참조 목록(예: 4.8 본문 속 3.3~3.15) 오분리 차단 (R05)
+                # 본문 문단이나 표가 뒤따르는 실제 조항(목차 뒤 재등장 1.2.2 / UIPM 1.11.1 등)은 보존하고,
+                # 자체 본문/표 없이 다음 줄이 바로 다른 번호·헤더·종료인 역행 참조 목록만 현재 본문에 흡수
+                is_bare_en_num = bool(
+                    new_type == "article"
+                    and (bi, li) not in promoted_rules
+                    and RE_EN_NUM_HEADING.match(line)
+                )
+                new_en_num_tuple = _parse_en_num_tuple(new_num) if is_bare_en_num else None
+                if new_en_num_tuple is not None and cur_type == "article" and active_en_num_tuple is not None:
+                    is_backward_major = (
+                        new_en_num_tuple[0] < active_en_num_tuple[0]
+                        and new_en_num_tuple[0] in seen_en_num_majors_in_scope
+                    )
+                    is_backward_same_major = (
+                        new_en_num_tuple[0] == active_en_num_tuple[0]
+                        and new_en_num_tuple < active_en_num_tuple
+                        and new_num in seen_en_num_articles_in_scope
+                    )
+                    if is_backward_major or is_backward_same_major:
+                        nxt_en_line, nxt_is_tbl = _peek_next_substantive_en_line(bi, raw_lines_in_blk, li)
+                        nxt_is_heading_or_eof = (not nxt_is_tbl) and (
+                            not nxt_en_line
+                            or bool(RE_EN_NUM_HEADING.match(nxt_en_line))
+                            or bool(re.match(r"^(?:\d{1,3}\.\d{1,3}(?:\.\d{1,3})*|\d{1,2}\.)\s+\S", nxt_en_line))
+                            or bool(RE_CHAPTER.match(nxt_en_line))
+                            or bool(RE_EN_RULE.match(nxt_en_line))
+                            or bool(RE_EN_ARTICLE.match(nxt_en_line))
+                            or bool(RE_EN_SECTION.match(nxt_en_line))
+                        )
+                        prev_is_same_backward_ref = False
+                        if is_backward_major and len(cur_lines) >= 2:
+                            for prev_ln in reversed(cur_lines[1:]):
+                                ps = prev_ln.strip()
+                                if not ps or re.search(
+                                    r"(?:^©|\bPage\s+\d+\s+of\s+\d+\b|^\d{1,3}\s*/\s*\d{1,3}$)",
+                                    ps,
+                                    re.IGNORECASE,
+                                ):
+                                    continue
+                                m_prev = re.match(r"^(\d{1,3})\.\d{1,3}(?:\.\d{1,3})*\s+\S", ps)
+                                if m_prev and int(m_prev.group(1)) == new_en_num_tuple[0]:
+                                    prev_is_same_backward_ref = True
+                                break
+                        if nxt_is_heading_or_eof or prev_is_same_backward_ref:
+                            cur_lines.append(line)
+                            continue
+
                 # 영문/국제연맹 PDF 페이지 반복 머리글 억제 (WorldRugby·WorldAthletics·R&A·WorldParaAthletics·IWWF) (R03)
                 # 동일 최상위 규칙(예: Law 18, TR25, Rule 14, Rule 2, Rule 25) 범위 내에서 하위조항 사이에
                 # 반복 등장하는 동일 번호·동일 제목(또는 빈 제목/쪽번호) 머리글은 새 청크로 나누지 않고 현재 본문에 병합
@@ -2058,23 +2246,41 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     active_en_parent = None
                     active_en_parent_title = ""
 
-                # 인접한 동일 조항 제목 중복 줄(예: '제1조(목적)\n제1조(목적) 이 지침은...', '제4조(기관장의 책무)\n제4조(협회장의 책무)') 병합 (R04)
+                # 인접한 동일 조항 제목 중복 줄 병합: 앞 줄이 실제 제목 전용(본문 없음)일 때만 교체하여 단문 조항 덮어쓰기 방지 (R04/R03)
                 if (
                     new_type == "article"
                     and cur_type == "article"
                     and new_num == cur_num
                     and len(cur_lines) == 1
                     and len(cur_lines[0]) <= 50
+                    and len(line) >= len(cur_lines[0])
                     and not RE_KO_BODY_CUE.search(cur_lines[0])
+                    and _is_header_only_ko_article_line(cur_lines[0])
                 ):
                     cur_lines[0] = line
                     if new_title:
                         cur_title = new_title
                     continue
-                # 부칙 안의 '제1조(시행일)'·'제2조(경과조치)' 및 임직원 범죄 고발 기준만 부칙 하위 조항으로 유지하고,
-                # 합본 내 새 규정 본문 시작은 정상 조항으로 분리
+
+                # 한국어 본문 조항 내부에서 이미 등장한 앞 조항 번호가 무제목 인용문으로 역행 출현하면 본문에 흡수 (R03)
+                new_ko_ord = _parse_ko_article_ord(new_num) if new_type == "article" else None
+                if (
+                    cur_type == "article"
+                    and not in_annex_or_addendum
+                    and cur_ko_ord is not None
+                    and new_ko_ord is not None
+                    and not new_title
+                    and new_ko_ord < cur_ko_ord
+                    and new_num in seen_ko_body_articles
+                    and not _is_addendum_article_header(new_title, line, strict=False)
+                ):
+                    cur_lines.append(line)
+                    continue
+
+                # 부칙 안의 '제1조(시행일)'·'제2조(경과조치)'·무제목 시행 조항 및 임직원 범죄 고발 기준만 부칙 하위 조항으로 유지하고,
+                # 합본 내 새 규정 본문 시작은 정상 조항으로 분리 (R02)
                 if in_annex_or_addendum and cur_type == "addendum" and new_type == "article":
-                    is_std_addendum_art = bool(new_title and RE_ADDENDUM_ART_TITLE.search(new_title))
+                    is_std_addendum_art = _is_addendum_article_header(new_title, line, strict=False)
                     tail_ctx = " ".join(cur_lines[-4:])
                     is_embedded_crime_criteria = (
                         "이 기준은" in line and ("고발" in line or "범죄" in line or "고발" in tail_ctx)
@@ -2094,8 +2300,10 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                             addendum_saw_first_art = True
                         continue
                     in_annex_or_addendum = False
+                    seen_ko_body_articles.clear()
+                    cur_ko_ord = None
                 # 별표 안의 자체 하위 기준·계약서 조항(예: 정관 [별표] 임직원 범죄 고발 기준 제1조~제7조)은 별표에 귀속 (R06)
-                # 합본 문서에서 별표 뒤에 새 규정 제목(RE_NEW_REG_TITLE_CUE)이 등장한 경우는 정상 분리 유지
+                # 별표 직후 부칙 시행 조항(예: [별표1] -> 제1조(시행일))은 본문이 아니라 부칙 청크로 전환 (R02)
                 if in_annex_or_addendum and cur_type == "annex" and new_type == "article":
                     # 별표 직후 줄바꿈으로 떨어져 나온 관련 조문 표기(예: '[별표 1]\n제47조의2\n... (관련)')는 별표 머리로 유지 (R02)
                     if (
@@ -2105,6 +2313,27 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                         and new_num != "제1조"
                         and len(line) <= 15
                     ):
+                        cur_lines.append(line)
+                        continue
+                    if (
+                        not annex_saw_new_reg_cue
+                        and (new_num in ("제1조", "제2조") or new_num in seen_ko_body_articles)
+                        and _is_addendum_article_header(new_title, line, strict=True)
+                    ):
+                        flush()
+                        cur_type = "addendum"
+                        cur_num = "부칙"
+                        cur_title = new_title or "부칙"
+                        in_annex_or_addendum = True
+                        addendum_saw_new_reg_cue = False
+                        addendum_saw_first_art = new_num == "제1조"
+                        addendum_sub_count = 1
+                        annex_sub_mode = False
+                        annex_saw_new_reg_cue = False
+                        cur_ko_ord = None
+                        active_en_num_tuple = None
+                        seen_en_num_majors_in_scope.clear()
+                        seen_en_num_articles_in_scope.clear()
                         cur_lines.append(line)
                         continue
                     annex_head = " ".join(cur_lines[:6])
@@ -2125,9 +2354,39 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                         cur_lines.append(line)
                         annex_sub_mode = True
                         continue
+                    was_new_reg_cue = annex_saw_new_reg_cue
                     in_annex_or_addendum = False
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    if was_new_reg_cue or new_num == "제1조":
+                        seen_ko_body_articles.clear()
+                        cur_ko_ord = None
+
+                # 부칙 헤더가 누락·병합된 채 본문에 이미 등장한 조항 번호(제1조(시행일) 등)가 부칙 시행 조항으로 재등장하면 부칙 청크로 전환 (R02)
+                if (
+                    cur_type == "article"
+                    and not in_annex_or_addendum
+                    and new_type == "article"
+                    and new_num in seen_ko_body_articles
+                    and _is_addendum_article_header(new_title, line, strict=True)
+                ):
+                    flush()
+                    cur_type = "addendum"
+                    cur_num = "부칙"
+                    cur_title = new_title or "부칙"
+                    in_annex_or_addendum = True
+                    addendum_saw_new_reg_cue = False
+                    addendum_saw_first_art = new_num == "제1조"
+                    addendum_sub_count = 1
+                    annex_sub_mode = False
+                    annex_saw_new_reg_cue = False
+                    cur_ko_ord = None
+                    active_en_num_tuple = None
+                    seen_en_num_majors_in_scope.clear()
+                    seen_en_num_articles_in_scope.clear()
+                    cur_lines.append(line)
+                    continue
+
                 flush()
                 cur_type = new_type
                 cur_num = new_num
@@ -2139,6 +2398,10 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     addendum_sub_count = 0
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    cur_ko_ord = None
+                    active_en_num_tuple = None
+                    seen_en_num_majors_in_scope.clear()
+                    seen_en_num_articles_in_scope.clear()
                 else:
                     in_annex_or_addendum = False
                     addendum_saw_new_reg_cue = False
@@ -2146,6 +2409,22 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     addendum_sub_count = 0
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    if new_ko_ord is not None:
+                        seen_ko_body_articles.add(new_num)
+                        cur_ko_ord = new_ko_ord
+                    else:
+                        cur_ko_ord = None
+                    if new_en_num_tuple is not None:
+                        if (
+                            active_en_num_tuple is not None
+                            and new_en_num_tuple[0] == 1
+                            and active_en_num_tuple[0] > 1
+                        ):
+                            seen_en_num_majors_in_scope.clear()
+                            seen_en_num_articles_in_scope.clear()
+                        active_en_num_tuple = new_en_num_tuple
+                        seen_en_num_majors_in_scope.add(new_en_num_tuple[0])
+                        seen_en_num_articles_in_scope.add(new_num)
                 cur_lines.append(line)
             else:
                 if in_annex_or_addendum and len(cur_lines) >= 2:
@@ -2269,7 +2548,28 @@ def parse_single_file(filepath: Path, parsed_json_dir: Path = PARSED_JSON_DIR) -
 
     parsed_json_dir.mkdir(parents=True, exist_ok=True)
     out_path = parsed_json_dir / f"{filepath.stem}.json"
-    out_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 동일 스템(.hwp/.pdf 등) 병행 존재 시 같은 PARSER_VERSION의 더 풍부한 결과를 빈/소수 결과로 덮어쓰지 않음
+    should_write = True
+    if out_path.exists():
+        try:
+            prev = json.loads(out_path.read_text(encoding="utf-8"))
+            if (
+                prev.get("parser_version") == PARSER_VERSION
+                and prev.get("source_file") != filepath.name
+                and (
+                    int(prev.get("article_count", 0)) > article_count
+                    or (
+                        int(prev.get("article_count", 0)) == article_count
+                        and int(prev.get("total_chunks", 0)) > len(chunks)
+                    )
+                )
+            ):
+                should_write = False
+                result = prev
+        except Exception:
+            pass
+    if should_write:
+        out_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     logger.info(
         "파싱 완료: %s -> 조항 %d, 별표 %d, 표 포함 청크 %d (kordoc=%s)",
         filepath.name,

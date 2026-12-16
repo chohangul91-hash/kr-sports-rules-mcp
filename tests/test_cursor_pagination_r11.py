@@ -8,9 +8,9 @@ import re
 import sqlite3
 from pathlib import Path
 
-from src.db_builder import DB_PATH, build_database
+from src.db_builder import build_database
 from src.mcp_server import get_exact_article, list_available_regulations
-from src.rules_service import svc_get_exact_article, svc_list_available_regulations
+from src.rules_service import get_db_path, svc_get_exact_article, svc_list_available_regulations
 
 
 def _text(res) -> str:
@@ -36,7 +36,7 @@ def _expected_page_sizes(total: int, page_size: int) -> list[int]:
 
 def test_r11_ksoc_list_pagination_dynamic() -> None:
     """대한체육회 최신 규정을 DB 실제 건수 기준으로 limit=50 + cursor로 빠짐없이 이어 읽어야 한다."""
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(get_db_path()))
     total = conn.execute(
         "SELECT COUNT(*) FROM regulations WHERE org_name='대한체육회' AND is_latest=1"
     ).fetchone()[0]
@@ -72,7 +72,7 @@ def test_r11_ksoc_list_pagination_count_delta(tmp_path: Path) -> None:
         db_copy = sub / "rules.db"
         import shutil
 
-        shutil.copy2(DB_PATH, db_copy)
+        shutil.copy2(get_db_path(), db_copy)
         conn = sqlite3.connect(str(db_copy))
         base_cnt = conn.execute(
             "SELECT COUNT(*) FROM regulations WHERE org_name='대한체육회' AND is_latest=1"
@@ -119,7 +119,7 @@ def test_r11_ksoc_list_pagination_count_delta(tmp_path: Path) -> None:
 
 def test_r11_taekwondo_article16_full_reconstruction_via_cursor() -> None:
     """대한태권도협회 격파경기규칙 제16조(87,785자)를 cursor로 끝까지 이어 읽어 원문 100% 복원해야 한다."""
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(get_db_path()))
     row = conn.execute(
         "SELECT evidence_id, content FROM articles "
         "WHERE org_name='대한태권도협회' AND doc_type='격파경기규칙' AND article_num='제16조' AND is_latest=1 LIMIT 1"

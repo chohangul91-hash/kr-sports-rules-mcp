@@ -1073,11 +1073,27 @@ def _expand_ko_to_en_query(query: str) -> str | None:
     return " ".join(ascii_tokens + matched_en)
 
 
+def _lookup_org_alias_target(raw_org: str | None) -> str | None:
+    if not raw_org:
+        return None
+    key = re.sub(r"\s+", "", raw_org.strip()).lower()
+    return ORG_ALIASES.get(key)
+
+
+def _is_repealed_warning(warning: str | None) -> bool:
+    return bool(warning and "폐지된 규정" in warning)
+
+
 def _unavailable_org_error(raw_org: str | None) -> ServiceResult | None:
     if not raw_org:
         return None
     key = re.sub(r"\s+", "", raw_org.strip()).lower()
     hit = UNAVAILABLE_ORG_HINTS.get(key)
+    if not hit:
+        alias_target = ORG_ALIASES.get(key)
+        if alias_target:
+            alias_key = re.sub(r"\s+", "", alias_target).lower()
+            hit = UNAVAILABLE_ORG_HINTS.get(alias_key)
     if not hit:
         return None
     return _error_result("NOT_FOUND", hit[0], hit[1])
@@ -1204,6 +1220,19 @@ def _resolve_exact_org(
     ).fetchone()
     if exact_row:
         return "exact", exact_row["org_name"]
+
+    # 등록된 별칭이 가리키는 정식 단체가 DB에 미수록인 경우, 부분일치(LIKE)로
+    # 다른 단체(예: 국제연맹)를 오응답하지 않도록 즉시 not_found로 차단 (R01)
+    if alias_target:
+        merged_suggestions = list(
+            dict.fromkeys(
+                [
+                    *_suggest_orgs(conn, cleaned, limit=3),
+                    *_suggest_orgs(conn, alias_target, limit=3),
+                ]
+            )
+        )[:3]
+        return "not_found", merged_suggestions
 
     for expanded_reg in _expand_regional_member_candidates(key):
         reg_row = conn.execute(
@@ -1494,15 +1523,20 @@ def svc_list_available_regulations(
                 if unavail:
                     return unavail
                 suggestions = list(org_resolved)
+                alias_target = _lookup_org_alias_target(org_name)
+                if alias_target:
+                    msg = f"요청한 '{org_name}'({alias_target})의 규정은 현재 DB에 수록되어 있지 않습니다."
+                else:
+                    msg = f"조건에 일치하는 규정이 없습니다 (단체: {org_name}, 키워드: {keyword or '없음'}, 분류: {category or '전체'})."
                 if suggestions:
                     return _error_result(
                         "NOT_FOUND",
-                        f"조건에 일치하는 규정이 없습니다 (단체: {org_name}, 키워드: {keyword or '없음'}, 분류: {category or '전체'}).",
-                        f"list_available_regulations(org_name={_q(suggestions[0])}) (유사 단체: {', '.join(suggestions)})",
+                        msg,
+                        f"list_available_regulations(org_name={_q(suggestions[0])}) (관련 수록 단체: {', '.join(suggestions)})",
                     )
                 return _error_result(
                     "NOT_FOUND",
-                    f"조건에 일치하는 규정이 없습니다 (단체: {org_name}, 키워드: {keyword or '없음'}, 분류: {category or '전체'}).",
+                    msg,
                     "list_available_regulations() 로 등록된 단체 목록을 먼저 확인하세요.",
                 )
             canonical_org = str(org_resolved)
@@ -1605,7 +1639,7 @@ def svc_list_available_regulations(
                 latest_tag = "[시행 예정]"
                 warn_suffix = f" — 주의: {_future_warning_text(r['effective_date'], has_cur)}"
             elif legacy_warn:
-                latest_tag = "[구버전 주의]"
+                latest_tag = "[폐지]" if _is_repealed_warning(legacy_warn) else "[구버전 주의]"
                 warn_suffix = f" — 주의: {legacy_warn}"
             else:
                 eff_latest = _is_reg_latest(r["is_latest"], int(r["id"]), latest_overrides)
@@ -1737,15 +1771,21 @@ def svc_search_regulations(
                 if unavail:
                     return unavail
                 suggestions = list(org_resolved)
+                alias_target = _lookup_org_alias_target(org_name)
+                msg = (
+                    f"요청한 '{org_name}'({alias_target})의 규정은 현재 DB에 수록되어 있지 않습니다."
+                    if alias_target
+                    else f"단체 '{org_name}'에 해당하는 규정이 DB에 없습니다."
+                )
                 if suggestions:
                     return _error_result(
                         "NOT_FOUND",
-                        f"단체 '{org_name}'에 해당하는 규정이 DB에 없습니다.",
-                        f"search_regulations(query={_q(effective_query)}, org_name={_q(suggestions[0])}) (유사 단체: {', '.join(suggestions)})",
+                        msg,
+                        f"search_regulations(query={_q(effective_query)}, org_name={_q(suggestions[0])}) (관련 수록 단체: {', '.join(suggestions)})",
                     )
                 return _error_result(
                     "NOT_FOUND",
-                    f"단체 '{org_name}'에 해당하는 규정이 DB에 없습니다.",
+                    msg,
                     "list_available_regulations() 로 등록된 단체명을 확인하세요.",
                 )
             resolved_org = str(org_resolved)
@@ -1846,7 +1886,8 @@ def svc_search_regulations(
         elif "regulation_id" in r.keys() and int(r["regulation_id"]) in superseded_notes:
             warn_lines.append(f"[구버전] {superseded_notes[int(r['regulation_id'])]}")
         if legacy_warn:
-            warn_lines.append(f"[구버전 주의] {legacy_warn}")
+            warn_tag = "[폐지]" if _is_repealed_warning(legacy_warn) else "[구버전 주의]"
+            warn_lines.append(f"{warn_tag} {legacy_warn}")
         warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
         blocks.append(
             f"### {idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
@@ -2038,7 +2079,8 @@ def _format_exact_article_rows(
         elif "regulation_id" in r.keys() and int(r["regulation_id"]) in snotes:
             warn_lines.append(f"[구버전] {snotes[int(r['regulation_id'])]}")
         if legacy_warn:
-            warn_lines.append(f"[구버전 주의] {legacy_warn}")
+            warn_tag = "[폐지]" if _is_repealed_warning(legacy_warn) else "[구버전 주의]"
+            warn_lines.append(f"{warn_tag} {legacy_warn}")
         warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
         child_note = ""
         row_children = chints.get(int(r["id"])) if "id" in r.keys() else None
@@ -2138,7 +2180,7 @@ def _format_ambiguous_candidates(
         if is_future:
             edition_tag = "[시행 예정]"
         elif legacy_warn:
-            edition_tag = "[구버전 주의]"
+            edition_tag = "[폐지]" if _is_repealed_warning(legacy_warn) else "[구버전 주의]"
         elif eff_latest:
             edition_tag = "[최신]"
             if preferred_row is None:
@@ -2470,12 +2512,18 @@ def svc_get_exact_article(
             if unavail:
                 return unavail
             suggestions = list(org_resolved)
+            alias_target = _lookup_org_alias_target(org_clean)
+            msg = (
+                f"요청한 '{org_clean}'({alias_target})의 규정은 현재 DB에 수록되어 있지 않습니다."
+                if alias_target
+                else f"단체 '{org_clean}'을(를) 찾을 수 없습니다."
+            )
             hint = (
-                f"list_available_regulations(org_name={_q(suggestions[0])}) (유사 단체: {', '.join(suggestions)})"
+                f"list_available_regulations(org_name={_q(suggestions[0])}) (관련 수록 단체: {', '.join(suggestions)})"
                 if suggestions
                 else "list_available_regulations() 로 등록된 단체명을 확인하세요."
             )
-            return _error_result("NOT_FOUND", f"단체 '{org_clean}'을(를) 찾을 수 없습니다.", hint)
+            return _error_result("NOT_FOUND", msg, hint)
 
         matched_orgs = [str(org_resolved)]
         org_ph = "?"
@@ -2698,10 +2746,14 @@ def svc_compare_provisions(
 
             if status == "not_found":
                 suggestions = list(resolved)
+                alias_target = _lookup_org_alias_target(org_input)
                 missing_entries.append(org_input)
                 sections.append(f"## {org_input}")
-                sugg_note = f" (유사 단체: {', '.join(suggestions)})" if suggestions else ""
-                sections.append(f"- [NOT_FOUND] 단체 '{org_input}'을(를) DB에서 찾을 수 없습니다{sugg_note}.\n")
+                sugg_note = f" (관련 수록 단체: {', '.join(suggestions)})" if suggestions else ""
+                if alias_target:
+                    sections.append(f"- [NOT_FOUND] 요청한 '{org_input}'({alias_target})의 규정은 현재 DB에 수록되어 있지 않습니다{sugg_note}.\n")
+                else:
+                    sections.append(f"- [NOT_FOUND] 단체 '{org_input}'을(를) DB에서 찾을 수 없습니다{sugg_note}.\n")
                 continue
 
             canonical_org = str(resolved)
@@ -2771,7 +2823,8 @@ def svc_compare_provisions(
                         lat_date = _latest_edition_date(conn, r["org_name"], r["doc_type"], latest_overrides)
                         warn_lines.append(f"[구버전] {_superseded_warning_text(r['effective_date'], lat_date)}")
                 if legacy_warn:
-                    warn_lines.append(f"[구버전 주의] {legacy_warn}")
+                    warn_tag = "[폐지]" if _is_repealed_warning(legacy_warn) else "[구버전 주의]"
+                    warn_lines.append(f"{warn_tag} {legacy_warn}")
                 warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
                 sections.append(
                     f"### [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"

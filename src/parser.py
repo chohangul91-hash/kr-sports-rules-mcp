@@ -38,7 +38,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-15.1"
+PARSER_VERSION = "2026-12-16.1"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -277,6 +277,11 @@ def _extract_table_from_hwpx_elem(tbl_elem: ET.Element) -> tuple[str, bool]:
     return rows_to_markdown_table(matrix), True
 
 
+_RE_BODY_ARTICLE_LINE = re.compile(
+    r"(?m)^\s*(?:제\s*\d+\s*조(?:\s*의\s*\d+)?\s*[(\[<]|(?:Article|Rule|Law)\s+\d+)"
+)
+
+
 def _is_single_column_layout_table(tbl_elem: ET.Element) -> bool:
     """모든 행이 1열(단일 셀)인 외곽 레이아웃/테두리 표인지 판별합니다."""
     tr_elems = [c for c in tbl_elem if _local_tag(c.tag) == "tr"]
@@ -289,11 +294,42 @@ def _is_single_column_layout_table(tbl_elem: ET.Element) -> bool:
     return True
 
 
+def _is_hwpx_layout_container_table(tbl_elem: ET.Element) -> bool:
+    """본문 조항 전체를 단일 병합 셀 안에 감싸는 외곽 레이아웃 컨테이너 표인지 판별합니다.
+
+    1열 외곽 표뿐 아니라, 상단 헤더 행은 2열 이상(예: '전부개정 | 2024년 02월 06일')이지만
+    본문 행은 단일 병합 셀에 다수의 조항이 들어있는 규정 서식 표도 컨테이너로 판정합니다.
+    """
+    if _is_single_column_layout_table(tbl_elem):
+        return True
+    tr_elems = [c for c in tbl_elem if _local_tag(c.tag) == "tr"]
+    row_texts: list[list[str]] = []
+    total_chars = 0
+    for tr in tr_elems:
+        tcs = [tc for tc in tr if _local_tag(tc.tag) == "tc"]
+        texts = [_extract_text_from_cell(tc) for tc in tcs]
+        row_texts.append(texts)
+        total_chars += sum(len(t) for t in texts)
+    if total_chars == 0:
+        return True
+    for texts in row_texts:
+        if len(texts) == 1:
+            cell_txt = texts[0]
+            if (
+                len(cell_txt) >= 400
+                and (len(cell_txt) / total_chars) >= 0.70
+                and len(_RE_BODY_ARTICLE_LINE.findall(cell_txt)) >= 2
+            ):
+                return True
+    return False
+
+
 def _walk_hwpx_paragraph(p_elem: ET.Element, blocks: list[tuple[str, bool]]) -> None:
     """문단(<hp:p>) 내부의 텍스트와 내장 표(<hp:tbl>)를 순서대로 추출합니다.
 
-    1열짜리 외곽 레이아웃 표는 본문/중첩 표를 감싸는 컨테이너이므로
-    셀 내부의 <hp:p>를 재귀적으로 펼쳐 조항 및 중첩 표를 온전히 보존합니다.
+    외곽 레이아웃/컨테이너 표는 본문과 중첩 표를 감싸는 서식 틀이므로
+    단일 셀 행은 <hp:p>를 재귀적으로 펼쳐 조항과 중첩 표를 보존하고,
+    다열 헤더 행(개정일 등)은 일반 텍스트 행으로 평탄화합니다.
     """
     buf: list[str] = []
     deleting = [False]
@@ -308,18 +344,22 @@ def _walk_hwpx_paragraph(p_elem: ET.Element, blocks: list[tuple[str, bool]]) -> 
         lt = _local_tag(node.tag)
         if lt == "tbl":
             flush_buf()
-            if _is_single_column_layout_table(node):
+            if _is_hwpx_layout_container_table(node):
                 for tr in node:
                     if _local_tag(tr.tag) != "tr":
                         continue
-                    for tc in tr:
-                        if _local_tag(tc.tag) != "tc":
-                            continue
-                        for sub in tc:
+                    tcs = [tc for tc in tr if _local_tag(tc.tag) == "tc"]
+                    if len(tcs) == 1:
+                        for sub in tcs[0]:
                             if _local_tag(sub.tag) == "subList":
                                 for sub_p in sub:
                                     if _local_tag(sub_p.tag) == "p":
                                         _walk_hwpx_paragraph(sub_p, blocks)
+                    else:
+                        parts = [_extract_text_from_cell(tc).strip() for tc in tcs]
+                        joined = " ".join(p for p in parts if p)
+                        if joined:
+                            blocks.append((joined, False))
             else:
                 tbl_text, is_tbl = _extract_table_from_hwpx_elem(node)
                 if tbl_text:
@@ -949,6 +989,55 @@ def _flatten_header_banner_table(clean_rows: list[list[str]]) -> str | None:
     return None
 
 
+def _bbox_contains(
+    outer: tuple[float, float, float, float],
+    inner: tuple[float, float, float, float],
+    tol: float = 2.0,
+) -> bool:
+    """outer bbox가 inner bbox를 면적상 엄격히 감싸는지 판별합니다."""
+    ox0, otop, ox1, obot = outer
+    ix0, itop, ix1, ibot = inner
+    outer_area = max(0.0, ox1 - ox0) * max(0.0, obot - otop)
+    inner_area = max(0.0, ix1 - ix0) * max(0.0, ibot - itop)
+    if outer_area <= inner_area + 1.0:
+        return False
+    return (
+        ox0 - tol <= ix0
+        and otop - tol <= itop
+        and ox1 + tol >= ix1
+        and obot + tol >= ibot
+    )
+
+
+def _is_pdf_layout_container_table(
+    bbox: tuple[float, float, float, float],
+    clean_rows: list[list[str]],
+    all_bboxes: list[tuple[float, float, float, float]],
+) -> bool:
+    """PDF 페이지 테두리·1열 박스·본문 포괄 컨테이너 표인지 판별합니다."""
+    non_empty_rows = [r for r in clean_rows if any(c.strip() for c in r)]
+    if not non_empty_rows:
+        return True
+    if any(other != bbox and _bbox_contains(bbox, other) for other in all_bboxes):
+        return True
+    max_cols = max(len(r) for r in non_empty_rows)
+    if max_cols <= 1:
+        return True
+    total_chars = sum(len(c) for r in non_empty_rows for c in r if c.strip())
+    if total_chars >= 400:
+        for r in non_empty_rows:
+            non_empty_cells = [c for c in r if c.strip()]
+            if len(non_empty_cells) == 1:
+                cell_txt = non_empty_cells[0]
+                if (
+                    len(cell_txt) >= 400
+                    and (len(cell_txt) / total_chars) >= 0.70
+                    and len(_RE_BODY_ARTICLE_LINE.findall(cell_txt)) >= 2
+                ):
+                    return True
+    return False
+
+
 def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
     """PDF 파일에서 표와 일반 텍스트를 시각적 (y, x) 읽기 순서대로 추출합니다."""
     # 스캔 이미지 PDF 또는 본문 이미지·윤곽선 PDF는 db/ocr_cache(SHA-256 매칭) 우선 사용 (CI/Linux 호환)
@@ -983,7 +1072,8 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                     tables = page.find_tables() or []
                 except Exception:
                     tables = []
-                table_bboxes = [t.bbox for t in tables]
+                all_table_bboxes = [t.bbox for t in tables]
+                table_bboxes: list[tuple[float, float, float, float]] = []
 
                 for tbl in tables:
                     try:
@@ -991,15 +1081,18 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
                     except Exception:
                         continue
                     clean_rows = [[_normalize_line_chars((c or "").strip()) for c in row] for row in raw_rows]
+                    if _is_pdf_layout_container_table(tbl.bbox, clean_rows, all_table_bboxes):
+                        # 외곽 테두리/1열 컨테이너 표는 table_bboxes에서도 제외하여
+                        # 내부 일반 텍스트는 extract_words로, 중첩된 실제 표는 마크다운 표로 추출
+                        continue
                     banner = _flatten_header_banner_table(clean_rows)
                     if banner:
+                        table_bboxes.append(tbl.bbox)
                         table_items.append((tbl.bbox[1], tbl.bbox[0], tbl.bbox[2], banner, False))
-                    elif len(clean_rows) == 1 and len(clean_rows[0]) == 1:
-                        if clean_rows[0][0]:
-                            table_items.append((tbl.bbox[1], tbl.bbox[0], tbl.bbox[2], clean_rows[0][0], False))
                     else:
                         md = rows_to_markdown_table(clean_rows)
                         if md:
+                            table_bboxes.append(tbl.bbox)
                             table_items.append((tbl.bbox[1], tbl.bbox[0], tbl.bbox[2], md, True))
 
                 def not_inside_tables(obj: dict[str, Any]) -> bool:
@@ -1223,7 +1316,7 @@ RE_ARTICLE_REF_SUFFIX = re.compile(
     r"[A-Za-z](?:\s*,\s*[A-Za-z])*\s*항|"
     r"\d+\s*[~～\-]\s*\d+\s*(?:항|호|목)|"
     r"\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|및|또는|따라|\s*(?:제?\d+\s*(?:호|목)|각\s*호|및|또는|참조|관련))|"
-    r"~|-|,|\.)"
+    r"~|-|,|\.|;|\)|\]|）|】|」|』|>|〉|»|\"|'|’|”)"
 )
 # 공백 뒤에 이어지는 경우: '제12조 이 규정에서...' 같은 무제목 조항 본문은 살리고, 명백한 참조 패턴만 제외 (R02)
 RE_ARTICLE_SPACED_REF_SUFFIX = re.compile(
@@ -1233,11 +1326,11 @@ RE_ARTICLE_SPACED_REF_SUFFIX = re.compile(
     r"[A-Za-z](?:\s*,\s*[A-Za-z])*\s*항|"
     r"\d+\s*[~～\-]\s*\d+\s*(?:항|호|목)|"
     r"\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|및|또는|따라|\s*(?:제?\d+\s*(?:호|목)|각\s*호|및|또는|참조|관련))|"
-    r"~|-|,|\.)"
+    r"~|-|,|\.|;|\)|\]|）|】|」|』|>|〉|»|\"|'|’|”)"
 )
-# 괄호 제목 직후 공백 없이 한국어 조사가 이어지면 본문 인용(예: '제31조(지정)에 따라', '제245조(공연음란)의 죄')
+# 괄호 제목 직후 공백 없이 한국어 조사/닫힘 괄호가 이어지면 본문 인용(예: '제31조(지정)에 따라', '제34조(지정)」에 따라')
 RE_TITLE_PARTICLE_SUFFIX = re.compile(
-    r"^(?:에|의|를|을|과|와|은|는|로|으로|부터|까지|항|호|목|내지|및|또는|규정|~|-|,|\.)"
+    r"^(?:에|의|를|을|과|와|은|는|로|으로|부터|까지|항|호|목|내지|및|또는|규정|~|-|,|\.|;|\)|\]|）|】|」|』|>|〉|»|\"|'|’|”)"
 )
 RE_TOC_LINE = re.compile(r"(?:(?:\.\s*){3,}\s*\d+|(?:…{2,}|·{3,})\.?\s*\d*)\s*$")
 RE_TOC_LEADER_PREFIX = re.compile(r"^(?:…{3,}|·{4,}|\.{4,})(?:\s*(?:[tom]\.\d+|\d+))?\s*$")
@@ -1321,7 +1414,7 @@ RE_EN_HEADER_KEY = re.compile(
     r"^(?:(Law|Rule|Article|Section)\s+|(TR|CR|SW|OW|DV|AS|WP|GR|BL|FR)\s*)(\d+)([.:]\d+)*$"
 )
 RE_WA_RULE = re.compile(r"^((?:TR|CR|SW|OW|DV|AS|WP|GR|BL|FR)\s*\d+(?:\.\d+)*|D\s+\d+(?:\.\d+)*)\b\s*[:.\-–]?\s*(.*)$")
-RE_FIE_RULE = re.compile(r"^([tom]\.\d+(?:\.\d+)*)\b\s*[:.\-–]?\s*(.*)$")
+RE_FIE_RULE = re.compile(r"^([tom]\.\d+(?:\.\d+)*)(?![A-Za-z0-9./)\],;\-–])(?:\s*[:–]\s*|\s+|$)(.*)$")
 RE_FIE_RANGE_ONLY = re.compile(r"^[tom]\.\d+(?:\.\d+)*\s*[–\-]\s*\d+\s*$")
 RE_EN_NUM_HEADING = re.compile(r"^(\d+(?:\.\d+)+)\s+([A-Z][A-Za-z0-9\s,&/\-()]{2,70})$")
 RE_EN_REF_BODY = re.compile(
@@ -1332,6 +1425,19 @@ RE_EN_REF_BODY = re.compile(
     r"defines\b|describes\b|explains\b|governs\b|means\b|refers\b|specifies\b|contains\b|"
     r"covers\b|deals\b|establishes\b|includes\b|lists\b|outlines\b|prohibits\b|regulates\b|relates\b)"
 )
+
+
+def _is_en_ref_title(title: str, *, reject_lowercase: bool = False) -> bool:
+    """영문 조항 헤더 뒤 꼬리가 본문 인용·닫힘 괄호 단편인지 판별합니다."""
+    if not title:
+        return False
+    if RE_EN_REF_BODY.match(title) or RE_EN_PROSE_TITLE.match(title):
+        return True
+    if title.count(")") > title.count("(") or title.count("]") > title.count("["):
+        return True
+    if reject_lowercase and title[0].islower():
+        return True
+    return False
 RE_KO_RULE = re.compile(r"^(규칙\s*[A-Z]?\s*\.?\s*\d+(?:\.\d+)?)\s*(?:\(([^)]+)\)|[:.\-–]?\s*(.*))$")
 RE_NUM_PAREN_TITLE = re.compile(r"^(\d+\s*\.\s*\d+)\s*\(([^)]{1,30})\)\s*$")
 RE_KO_BODY_CUE = re.compile(r"(?:한다\.|하여야|할\s*수\s*있다|말한다|따른다|정한다|①|②|1\.|다만,)")
@@ -1453,13 +1559,15 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
         if re.match(r"^(?:TR|CR)\s+\d+", num):
             num = num.replace(" ", "")
         title = m_wa.group(2).strip()
-        if not RE_EN_REF_BODY.match(title):
+        if not _is_en_ref_title(title):
             return ("article", num, title[:80])
 
     if not RE_FIE_RANGE_ONLY.match(s):
         m_fie = RE_FIE_RULE.match(s)
         if m_fie and len(s) <= 180:
-            return ("article", m_fie.group(1), m_fie.group(2).strip()[:60])
+            fie_title = m_fie.group(2).strip()
+            if not _is_en_ref_title(fie_title, reject_lowercase=True):
+                return ("article", m_fie.group(1), fie_title[:60])
 
     m_en_num = RE_EN_NUM_HEADING.match(s)
     if m_en_num and not s.endswith("."):

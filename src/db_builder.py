@@ -81,11 +81,33 @@ NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOO
 RE_BROKEN_TITLE = re.compile(
     r"^(?:PDF|HWPX?|DOCX?|FILE|DOCUMENT|DOWNLOAD|ATTACHMENT|한글\s*File|한글\s*다운|"
     r"파일|첨부|첨부파일|다운로드|문서|해당문서|원문|본문|자료|게시물)(?:\s*\d+)?$"
-    r"|^(?:.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$",
+    r"|^(?:.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$"
+    r"|^\d{4}년\s*\d{1,2}월\s*\d{1,2}일$"
+    r"|^\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}\.?$"
+    r"|^(?:\d+(?:-\d+)?\.)?\s*\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}\.?\s*"
+    r"(?:문체부|대한체육회|체육회|시체육회|도체육회|이사회|총회)?\s*"
+    r"(?:승인|개정|제정|시행|공포|전문|현행)$"
+    r"|^[a-z]{1,10}[_\-]?(?:rule|doc|reg|file|board|bbs)[_\-]?\d+$",
     re.IGNORECASE,
 )
 RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
-RE_TITLE_SUFFIX = re.compile(r"(?:규정|규약|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|별지목록)$")
+RE_TITLE_SUFFIX = re.compile(r"(?:규정|규약|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|기준|준칙|별지목록)$")
+RE_CORP_PREFIX = re.compile(r"^(?:\(\s*[사재]\s*\)|사단법인|재단법인)\s*")
+RE_AGENDA_PREFIX = re.compile(
+    r"^\s*[\[\(（<【]?(?:심의\s*사항|보고\s*사항|의결\s*사항|심의\s*안건|의결\s*안건|보고\s*안건|회의\s*안건|안건|의안)(?:\s*\d+)?[\]\)）>】]?"
+)
+_BRACKET_PAIRS: tuple[tuple[str, str], ...] = (
+    ("(", ")"),
+    ("（", "）"),
+    ("[", "]"),
+    ("［", "］"),
+    ("<", ">"),
+    ("〈", "〉"),
+    ("『", "』"),
+    ("「", "」"),
+    ("【", "】"),
+)
+_SUB_REG_DISAMBIG_KEYWORDS = ("소프트볼", "별칙", "출장정지", "강화훈련", "상임심판", "여비", "복무", "심판운영")
 RE_TRAILING_EXT = re.compile(r"\.(?:hwpx?|pdf|docx?)$", re.IGNORECASE)
 RE_CTRL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 RE_PUA_CHARS = re.compile(r"[\uE000-\uF8FF\U000F0000-\U000FFFFD]")
@@ -319,21 +341,55 @@ def _extract_title_qualifiers(title: str) -> list[str]:
     return quals
 
 
+def _has_unbalanced_brackets(text: str) -> bool:
+    """괄호/꺾쇠/낫표 쌍의 균형이 깨져 있는지 판별합니다."""
+    for open_ch, close_ch in _BRACKET_PAIRS:
+        depth = 0
+        for ch in text:
+            if ch == open_ch:
+                depth += 1
+            elif ch == close_ch:
+                depth -= 1
+                if depth < 0:
+                    return True
+        if depth != 0:
+            return True
+    return False
+
+
+def _strip_matching_outer_brackets(text: str) -> str:
+    """양끝에 대칭으로 감싼 외곽 괄호만 안전하게 벗겨냅니다."""
+    s = text.strip()
+    changed = True
+    while changed and len(s) >= 2:
+        changed = False
+        for open_ch, close_ch in _BRACKET_PAIRS:
+            if s.startswith(open_ch) and s.endswith(close_ch):
+                inner = s[1:-1].strip()
+                if not _has_unbalanced_brackets(inner):
+                    s = inner
+                    changed = True
+                    break
+    return s
+
+
 def _clean_reg_title_candidate(raw: str, org_name: str) -> str:
     """원본 파일명이나 본문 첫 줄에서 정규화된 규정명 후보를 추출합니다."""
     s = unicodedata.normalize("NFC", raw or "").strip()
-    if not s:
+    if not s or RE_AGENDA_PREFIX.match(s):
         return ""
     s = re.sub(r"\.(?:pdf|hwpx?|docx?|html?)$", "", s, flags=re.IGNORECASE)
     s = re.sub(r"^\d+(?:-\d+)?\.\s*[-_]?", "", s)
-    s = re.sub(r"^(?:사단법인|재단법인)\s*", "", s)
+    s = RE_CORP_PREFIX.sub("", s)
     s = re.sub(r"^(?:별칙|벌칙)\.\s*", "별칙_", s)
     # 말미 날짜·버전·현행 표시 제거
     s = re.sub(r"[\s_\-]*(?:VER\.?\s*[\d.]+|현행|제정|개정|전면개정|전부개정).*$", "", s, flags=re.IGNORECASE)
     s = re.sub(r"[\s_\-]*\(?20\d{2}[.\-/]?\d{1,2}[.\-/]?\d{1,2}\)?.*$", "", s)
     s = re.sub(r"[\s_\-]*\d{6,8}.*$", "", s)
     compact = re.sub(r"[\s\-_]+", "", s)
-    compact = compact.strip("『』「」[]<> ")
+    compact = _strip_matching_outer_brackets(compact)
+    if _has_unbalanced_brackets(compact):
+        return ""
     if compact.startswith(org_name) and len(compact) > len(org_name) + 1:
         compact = compact[len(org_name):]
     compact = re.sub(r"^별칙", "별칙_", compact)
@@ -352,6 +408,8 @@ def _extract_preamble_reg_title(first_content: str, org_name: str) -> str:
     ]
     for line in lines[:5]:
         if RE_DATE_ONLY_LINE.match(line) or line.startswith("|") or "---|" in line:
+            continue
+        if RE_AGENDA_PREFIX.match(line):
             continue
         if line.startswith(("제정", "개정", "전면개정", "전부개정", "목 차", "목차", "제1장", "제 1장", "제1조")):
             break
@@ -459,7 +517,7 @@ def _disambiguate_colliding_doc_types(
                 [org_name],
             ).fetchall()
         }
-        for r_id, sf, _, _, _ in rows:
+        for r_id, sf, _, _, first_content in rows:
             cand = cand_by_id.get(r_id)
             if not cand:
                 continue
@@ -469,7 +527,11 @@ def _disambiguate_colliding_doc_types(
                 continue
             # 예: '제107회전국체육대회(일반부·18세이하부)운영규정'처럼 shared_doc_type 핵심을 그대로 포함하면서
             # 소프트볼 등 이질 키워드가 아닌 경우 주 규정으로 유지
-            if shared_key in cand_key and not any(k in cand for k in ("소프트볼", "별칙", "출장정지", "강화훈련", "상임심판", "여비", "복무", "심판운영")):
+            if shared_key in cand_key and not any(k in cand for k in _SUB_REG_DISAMBIG_KEYWORDS):
+                continue
+            # 본문 상단(첫 5줄)에 이미 그룹 대표 규정명이 명시되어 있으면 동일 규정의 판본으로 유지
+            head_key = _subject_key(" ".join((first_content or "").splitlines()[:5]))
+            if len(shared_key) >= 4 and shared_key in head_key and not any(k in cand for k in _SUB_REG_DISAMBIG_KEYWORDS):
                 continue
             new_doc = cand
             if new_doc in existing_docs and new_doc != shared_doc_type:
@@ -509,19 +571,35 @@ def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]
 
     if first.get("chunk_type") == "preamble":
         candidates: list[str] = []
-        for line in lines[:5]:
-            if RE_DATE_ONLY_LINE.match(line) or line.startswith("|") or "---|" in line:
+        for line in lines[:6]:
+            if "---|" in line:
                 continue
-            if line.startswith(("제정", "개정", "목 차", "목차", "(명칭개정")):
+            if line.startswith("|") and line.endswith("|"):
+                raw_cells = [c.strip() for c in line.strip("|").split("|")]
+                if (
+                    len(raw_cells) == 1
+                    and raw_cells[0]
+                    and "<br>" not in raw_cells[0].lower()
+                    and not re.fullmatch(r"[-:\s]+", raw_cells[0])
+                ):
+                    line = raw_cells[0]
+                else:
+                    continue
+            elif line.startswith("|"):
+                continue
+            if RE_DATE_ONLY_LINE.match(line) or RE_AGENDA_PREFIX.match(line):
+                continue
+            if line.startswith(("제정", "개정", "전면개정", "전부개정", "목 차", "목차", "(명칭개정")):
                 break
             compact = re.sub(r"\s+", "", line)
-            compact = re.sub(r"^(?:사단법인|재단법인)?", "", compact)
-            compact = compact.strip("『』「」[]() ")
-            if not compact or compact == org_name:
+            compact = RE_CORP_PREFIX.sub("", compact)
+            compact = _strip_matching_outer_brackets(compact)
+            if not compact or compact == org_name or _has_unbalanced_brackets(compact):
                 continue
             if compact.startswith(org_name) and len(compact) > len(org_name):
                 compact = compact[len(org_name):]
-            candidates.append(compact)
+            if not candidates or candidates[-1] != compact:
+                candidates.append(compact)
             if RE_TITLE_SUFFIX.search(compact):
                 break
         if candidates:
@@ -828,6 +906,9 @@ def recover_doc_meta(
 
 
 RE_EDITION_CYCLE_PREFIX = re.compile(r"^((?:19|20)\d{2})((?:19|20)\d{2})(?=[가-힣A-Za-z])")
+RE_EDITION_CATALOG_PREFIX = re.compile(
+    r"^(?!19\d\d\b|20\d\d\b)\d{1,5}(?:-\d{1,3})?[._\-]\s*(?=[가-힣]{2}|[A-Za-z]{3}|제\d{1,3}차)"
+)
 RE_EDITION_ORDINAL_PREFIX = re.compile(r"^제\d{1,3}차_?(?=[가-힣A-Za-z])")
 RE_EDITION_ORDINAL_SUFFIX = re.compile(r"(?<=(?:정관|규정|규칙|지침|세칙|내규|요강|규약))_?제?\d{1,3}차$")
 RE_EDITION_REV_SUFFIX = re.compile(
@@ -855,7 +936,7 @@ RE_EDITION_TRAILING_META_AFTER_SUFFIX = re.compile(
 
 
 def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str, str]:
-    """규정명 앞뒤에 붙은 판본·차수·개정본·개정안·날짜·괄호 이력 표기와 선두 연도 주기를 정규화합니다."""
+    """규정명 앞뒤에 붙은 판본·차수·분류번호·개정본·개정안·날짜·괄호 이력 표기와 선두 연도 주기를 정규화합니다."""
     dt = unicodedata.normalize("NFC", doc_type or "").strip()
     eff = effective_date
     if not dt:
@@ -869,6 +950,11 @@ def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str
     m_charter = RE_EDITION_AMEND_CHARTER.match(dt)
     if m_charter:
         dt = m_charter.group(1)
+
+    # 규정집 편제/분류번호 접두사 제거 (예: '111.기금관리규정' -> '기금관리규정', '160-생활체육위원회규정' -> '생활체육위원회규정')
+    stripped_catalog = RE_EDITION_CATALOG_PREFIX.sub("", dt).strip(" _-")
+    if stripped_catalog and len(stripped_catalog) >= 2 and not stripped_catalog.isdigit():
+        dt = stripped_catalog
 
     stripped_ord_prefix = RE_EDITION_ORDINAL_PREFIX.sub("", dt).strip(" _-")
     if stripped_ord_prefix and len(stripped_ord_prefix) >= 2:

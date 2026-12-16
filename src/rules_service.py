@@ -52,6 +52,10 @@ MULTI_RETURN_MAX_CHARS = 6000
 
 _FULLWIDTH_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
 _FALSE_JEONGGWAN_RE = re.compile(r"(?<![검조공지산인판확측행])정관(?!리)")
+# 단체 홈페이지·문서목록 분류번호 접두어(예: '111.기금관리규정', '1210.인사규정') 폴백 정규화용
+_CATALOG_DOC_PREFIX_RE = re.compile(
+    r"^(?!19\d\d\b|20\d\d\b)\d{1,5}(?:-\d{1,3})?[._\-]\s*(?=[가-힣]{2}|[A-Za-z]{3}|제\d{1,3}차)"
+)
 
 # 서버 전용 다음 호출 안내 접두어 (외부 데이터에서는 무력화함)
 HINT_PREFIX = ">>> 다음:"
@@ -1010,19 +1014,28 @@ def _normalize_doc_raw(doc_type: str) -> str:
     return re.sub(r"\s+", "", doc_type.strip())
 
 
+def _strip_catalog_doc_prefix(cleaned: str) -> str:
+    stripped = _CATALOG_DOC_PREFIX_RE.sub("", cleaned, count=1).strip()
+    return stripped if len(stripped) >= 2 else cleaned
+
+
 def _resolve_doc_alias(doc_type: str) -> str:
-    cleaned = _normalize_doc_raw(doc_type)
+    cleaned = _strip_catalog_doc_prefix(_normalize_doc_raw(doc_type))
     return DOC_ALIASES.get(cleaned, cleaned)
 
 
 def _resolve_doc_alias_candidates(doc_type: str) -> list[str]:
-    """원본 규정명에 대응하는 별칭 후보 목록(원본 제외, 중복 제거)을 반환합니다."""
+    """원본 규정명에 대응하는 별칭·분류번호 제거 후보 목록(원본 제외, 중복 제거)을 반환합니다."""
     cleaned = _normalize_doc_raw(doc_type)
+    stripped = _strip_catalog_doc_prefix(cleaned)
     raw_cands: list[str] = []
-    if cleaned in DOC_ALIAS_CANDIDATES:
-        raw_cands.extend(DOC_ALIAS_CANDIDATES[cleaned])
-    elif cleaned in DOC_ALIASES:
-        raw_cands.append(DOC_ALIASES[cleaned])
+    if stripped != cleaned:
+        raw_cands.append(stripped)
+    for base in (cleaned, stripped):
+        if base in DOC_ALIAS_CANDIDATES:
+            raw_cands.extend(DOC_ALIAS_CANDIDATES[base])
+        elif base in DOC_ALIASES:
+            raw_cands.append(DOC_ALIASES[base])
     out: list[str] = []
     for c in raw_cands:
         if c and c != cleaned and c not in out:

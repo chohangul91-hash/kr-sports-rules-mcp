@@ -80,7 +80,7 @@ NON_REG_ALWAYS_KW = ("신구조문대비표", "대조표")
 NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회", "경기일정", "검색영역열기"})
 RE_BROKEN_TITLE = re.compile(
     r"^(?:PDF|HWPX?|DOCX?|FILE|DOCUMENT|DOWNLOAD|ATTACHMENT|한글\s*File|한글\s*다운|"
-    r"파일|첨부|첨부파일|다운로드|문서|해당문서|원문|본문|자료|게시물)(?:\s*\d+)?$"
+    r"파일|첨부|첨부파일|다운로드|문서|해당문서|원문|본문|자료|게시물|미상규정)(?:\s*\d+)?$"
     r"|^(?:.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$"
     r"|^\d{4}년\s*\d{1,2}월\s*\d{1,2}일$"
     r"|^\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}\.?$"
@@ -90,6 +90,7 @@ RE_BROKEN_TITLE = re.compile(
     r"|^[a-z]{1,10}[_\-]?(?:rule|doc|reg|file|board|bbs)[_\-]?\d+$",
     re.IGNORECASE,
 )
+RE_TRUNCATED_PARTICLE_TITLE = re.compile(r"(?:의|및|와|과|에|을|를)$")
 RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
 RE_TITLE_SUFFIX = re.compile(r"(?:규정|규약|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|기준|준칙|별지목록)$")
 RE_CORP_PREFIX = re.compile(r"^(?:\(\s*[사재]\s*\)|사단법인|재단법인)\s*")
@@ -155,6 +156,7 @@ def sanitize_chunk_text(text: str) -> str:
 
 RE_UI_TRAILING_LABEL = re.compile(
     r"(?:자세히\s*보기|바로\s*보기|미리\s*보기|원문\s*보기|다운로드|파일다운"
+    r"|[\s_]*H?인기글"
     r"|[\s_]*[\(\[［]?\s*(?:HWPX?|PDF|DOCX?|XLSX?)\s*\d+(?:\.\d+)?\s*[KMGT]?B\s*[\)\]］]?)+$",
     re.IGNORECASE,
 )
@@ -373,6 +375,19 @@ def _strip_matching_outer_brackets(text: str) -> str:
     return s
 
 
+def _strip_org_prefix_safely(compact: str, org_name: str) -> str:
+    """단체명 접두어를 제거하되 '체육회관'·'협회장' 같은 합성어 어중 절단을 방지합니다 (R04)."""
+    if not org_name or not compact.startswith(org_name) or len(compact) <= len(org_name):
+        return compact
+    rest = compact[len(org_name):]
+    if org_name.endswith("체육회") and rest.startswith("관"):
+        return "체육회" + rest
+    for tail in ("체육회", "협회", "연맹"):
+        if org_name.endswith(tail) and rest.startswith(("장배", "장기", "관", "원")):
+            return tail + rest
+    return rest
+
+
 def _clean_reg_title_candidate(raw: str, org_name: str) -> str:
     """원본 파일명이나 본문 첫 줄에서 정규화된 규정명 후보를 추출합니다."""
     s = unicodedata.normalize("NFC", raw or "").strip()
@@ -382,8 +397,9 @@ def _clean_reg_title_candidate(raw: str, org_name: str) -> str:
     s = re.sub(r"^\d+(?:-\d+)?\.\s*[-_]?", "", s)
     s = RE_CORP_PREFIX.sub("", s)
     s = re.sub(r"^(?:별칙|벌칙)\.\s*", "별칙_", s)
-    # 말미 날짜·버전·현행 표시 제거
+    # 말미 날짜·버전·현행 표시 제거 (괄호 내부 공백 포함 날짜 '2017. 7. 17' 지원)
     s = re.sub(r"[\s_\-]*(?:VER\.?\s*[\d.]+|현행|제정|개정|전면개정|전부개정).*$", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"[\s_\-]*\(?\s*20\d{2}\s*[.\-/]\s*\d{1,2}\s*[.\-/]\s*\d{1,2}\.?\s*\)?.*$", "", s)
     s = re.sub(r"[\s_\-]*\(?20\d{2}[.\-/]?\d{1,2}[.\-/]?\d{1,2}\)?.*$", "", s)
     s = re.sub(r"[\s_\-]*\d{6,8}.*$", "", s)
     compact = re.sub(r"[\s\-_]+", "", s)
@@ -391,9 +407,9 @@ def _clean_reg_title_candidate(raw: str, org_name: str) -> str:
     if _has_unbalanced_brackets(compact):
         return ""
     if compact.startswith(org_name) and len(compact) > len(org_name) + 1:
-        compact = compact[len(org_name):]
+        compact = _strip_org_prefix_safely(compact, org_name)
     compact = re.sub(r"^별칙", "별칙_", compact)
-    compact = compact.strip("_")
+    compact = compact.strip("_·․•･.,;:-")
     return compact
 
 
@@ -416,7 +432,7 @@ def _extract_preamble_reg_title(first_content: str, org_name: str) -> str:
         cand = _clean_reg_title_candidate(line, org_name)
         if not cand or cand == org_name:
             continue
-        if RE_TITLE_SUFFIX.search(cand) and 3 <= len(cand) <= 45:
+        if RE_TITLE_SUFFIX.search(cand) and (3 <= len(cand) <= 45 or cand in {"정관", "규약"}):
             return cand
     return ""
 
@@ -451,6 +467,9 @@ def _disambiguate_colliding_doc_types(
     renamed_count = 0
 
     for org_name, shared_doc_type in groups:
+        # 초대형 합본 규정집('규정집')은 normalize_doc_type이 의도적으로 통합한 판본군이므로 재분리 제외 (R02)
+        if shared_doc_type == "규정집":
+            continue
         rows = conn.execute(
             """
             SELECT r.id, r.source_file, r.effective_date, r.article_count,
@@ -461,6 +480,8 @@ def _disambiguate_colliding_doc_types(
             """,
             [org_name, shared_doc_type],
         ).fetchall()
+        if rows and all((r[3] or 0) >= 300 for r in rows):
+            continue
 
         # 1) 게시글 제목의 괄호 구분자(종목/부별: 노르딕복합, 초등부저학년 등)가 2종 이상 다르면 괄호 구분자 부여
         qual_by_id: dict[int, str] = {}
@@ -557,12 +578,27 @@ def _collapse_shadow_repeats(text: str) -> str:
 
 
 def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]) -> str:
-    """'PDF' 또는 'admin_...'처럼 파일명이 깨진 실제 규정의 제목을 본문에서 복원합니다."""
-    if not RE_BROKEN_TITLE.match(doc_type.strip()) or not chunks:
+    """'PDF'·'미상규정'·단체명 동일 제목·어중 절단('관...')·조사 절단처럼 깨진 규정 제목을 본문에서 복원합니다 (R04)."""
+    dt = unicodedata.normalize("NFC", doc_type or "").strip()
+    if not chunks or not dt:
         return doc_type
 
     first = chunks[0]
     first_content = first.get("content", "") or ""
+    compact_dt = re.sub(r"\s+", "", dt)
+    compact_org = re.sub(r"\s+", "", unicodedata.normalize("NFC", org_name or ""))
+    is_broken = bool(RE_BROKEN_TITLE.match(dt))
+    is_eq_org = bool(compact_org and compact_dt == compact_org)
+    is_trunc_particle = bool(RE_TRUNCATED_PARTICLE_TITLE.search(compact_dt))
+    head_compact = re.sub(r"\s+", "", "".join(first_content.splitlines()[:3]))
+    is_orphan_hall = (
+        compact_org.endswith("체육회")
+        and compact_dt.startswith("관")
+        and (f"{compact_org}관" in head_compact or "체육회관" in head_compact)
+    )
+    if not (is_broken or is_eq_org or is_trunc_particle or is_orphan_hall):
+        return doc_type
+
     lines = [
         _collapse_shadow_repeats(line.strip())
         for line in first_content.splitlines()
@@ -594,10 +630,10 @@ def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]
             compact = re.sub(r"\s+", "", line)
             compact = RE_CORP_PREFIX.sub("", compact)
             compact = _strip_matching_outer_brackets(compact)
+            compact = compact.strip("_·․•･.,;:-")
             if not compact or compact == org_name or _has_unbalanced_brackets(compact):
                 continue
-            if compact.startswith(org_name) and len(compact) > len(org_name):
-                compact = compact[len(org_name):]
+            compact = _strip_org_prefix_safely(compact, org_name)
             if not candidates or candidates[-1] != compact:
                 candidates.append(compact)
             if RE_TITLE_SUFFIX.search(compact):
@@ -608,7 +644,7 @@ def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]
                 if (len(candidates) >= 2 and not RE_TITLE_SUFFIX.search(candidates[0]))
                 else candidates[0]
             )
-            if 2 <= len(merged) <= 45:
+            if 2 <= len(merged) <= 45 and (not is_trunc_particle or bool(RE_TITLE_SUFFIX.search(merged))):
                 return merged
 
     head_text = " ".join(
@@ -1011,12 +1047,16 @@ def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str
     return dt, eff
 
 
-def _merge_edition_year_prefixed_docs(conn: sqlite3.Connection) -> int:
-    """같은 단체에 표준 기본 규정명이 이미 있을 때 선두 연도·구명칭 정관·구두점 변형 판본을 하나로 통합합니다 (R01)."""
-    rows = conn.execute("SELECT id, org_name, doc_type FROM regulations").fetchall()
+def _merge_edition_year_prefixed_docs(
+    conn: sqlite3.Connection,
+    state_meta: dict[str, dict[str, str]] | None = None,
+) -> int:
+    """같은 단체에 표준 기본 규정명이 이미 있을 때 선두 연도·구명칭 정관·구두점 변형 판본을 하나로 통합합니다 (R01/R02)."""
+    rows = conn.execute("SELECT id, org_name, doc_type, source_file FROM regulations").fetchall()
     existing_by_org: dict[str, set[str]] = {}
-    for _, org_name, doc_type in rows:
+    for _, org_name, doc_type, _ in rows:
         existing_by_org.setdefault(org_name, set()).add(doc_type)
+    meta_map = state_meta or {}
 
     def _org_sport_stem(org: str) -> str:
         s = re.sub(r"^(?:사단법인|재단법인)?(?:대한장애인|대한|한국|대한민국)", "", org)
@@ -1024,7 +1064,7 @@ def _merge_edition_year_prefixed_docs(conn: sqlite3.Connection) -> int:
         return s.strip()
 
     merged = 0
-    for r_id, org_name, doc_type in rows:
+    for r_id, org_name, doc_type, source_file in rows:
         org_docs = existing_by_org.get(org_name, set())
         target_doc: str | None = None
 
@@ -1044,10 +1084,28 @@ def _merge_edition_year_prefixed_docs(conn: sqlite3.Connection) -> int:
                     target_doc = "정관"
 
         # 3) 구두점/접미사('규정')만 다른 동일 규정명 ('K3.K4리그' -> 'K3K4리그규정')
+        # 단, 접미사 '규정' 추정 병합 전에 전문·원본 파일명에서 별도 독립 규정명(예: 모범선수단상 규정)이 확인되면 흡수 금지 (R02)
         if target_doc is None:
             compact = re.sub(r"[\s._\-·]+", "", doc_type)
             for cand in (compact, f"{compact}규정"):
                 if cand != doc_type and cand in org_docs:
+                    if cand == f"{compact}규정":
+                        first_row = conn.execute(
+                            "SELECT content FROM articles WHERE regulation_id = ? ORDER BY id ASC LIMIT 1",
+                            [r_id],
+                        ).fetchone()
+                        first_content = first_row[0] if first_row else ""
+                        rec = meta_map.get(source_file or "", {})
+                        pre_title = _extract_preamble_reg_title(first_content, org_name)
+                        orig_title = _clean_reg_title_candidate(rec.get("original_filename", ""), org_name)
+                        real_title = pre_title or (
+                            orig_title if (orig_title and RE_TITLE_SUFFIX.search(orig_title)) else ""
+                        )
+                        if real_title and _subject_key(real_title) != _subject_key(cand):
+                            if real_title != doc_type and real_title not in org_docs:
+                                target_doc = real_title
+                                org_docs.add(real_title)
+                            break
                     target_doc = cand
                     break
 
@@ -1486,7 +1544,7 @@ def build_database(
             logger.info("충돌 규정명 분리 완료: %d건", disambiguated_regs)
 
         # 선두 연도 판본(예: '2024가맹기구규약준수국제표준')을 동일 단체 기본 규정명으로 통합
-        merged_year_docs = _merge_edition_year_prefixed_docs(conn)
+        merged_year_docs = _merge_edition_year_prefixed_docs(conn, state_meta=state_meta)
         if merged_year_docs:
             logger.info("연도 접두 판본 규정 통합 완료: %d건", merged_year_docs)
 

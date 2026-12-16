@@ -38,7 +38,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-16.1"
+PARSER_VERSION = "2026-12-16.2"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -1318,11 +1318,15 @@ RE_ARTICLE_REF_SUFFIX = re.compile(
     r"\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|및|또는|따라|\s*(?:제?\d+\s*(?:호|목)|각\s*호|및|또는|참조|관련))|"
     r"~|-|,|\.|;|\)|\]|）|】|」|』|>|〉|»|\"|'|’|”)"
 )
-# 공백 뒤에 이어지는 경우: '제12조 이 규정에서...' 같은 무제목 조항 본문은 살리고, 명백한 참조 패턴만 제외 (R02)
+# 공백 뒤에 이어지는 경우: '제12조 이 규정에서...' 같은 무제목 조항 본문은 살리고, 명백한 참조 패턴만 제외 (R02/R01)
 RE_ARTICLE_SPACED_REF_SUFFIX = re.compile(
     r"^(?:(?:항|호|목)(?![가-힣])|내지\b|및\b|또는\b|참조\b|"
     r"관련(?:\s*(?:조항|규정|법령|조문)?\s*(?:에|을|를|은|는|참조)|$)|"
     r"제\s*\d+\s*(?:항|호|목)|"
+    r"[①-⑳ⓛ]\s*항(?:에|의|을|를|은|는|이|가|과|와|부터|까지|(?![가-힣]))|"
+    r"규정(?:에\s*(?:따라|의거|의하)|에서\s*정하)|"
+    r"중\s*[“\"「『'‘]|"
+    r"에\s*(?:따라|의거|의하|근거|관한|대한)|"
     r"[A-Za-z](?:\s*,\s*[A-Za-z])*\s*항|"
     r"\d+\s*[~～\-]\s*\d+\s*(?:항|호|목)|"
     r"\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|및|또는|따라|\s*(?:제?\d+\s*(?:호|목)|각\s*호|및|또는|참조|관련))|"
@@ -1331,6 +1335,22 @@ RE_ARTICLE_SPACED_REF_SUFFIX = re.compile(
 # 괄호 제목 직후 공백 없이 한국어 조사/닫힘 괄호가 이어지면 본문 인용(예: '제31조(지정)에 따라', '제34조(지정)」에 따라')
 RE_TITLE_PARTICLE_SUFFIX = re.compile(
     r"^(?:에|의|를|을|과|와|은|는|로|으로|부터|까지|항|호|목|내지|및|또는|규정|~|-|,|\.|;|\)|\]|）|】|」|』|>|〉|»|\"|'|’|”)"
+)
+# 괄호 제목 뒤 공백을 두고 접속사·항 인용이 이어지는 본문 인용(예: '제31조(징계의 정도 결정) 또는 ...', '제6조(선거인) 제1항에 의한 ...')
+RE_TITLE_SPACED_REF_SUFFIX = re.compile(
+    r"^(?:(?:또는|및)(?![가-힣])|"
+    r"제\s*\d+\s*(?:항|호|목)(?:에\s*(?:따라|의한|의거|규정)|\s*(?:및|또는|부터|까지))|"
+    r"[①-⑳ⓛ]\s*항(?:에|의|을|를|은|는|이|가|과|와|부터|까지|(?![가-힣])))"
+)
+# 단독 조항번호 줄('제37조') 직후 다음 줄이 조사·항 인용으로 이어지면 본문 인용의 줄바꿈(R01)
+RE_BARE_KO_ARTICLE_NUM = re.compile(r"^제\s*\d+\s*조(?:\s*의\s*\d+)?$")
+RE_NEXTLINE_ARTICLE_REF_CONT = re.compile(
+    r"^(?:(?:에|의|를|을|과|와|은|는|로|으로|부터|까지)(?:따라|의거|의하|근거|관한|대한|\s|$)|"
+    r"(?:또는|및|내지)(?![가-힣])|"
+    r"제\s*\d+\s*(?:항|호|목)(?:에|의|을|를|은|는|이|가|과|와|부터|까지|\s*(?:및|또는|규정|에\s*따라|에\s*의))|"
+    r"[①-⑳ⓛ]\s*항(?:에|의|을|를|은|는|이|가|과|와|부터|까지|(?![가-힣]))|"
+    r"규정(?:에\s*(?:따라|의거|의하)|에서\s*정하)|"
+    r"중\s*[“\"「『'‘])"
 )
 RE_TOC_LINE = re.compile(r"(?:(?:\.\s*){3,}\s*\d+|(?:…{2,}|·{3,})\.?\s*\d*)\s*$")
 RE_TOC_LEADER_PREFIX = re.compile(r"^(?:…{3,}|·{4,}|\.{4,})(?:\s*(?:[tom]\.\d+|\d+))?\s*$")
@@ -1388,7 +1408,35 @@ RE_NEW_REG_TITLE_CUE = re.compile(
 RE_ANNEX_BRACKET = re.compile(r"^[\[【<〈]\s*(별\s*표\s*\d*(?:\s*의\s*\d+)?)\s*[\]】>〉]\s*(.*)$")
 RE_ANNEX_PLAIN = re.compile(r"^(별\s*표\s*\d+(?:\s*의\s*\d+)?)\s*[:：\-]?\s*(.*)$")
 RE_ANNEX_REF_PREFIX = re.compile(r"^(?:과|와|에|을|를|은|는|이|가|의|및|또는|참조\b|제\s*\d+\s*[조항호목])")
-RE_ADDENDUM = re.compile(r"^부\s*칙(?:\s*[<(（].*[>)）])?$")
+RE_ADDENDUM = re.compile(
+    r"^(?:[\-–—*·=~\s]+)?(?:[<〈\[【「『(（]\s*)?부\s*칙(?:\s*[>〉\]】」』)）])?"
+    r"(?:\s*(?:(?P<note>[<〈\[【(（][^>〉\]】)）\n]{0,50}[>〉\]】)）]?)(?P<extra>\s*[<〈\[【(（][^>〉\]】)）\n]{1,65}[>〉\]】)）])?|[\-–—*·=~\s]+))?$"
+)
+RE_ADDENDUM_UNCLOSED_DATE = re.compile(r"^[\s\d.\-/'년월일제개정전부일부전문시행승인공포의결호,]*$")
+RE_ADDENDUM_BAD_NOTE = re.compile(r"(?:별지|서식|한다|하여야|따라|불구하고|비고)")
+
+
+def _is_addendum_header(line: str) -> bool:
+    """대괄호·전각 꺾쇠·하이픈 장식·PDF 줄바꿈 미완결 괄호·개정태그 동반 부칙 헤더를 판별합니다 (R03)."""
+    s = _normalize_line_chars(line).strip()
+    if not s or len(s) > 105:
+        return False
+    m = RE_ADDENDUM.match(s)
+    if not m:
+        return False
+    note = m.group("note") or ""
+    extra = m.group("extra") or ""
+    if note:
+        if RE_ADDENDUM_BAD_NOTE.search(note):
+            return False
+        # 여는 괄호로 시작했는데 닫힘 기호가 없는 줄바꿈 단편('부 칙(', '부칙(2017.')은 날짜/개정 문구만 허용
+        if note[-1] not in ">〉]】)）":
+            inner = note[1:].strip()
+            if len(inner) > 30 or not RE_ADDENDUM_UNCLOSED_DATE.match(inner):
+                return False
+    if extra and RE_ADDENDUM_BAD_NOTE.search(extra):
+        return False
+    return True
 
 # 국제연맹(IF) 및 종목별 경기규칙 전용 헤더 정규식
 # 공백이 섞인 하위번호('Article 18 .1 .1') 지원 및 문장 끝 단독 참조('Rule 28.', 'Article 13.') 차단 (R03)
@@ -1482,7 +1530,7 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
             return ("annex", f"[{num}]", title)
 
     # 2. 부칙
-    if RE_ADDENDUM.match(s):
+    if _is_addendum_header(s):
         return ("addendum", "부칙", s)
 
     # 3. 제O조 / 제O조의O (괄호·대괄호·콜론·무괄호 제목 모두 지원)
@@ -1494,8 +1542,16 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
         raw_rest = m_art.group(6) or ""
         rest = raw_rest.strip()
         if title:
-            if has_delimited_title and raw_rest and not raw_rest[0].isspace():
-                if RE_TITLE_PARTICLE_SUFFIX.match(raw_rest):
+            if has_delimited_title and raw_rest:
+                if not raw_rest[0].isspace():
+                    if RE_TITLE_PARTICLE_SUFFIX.match(raw_rest):
+                        return None
+                elif (
+                    title.count("(") == title.count(")")
+                    and title.count("[") == title.count("]")
+                    and title.count("（") == title.count("）")
+                    and RE_TITLE_SPACED_REF_SUFFIX.match(rest)
+                ):
                     return None
             return ("article", raw_num, title)
         after_num = s[len(m_art.group(1)):]
@@ -1856,8 +1912,45 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
     if not has_title_pages:
         toc_positions, promoted_rules = _scan_toc_and_promoted_rules(blocks)
 
+    def _peek_next_nonempty_line(cur_bi: int, cur_lines_in_blk: list[str], cur_li: int) -> str:
+        for nxt_raw in cur_lines_in_blk[cur_li + 1:]:
+            nxt = _normalize_line_chars(nxt_raw).strip()
+            if nxt:
+                return nxt
+        for nxt_bi in range(cur_bi + 1, len(blocks)):
+            nxt_text, nxt_is_table = blocks[nxt_bi]
+            if nxt_is_table:
+                return ""
+            for nxt_raw in nxt_text.split("\n"):
+                nxt = _normalize_line_chars(nxt_raw).strip()
+                if nxt:
+                    return nxt
+        return ""
+
     for bi, (block_text, is_table) in enumerate(blocks):
         if is_table:
+            # 단일 행 표에 부칙 헤더만 들어 있는 경우('| 부칙 <제2016-11호, 2016.3.18 | > |') 부칙 청크로 전환 (R03)
+            tbl_data_lines = [
+                ln.strip()
+                for ln in block_text.splitlines()
+                if ln.strip() and not re.fullmatch(r"[|\s:\-]+", ln.strip())
+            ]
+            if len(tbl_data_lines) == 1:
+                flat_tbl = re.sub(r"\s+", " ", tbl_data_lines[0].replace("|", " ")).strip()
+                flat_tbl = re.sub(r"\s+([>〉\]】)）\.])", r"\1", flat_tbl)
+                if _is_addendum_header(flat_tbl):
+                    flush()
+                    cur_type = "addendum"
+                    cur_num = "부칙"
+                    cur_title = flat_tbl
+                    in_annex_or_addendum = True
+                    addendum_saw_new_reg_cue = False
+                    addendum_saw_first_art = False
+                    addendum_sub_count = 0
+                    annex_sub_mode = False
+                    annex_saw_new_reg_cue = False
+                    cur_lines.append(flat_tbl)
+                    continue
             cur_lines.append("\n" + block_text + "\n")
             cur_has_table = True
             continue
@@ -1878,7 +1971,8 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
             continue
 
         # 일반 텍스트 블록은 줄 단위로 검사
-        for li, raw_line in enumerate(block_text.split("\n")):
+        raw_lines_in_blk = block_text.split("\n")
+        for li, raw_line in enumerate(raw_lines_in_blk):
             line = _normalize_line_chars(raw_line).strip()
             if not line:
                 continue
@@ -1916,6 +2010,17 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                 continue
 
             header = promoted_rules.get((bi, li)) or _detect_chunk_header(line)
+            if (
+                header
+                and header[0] == "article"
+                and not header[2]
+                and cur_type != "preamble"
+                and RE_BARE_KO_ARTICLE_NUM.fullmatch(line)
+            ):
+                nxt_line = _peek_next_nonempty_line(bi, raw_lines_in_blk, li)
+                if nxt_line and RE_NEXTLINE_ARTICLE_REF_CONT.match(nxt_line):
+                    cur_lines.append(line)
+                    continue
             if header:
                 new_type, new_num, new_title = header
                 # 영문/국제연맹 PDF 페이지 반복 머리글 억제 (WorldRugby·WorldAthletics·R&A·WorldParaAthletics·IWWF) (R03)

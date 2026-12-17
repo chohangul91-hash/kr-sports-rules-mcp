@@ -71,7 +71,7 @@ jobs:
           PY
 
       - name: Run crawl -> parse -> DB rebuild pipeline
-        run: python run_all.py
+        run: python run_all.py --skip-gz
 
       - name: Verify DB did not shrink unexpectedly
         run: |
@@ -130,22 +130,19 @@ jobs:
               env_f.write(f"NEW_CHUNKS_COUNT={chunks}\n")
           PY
 
+      - name: Run DB structural & regression diff audit
+        run: |
+          python scripts/check_db_diff.py --db db/sports_rules.db --fail-on-issues
+          python scripts/check_db_diff.py --old "$FALLBACK_DB_PATH" --new db/sports_rules.db --warn-only --json-out /tmp/db_diff_report.json
+
       - name: Compress and verify SQLite DB for GitHub Releases distribution
         run: |
           python - <<'PY'
-          import gzip, hashlib, shutil, tempfile
-          from pathlib import Path
-          from src.mcp_server import _decompress_and_validate_sqlite
+          import json
+          from run_all import sync_compressed_db
 
-          db_path = Path("db/sports_rules.db")
-          gz_path = Path("db/sports_rules.db.gz")
-          with open(db_path, "rb") as src, gzip.open(gz_path, "wb", compresslevel=6) as dst:
-              shutil.copyfileobj(src, dst)
-          sha = hashlib.sha256(gz_path.read_bytes()).hexdigest()
-          Path("db/sports_rules.db.gz.sha256").write_text(f"{sha}  db/sports_rules.db.gz\n", encoding="utf-8")
-          with tempfile.TemporaryDirectory() as td:
-              _decompress_and_validate_sqlite(gz_path, Path(td) / "verify.db", expected_sha256=sha)
-          print(f"Verified sports_rules.db.gz ({gz_path.stat().st_size:,} bytes, sha256={sha})")
+          info = sync_compressed_db()
+          print("Verified compressed DB:", json.dumps(info, ensure_ascii=False))
           PY
 
       - name: Run code gate and automated tests

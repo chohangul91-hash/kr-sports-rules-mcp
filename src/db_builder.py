@@ -447,8 +447,19 @@ def _clean_reg_title_candidate(raw: str, org_name: str) -> str:
     return compact
 
 
+_RE_TITLE_RENAME_TAG = re.compile(
+    r"^[\[<〈(（]\s*(?:규정명|명칭|제명)\s*(?:변경|개정)"
+)
+_RE_TOC_BULLET_LINE = re.compile(r"^[○●◎◦▪▫■□•‣▸◆▶]")
+
+
 def _extract_preamble_reg_title(first_content: str, org_name: str) -> str:
-    """규정 첫 청크(전문) 상단에서 실제 규정 제목을 추출합니다."""
+    """규정 첫 청크(전문) 상단에서 실제 규정 제목을 추출합니다.
+
+    - '[규정명 변경 ...]' 태그가 직후에 붙은 개정 명칭을 구 명칭보다 우선합니다 (R03).
+    - 합본/규정집 표지 분류명 뒤에 2줄 이상 목차 불릿('○...')이 이어지면 목차 블록을 건너뛰고
+      실제 본문 제목을 추출합니다 (R05).
+    """
     if not first_content:
         return ""
     lines = [
@@ -456,22 +467,54 @@ def _extract_preamble_reg_title(first_content: str, org_name: str) -> str:
         for ln in first_content.splitlines()
         if ln.strip() and re.search(r"[가-힣A-Za-z]", ln)
     ]
-    for line in lines[:5]:
+
+    first_cand = ""
+    i = 0
+    scan_limit = min(len(lines), 30)
+    while i < scan_limit:
+        line = lines[i]
         if RE_DATE_ONLY_LINE.match(line) or line.startswith("|") or "---|" in line:
+            i += 1
             continue
-        if RE_AGENDA_PREFIX.match(line):
+        if RE_AGENDA_PREFIX.match(line) or _RE_TITLE_RENAME_TAG.match(line):
+            i += 1
             continue
         if line.startswith(("제정", "개정", "전면개정", "전부개정", "목 차", "목차", "제1장", "제 1장", "제1조")):
             break
+        if _RE_TOC_BULLET_LINE.match(line):
+            i += 1
+            continue
         cand = _clean_reg_title_candidate(line, org_name)
         if not cand or cand == org_name:
+            i += 1
             continue
         if RE_TITLE_SUFFIX.search(cand) and (3 <= len(cand) <= 45 or cand in {"정관", "규약"}):
-            return cand
-    return ""
+            # 직후 2줄 이상 목차 불릿('○...')이 이어지면 표지 분류 헤더로 보고 목차 블록을 건너뜀 (R05)
+            if (
+                i + 2 < len(lines)
+                and _RE_TOC_BULLET_LINE.match(lines[i + 1])
+                and _RE_TOC_BULLET_LINE.match(lines[i + 2])
+            ):
+                j = i + 1
+                while j < scan_limit and _RE_TOC_BULLET_LINE.match(lines[j]):
+                    j += 1
+                i = j
+                continue
+            # 직후에 '[규정명 변경 ...]' 태그가 있으면 변경된 최신 규정명을 즉시 채택 (R03)
+            if i + 1 < len(lines) and _RE_TITLE_RENAME_TAG.match(lines[i + 1]):
+                return cand
+            if not first_cand:
+                first_cand = cand
+                # 바로 다음 줄이 새 명칭 + '[규정명 변경]' 쌍인지 최대 2줄까지만 확인
+                if i + 2 < len(lines) and _RE_TITLE_RENAME_TAG.match(lines[i + 2]):
+                    i += 1
+                    continue
+                return first_cand
+        i += 1
+    return first_cand
 
 
-RE_DOC_PUNCT = re.compile(r"[\s._\-·․•ㆍ･∙‧]+")
+RE_DOC_PUNCT = re.compile(r"[\s._\-·․•ㆍ･∙‧\u119e,]+")
 
 
 def _subject_key(doc_title: str) -> str:
@@ -481,7 +524,7 @@ def _subject_key(doc_title: str) -> str:
     s = re.sub(r"^20\d{2}년도?", "", s)
     s = re.sub(r"\(해설\)", "", s)
     s = s.replace("자격검증", "자격검정")
-    s = re.sub(r"[\s_\-.,·․•ㆍ･∙‧()]+", "", s)
+    s = re.sub(r"[\s_\-.,·․•ㆍ･∙‧\u119e()]+", "", s)
     return s.lower()
 
 
@@ -564,6 +607,38 @@ def _disambiguate_colliding_doc_types(
 
         distinct_subjects = {_subject_key(t) for t in cand_by_id.values() if _subject_key(t)}
         if len(distinct_subjects) < 2:
+            # 그룹 내 모든 파일이 본문 전문에서 동일한 정식 제목을 가리키고 파일명과 1글자 오타만 다르면 정식 제목으로 통일
+            if len(distinct_subjects) == 1 and len(cand_by_id) == len(rows):
+                pre_titles = {
+                    _extract_preamble_reg_title(first_content or "", org_name)
+                    for _, _, _, _, first_content in rows
+                }
+                pre_titles.discard("")
+                if len(pre_titles) == 1:
+                    unanimous = next(iter(pre_titles))
+                    if (
+                        len(unanimous) == len(shared_doc_type) >= 8
+                        and sum(a != b for a, b in zip(unanimous, shared_doc_type)) == 1
+                    ):
+                        existing_docs = {
+                            r[0]
+                            for r in conn.execute(
+                                "SELECT DISTINCT doc_type FROM regulations WHERE org_name = ?",
+                                [org_name],
+                            ).fetchall()
+                        }
+                        if unanimous not in existing_docs:
+                            new_cat = classify_regulation_category(org_name, unanimous)
+                            for r_id, _, _, _, _ in rows:
+                                conn.execute(
+                                    "UPDATE regulations SET doc_type = ?, category = ? WHERE id = ?",
+                                    [unanimous, new_cat, r_id],
+                                )
+                                conn.execute(
+                                    "UPDATE articles SET doc_type = ?, category = ? WHERE regulation_id = ?",
+                                    [unanimous, new_cat, r_id],
+                                )
+                                renamed_count += 1
             continue
 
         shared_key = _subject_key(shared_doc_type)
@@ -919,10 +994,24 @@ _RE_ADDENDUM_HEADER_DATE = re.compile(
     r"(19\d{2}|20\d{2})\s*[.\-년/]\s*(\d{1,2})\s*[.\-월/]\s*(\d{1,2})"
 )
 _RE_ADDENDUM_ENACT_LINE = re.compile(
-    r"(?:(?:이|본|동)\s*(?:규정|정관|규약|규칙|세칙|지침|내규|요강|요령|기준|준칙|강령)[은는][^\n]{0,50}(?:시행|적용)|"
+    r"(?:(?:이|본|동)\s*(?:규정|정관|규약|규칙|세칙|지침|내규|요강|요령|기준|준칙|강령)"
+    r"(?:의\s*(?:제정|개정|시행))?[은는][^\n]{0,60}(?:시행|적용)|"
+    r"개정\s*(?:규정|정관|규약|규칙|세칙|지침|내규|요강|요령|기준|준칙)\s*시행[은는][^\n]{0,70}(?:시행|적용)|"
     r"^(?:제\s*정|개\s*정|전\s*면\s*개\s*정|전\s*부\s*개\s*정|일\s*부\s*개\s*정|부\s*칙))"
 )
 _RE_PROVISO_OR_SUNSET = re.compile(r"(?:까지\s*효력|유예|다만|단\s*,)")
+_RE_INLINE_AMEND_TAG = re.compile(
+    r"[<〈\[(]\s*(?:개\s*정|전\s*부\s*개\s*정|일\s*부\s*개\s*정|전\s*문\s*개\s*정|신\s*설|본조신설|제목개정|규정명\s*변경)"
+    r"\s*[:：,]?\s*([^>〉\]\)\n]{4,60})[>〉\]\)]"
+)
+_RE_FORM_START_IN_ADDENDUM = re.compile(
+    r"^\s*(?:[\[<〈(（]\s*)?(?:별\s*지\s*(?:제\s*)?\d*\s*호?\s*서식|서식\s*\d+|별\s*지\s*제?\s*\d+\s*호)"
+)
+_RE_PLACEHOLDER_REV_DATE = re.compile(
+    r"(?:(20\d{2})\s*[.\-년/]\s*(?:(0?[1-9]|1[0-2])\s*[.\-월/]\s*00|00\s*[.\-월/]\s*00)"
+    r"|[‘’'＇]\s*(\d{2})\s*[.\-년/]\s*(?:(0?[1-9]|1[0-2])\s*[.\-월/]\s*00|00\s*[.\-월/]\s*00))"
+)
+_RE_BLANK_TEMPLATE_DATE = re.compile(r"(?:0000\s*[.\-년/]\s*00|0000\s*년)")
 
 
 def _extract_preamble_revision_dates(chunks: list[dict[str, Any]], max_date: str) -> list[str]:
@@ -980,6 +1069,82 @@ def _extract_addendum_revision_dates(chunks: list[dict[str, Any]], max_date: str
     return found
 
 
+def _extract_inline_revision_dates(chunks: list[dict[str, Any]], max_date: str) -> list[str]:
+    """본문 조항·별표의 인라인 개정·신설 태그('<개정 2024. 9. 10.>', '<신설 2023. 06. 19.>')에서 최신 개정일을 추출합니다 (R01)."""
+    max_year = int(max_date[:4])
+    found: list[str] = []
+    for c in chunks:
+        if c.get("chunk_type") not in ("article", "annex"):
+            continue
+        text = str(c.get("content", "") or "")
+        if not text or _RE_BLANK_TEMPLATE_DATE.search(text):
+            continue
+        for m_tag in _RE_INLINE_AMEND_TAG.finditer(text):
+            inner = m_tag.group(1)
+            for y_s, m_s, d_s in RE_KO_DATE.findall(inner):
+                y, m, d = int(y_s), int(m_s), int(d_s)
+                if 1990 <= y <= max_year:
+                    cand = _valid_yyyymmdd(y, m, d)
+                    if cand and cand <= max_date:
+                        found.append(cand)
+    return found
+
+
+def _extract_placeholder_revision_ym(chunks: list[dict[str, Any]]) -> list[tuple[int, int]]:
+    """전문 연혁 줄·부칙(별지 서식 시작 이전)·본문 인라인 개정 태그에서 미기입 '00'일/월 개정일(예: '2025. 00. 00.', '‘24. 10. 00.')의 (연, 월)을 추출합니다 (R01).
+
+    별지 서식 내 빈 날짜 칸('2024 년 00 월 00 일')이나 예시 템플릿('2000. 00. 00', '0000.00.00')은 제외합니다.
+    """
+    found: list[tuple[int, int]] = []
+
+    def _scan_line(s: str) -> None:
+        if _RE_BLANK_TEMPLATE_DATE.search(s):
+            return
+        for m in _RE_PLACEHOLDER_REV_DATE.finditer(s):
+            if m.group(1):
+                py = int(m.group(1))
+                pm = int(m.group(2)) if m.group(2) else 0
+            else:
+                yy = int(m.group(3))
+                if not (5 <= yy <= 35):
+                    continue
+                py = 2000 + yy
+                pm = int(m.group(4)) if m.group(4) else 0
+            if py >= 2005:
+                found.append((py, pm))
+
+    if chunks:
+        head = str(chunks[0].get("content", "") or "")[:2500]
+        for raw_ln in head.splitlines():
+            s = raw_ln.strip()
+            if not s or len(s) > 140:
+                continue
+            if _RE_FORM_START_IN_ADDENDUM.match(s):
+                break
+            if _RE_PREAMBLE_REV_CUE.search(s) or "부칙" in s.replace(" ", ""):
+                _scan_line(s)
+
+    for c in chunks:
+        ctype = c.get("chunk_type")
+        text = str(c.get("content", "") or "")
+        if not text:
+            continue
+        if ctype == "addendum":
+            for raw_ln in text.splitlines():
+                s = raw_ln.strip()
+                if not s:
+                    continue
+                if _RE_FORM_START_IN_ADDENDUM.match(s):
+                    break
+                if len(s) <= 160:
+                    _scan_line(s)
+        elif ctype in ("article", "annex"):
+            for m_tag in _RE_INLINE_AMEND_TAG.finditer(text):
+                _scan_line(m_tag.group(1))
+
+    return found
+
+
 def recover_doc_meta(
     org_name: str,
     doc_type: str,
@@ -1006,9 +1171,9 @@ def recover_doc_meta(
 
     # 2) 시행일 역추출:
     #    - 문서 전체 미래 시행일(부칙 시행일 / 영문 표지 In Force 등)은 파일명에 게시일·업로드일이 있더라도 항상 우선 반영
-    #    - 수집일 대체(crawl_placeholder_dates) 경로는 부칙과 전문 개정연혁을 항상 함께 합산해 최신 개정일 누락 차단 (R01)
-    #    - 비-수집일 파일명 날짜도 본문 전문·부칙의 명시적 최신 개정일과 대조해 더 최신 개정일이나
-    #      전문·부칙이 교차 확인하는 구판(늦게 게시된 구판 파일)의 게시일 역전을 차단 (R01)
+    #    - 수집일 대체(crawl_placeholder_dates) 경로는 부칙·전문 개정연혁·본문 인라인 개정 태그를 합산해 최신 개정일 누락 차단 (R01)
+    #    - 비-수집일 파일명 날짜도 본문 전문·부칙·인라인 개정일과 대조해 더 최신 개정일이나
+    #      전문·부칙이 교차 확인하는 구판의 게시일 역전을 차단하되, 미기입 '00'일/월 최신 개정 표기가 있으면 후퇴 금지 (R01)
     today_str = _today_kst_yyyymmdd(as_of)
     crawl_placeholder_dates = {"00000000", "20261213"}
     if as_of is None:
@@ -1030,8 +1195,9 @@ def recover_doc_meta(
             all_dates: list[str] = []
             for t in addendum_texts:
                 all_dates.extend(_extract_dates_from_text(t, max_date=bound_date))
-            # 부칙에 과거 제정일만 남아 있더라도 전문 개정연혁의 최신 개정일을 항상 함께 반영
+            # 부칙에 과거 제정일만 남아 있더라도 전문 개정연혁 및 본문 인라인 개정일을 항상 함께 반영
             all_dates.extend(_extract_preamble_revision_dates(chunks, max_date=bound_date))
+            all_dates.extend(_extract_inline_revision_dates(chunks, max_date=bound_date))
             if not all_dates:
                 fallback_texts = [
                     chunks[0].get("content", "")[:2000],
@@ -1055,7 +1221,8 @@ def recover_doc_meta(
         elif clean_date <= today_str:
             pre_rev = _extract_preamble_revision_dates(chunks, max_date=today_str)
             add_rev = _extract_addendum_revision_dates(chunks, max_date=today_str)
-            doc_rev = pre_rev + add_rev
+            inline_rev = _extract_inline_revision_dates(chunks, max_date=today_str)
+            doc_rev = pre_rev + add_rev + inline_rev
             if doc_rev:
                 max_rev = max(doc_rev)
                 if max_rev > clean_date:
@@ -1076,7 +1243,17 @@ def recover_doc_meta(
                             for t in scan_pool
                             for d in _extract_dates_from_text(t, max_date=today_str)
                         )
-                        if not any_newer_or_eq:
+                        max_rev_ym = (int(max_rev[:4]), int(max_rev[4:6]))
+                        clean_y, clean_m = int(clean_date[:4]), int(clean_date[4:6])
+                        has_newer_placeholder_rev = any(
+                            (py, pm if pm else 12) > max_rev_ym
+                            and (
+                                (pm == 0 and py == clean_y)
+                                or (pm > 0 and (py, pm) <= (clean_y, clean_m))
+                            )
+                            for py, pm in _extract_placeholder_revision_ym(chunks)
+                        )
+                        if not any_newer_or_eq and not has_newer_placeholder_rev:
                             clean_date = max_rev
 
     clean_doc, clean_date = _normalize_edition_doc_type(clean_doc, clean_date)
@@ -1192,21 +1369,27 @@ def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str
     return dt, eff
 
 
+_RE_OLD_ORG_PREFIX_END = re.compile(r"(?:경기연맹|총협회|연합회|연맹|협회|체육회|위원회)$")
+_RE_NON_SELF_ORG_PREFIX = re.compile(r"^(?:세계|국제|아시아|시군|회원시군|구군|회원|시도|전국)")
+
+
+def _org_sport_stem(org: str) -> str:
+    """단체명에서 법인·접두·접미어를 떼어낸 핵심 종목/지역 어간을 추출합니다."""
+    s = re.sub(r"^(?:사단법인|재단법인)?(?:대한장애인|대한|한국|대한민국)", "", org)
+    s = re.sub(r"(?:경기연맹|총협회|연합회|연맹|협회|체육회|회)$", "", s)
+    return s.strip()
+
+
 def _merge_edition_year_prefixed_docs(
     conn: sqlite3.Connection,
     state_meta: dict[str, dict[str, str]] | None = None,
 ) -> int:
-    """같은 단체에 표준 기본 규정명이 이미 있을 때 선두 연도·구명칭 정관·구두점 변형 판본을 하나로 통합합니다 (R01/R02)."""
+    """같은 단체에 표준 기본 규정명이 이미 있을 때 선두 연도·구명칭 접두·구두점 변형 판본을 하나로 통합합니다 (R01/R02/R05)."""
     rows = conn.execute("SELECT id, org_name, doc_type, source_file FROM regulations").fetchall()
     existing_by_org: dict[str, set[str]] = {}
     for _, org_name, doc_type, _ in rows:
         existing_by_org.setdefault(org_name, set()).add(doc_type)
     meta_map = state_meta or {}
-
-    def _org_sport_stem(org: str) -> str:
-        s = re.sub(r"^(?:사단법인|재단법인)?(?:대한장애인|대한|한국|대한민국)", "", org)
-        s = re.sub(r"(?:경기연맹|연맹|협회|체육회|회)$", "", s)
-        return s.strip()
 
     merged = 0
     for r_id, org_name, doc_type, source_file in rows:
@@ -1220,20 +1403,40 @@ def _merge_edition_year_prefixed_docs(
             if base_doc and base_doc != doc_type and base_doc in org_docs:
                 target_doc = base_doc
 
-        # 2) 동일 단체의 구 명칭/종목 접두 정관 ('대한컬링경기연맹정관', '역도정관' -> '정관'; 세계/국제 정관은 제외)
-        if target_doc is None and doc_type != "정관" and doc_type.endswith("정관") and "정관" in org_docs:
-            prefix = doc_type[:-2].strip(" _-")
-            if prefix and not prefix.startswith(("세계", "국제", "아시아")):
-                stem = _org_sport_stem(org_name)
-                if stem and len(stem) >= 2 and stem in prefix:
-                    target_doc = "정관"
+        # 2) 동일 단체의 구 명칭/종목 접두 판본 통합 (정관 및 일반 규정 공통; 세계/국제/시군구 규정은 제외) (R05)
+        if target_doc is None:
+            stem = _org_sport_stem(org_name)
+            if doc_type != "정관" and doc_type.endswith("정관") and "정관" in org_docs:
+                prefix = doc_type[:-2].strip(" _-")
+                if prefix and not _RE_NON_SELF_ORG_PREFIX.match(prefix):
+                    if stem and len(stem) >= 2 and stem in prefix:
+                        target_doc = "정관"
+            if target_doc is None and stem and len(stem) >= 2:
+                matching_bases = [
+                    base
+                    for base in org_docs
+                    if base != doc_type
+                    and len(base) >= 4
+                    and RE_TITLE_SUFFIX.search(base)
+                    and doc_type.endswith(base)
+                ]
+                for base in sorted(matching_bases, key=len, reverse=True):
+                    prefix = doc_type[: -len(base)].strip(" _-·")
+                    if (
+                        prefix
+                        and _RE_OLD_ORG_PREFIX_END.search(prefix)
+                        and not _RE_NON_SELF_ORG_PREFIX.match(prefix)
+                        and stem in prefix
+                    ):
+                        target_doc = base
+                        break
 
-        # 3) 구두점(유니코드 가운뎃점 U+2024 등 포함)/접미사('규정')만 다른 동일 규정명 ('K3.K4리그' -> 'K3K4리그규정')
+        # 3) 구두점(유니코드 가운뎃점 U+2024·아래아 U+119E 등 포함)/접미사('규정')만 다른 동일 규정명 ('K3.K4리그' -> 'K3K4리그규정')
         # 단, 접미사 '규정' 추정 병합 전에 전문·원본 파일명을 양쪽 모두 대조해 실제 별도 독립 규정(예: 모범선수단상 규정)일 때만 분리하고,
         # 양쪽 전문 제목이 동일 규정(예: 클럽라이선스규정)이면 정상 병합한다 (R02/R04)
         if target_doc is None:
             compact = RE_DOC_PUNCT.sub("", doc_type)
-            # 구두점 종류만 다른 동일 키 문서(예: U+2024 '․' vs U+00B7 '·' vs 무구두점) 중 가장 깔끔한 표기로 통합
+            # 구두점 종류만 다른 동일 키 문서(예: U+2024 '․' vs U+00B7 '·' vs U+119E 'ᆞ' vs 무구두점) 중 가장 깔끔한 표기로 통합
             if compact and compact not in org_docs:
                 punct_peers = [
                     d for d in org_docs
@@ -1243,7 +1446,7 @@ def _merge_edition_year_prefixed_docs(
                     all_peers = [doc_type, *punct_peers]
                     canonical_peer = min(
                         all_peers,
-                        key=lambda d: (1 if re.search(r"[․•ㆍ･∙‧]", d) else 0, len(d), d),
+                        key=lambda d: (1 if re.search(r"[․•ㆍ･∙‧\u119e,]", d) else 0, len(d), d),
                     )
                     if canonical_peer != doc_type:
                         target_doc = canonical_peer

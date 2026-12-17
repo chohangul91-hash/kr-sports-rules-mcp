@@ -1,12 +1,19 @@
-"""수집 -> 파싱 -> DB 재구축 일괄 실행 스크립트."""
+"""수집 -> 파싱 -> DB 재구축 -> 회귀 Diff 점검 -> 압축·체크섬 동기화 일괄 실행 스크립트."""
 
 from __future__ import annotations
 
+import argparse
+import gzip
+import hashlib
 import json
 import logging
 import os
+import shutil
+import tempfile
 from pathlib import Path
+from typing import Any
 
+from scripts.check_db_diff import audit_single_db, diff_databases
 from src.crawler import (
     REGIONAL_MEMBER_SOURCES_PATH,
     REGIONAL_SOURCES_PATH,
@@ -18,6 +25,7 @@ from src.crawler import (
 from src.db_builder import DB_PATH, build_database
 from src.intl_crawler import crawl_international_rules
 from src.kpc_crawler import crawl_kpc_rules
+from src.mcp_server import _decompress_and_validate_sqlite
 from src.parser import parse_all_raw_docs
 
 
@@ -28,11 +36,69 @@ def _load_org_names(path: Path) -> set[str]:
     return {str(s.get("org_name") or "").strip() for s in cfg.get("sources", []) if s.get("org_name")}
 
 
-def main() -> None:
+def sync_compressed_db(
+    db_path: Path = DB_PATH,
+    *,
+    gz_path: Path | None = None,
+    sha256_path: Path | None = None,
+    compresslevel: int = 6,
+) -> dict[str, Any]:
+    """SQLite DB를 gzip 압축하고 SHA-256 체크섬 및 해제 무결성을 검증합니다."""
+    target_gz = gz_path or db_path.with_name(f"{db_path.name}.gz")
+    target_sha = sha256_path or target_gz.with_name(f"{target_gz.name}.sha256")
+
+    tmp_gz = target_gz.with_name(f"{target_gz.name}.tmp")
+    try:
+        with open(db_path, "rb") as src, gzip.open(tmp_gz, "wb", compresslevel=compresslevel) as dst:
+            shutil.copyfileobj(src, dst)
+        sha = hashlib.sha256(tmp_gz.read_bytes()).hexdigest()
+        with tempfile.TemporaryDirectory() as td:
+            _decompress_and_validate_sqlite(tmp_gz, Path(td) / "verify.db", expected_sha256=sha)
+        os.replace(tmp_gz, target_gz)
+    finally:
+        if tmp_gz.exists():
+            tmp_gz.unlink(missing_ok=True)
+
+    try:
+        display_name = str(target_gz.resolve().relative_to(Path.cwd().resolve()))
+    except ValueError:
+        display_name = target_gz.name
+    target_sha.write_text(f"{sha}  {display_name}\n", encoding="utf-8")
+    return {
+        "gz_path": str(target_gz),
+        "sha256_path": str(target_sha),
+        "size_bytes": target_gz.stat().st_size,
+        "sha256": sha,
+    }
+
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="체육 규정 수집·파싱·DB 재구축·회귀 점검 일괄 파이프라인")
+    ap.add_argument(
+        "--strict-diff",
+        action="store_true",
+        help="직전 DB 대비 예상 외 회귀가 1건 이상이면 종료 코드 1로 중단",
+    )
+    ap.add_argument(
+        "--skip-gz",
+        action="store_true",
+        help="db/sports_rules.db.gz 및 .sha256 동기화를 생략 (CI 별도 검증 단계 사용 시)",
+    )
+    ap.add_argument(
+        "--allow",
+        action="append",
+        default=[],
+        help="회귀 Diff 허용 패턴(단체명/규정명/파일명, 반복 지정 가능)",
+    )
+    return ap.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = _parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     logger = logging.getLogger("run_all")
 
-    logger.info("1/3. 국내 중앙·시·도체육회·시·도종목단체·장애인체육·국제연맹 규정 파일 수집 시작")
+    logger.info("1/4. 국내 중앙·시·도체육회·시·도종목단체·장애인체육·국제연맹 규정 파일 수집 시작")
     crawl_results = run_crawler(include_regional=True, include_regional_members=True)
     for r in crawl_results:
         logger.info("  [%s] %s | %s (%d bytes)", r.status, r.org_name, r.filename, r.size_bytes)
@@ -63,7 +129,7 @@ def main() -> None:
             int(r.get("size", 0)),
         )
 
-    logger.info("2/3. 규정 문서 파싱 시작")
+    logger.info("2/4. 규정 문서 파싱 시작")
     parsed_results = parse_all_raw_docs()
     failed_files: list[str] = []
     for p in parsed_results:
@@ -96,14 +162,76 @@ def main() -> None:
             len(dl_failed_orgs),
         )
 
-    logger.info("3/3. SQLite(FTS5) DB 재구축 시작")
+    logger.info("3/4. SQLite(FTS5) DB 재구축 시작")
     fb_env = os.environ.get("FALLBACK_DB_PATH", "").strip()
-    fallback_db = Path(fb_env) if fb_env else (DB_PATH if DB_PATH.exists() else None)
-    summary = build_database(
-        fallback_db_path=fallback_db,
-        failed_source_files=combined_failed_files,
-        failed_orgs=dl_failed_orgs,
-    )
+    temp_prev_dir: tempfile.TemporaryDirectory[str] | None = None
+    prev_db_for_diff: Path | None = None
+    if fb_env and Path(fb_env).exists():
+        fallback_db: Path | None = Path(fb_env)
+        prev_db_for_diff = fallback_db
+    elif DB_PATH.exists():
+        temp_prev_dir = tempfile.TemporaryDirectory(prefix="sports_rules_prev_")
+        prev_snapshot = Path(temp_prev_dir.name) / "prev_sports_rules.db"
+        shutil.copy2(DB_PATH, prev_snapshot)
+        fallback_db = prev_snapshot
+        prev_db_for_diff = prev_snapshot
+    else:
+        fallback_db = None
+
+    try:
+        summary = build_database(
+            fallback_db_path=fallback_db,
+            failed_source_files=combined_failed_files,
+            failed_orgs=dl_failed_orgs,
+        )
+
+        logger.info("4/4. DB 구조·회귀 Diff 점검 및 압축본 동기화")
+        single_audit = audit_single_db(DB_PATH)
+        s_meta = single_audit["summary"]
+        logger.info(
+            "  [단일 점검] empty_stubs=%d, dup_latest_pairs=%d, annex_with_seq=%d",
+            s_meta["empty_stub_total"],
+            s_meta["dup_latest_pair_count"],
+            single_audit["annex_with_seq_articles_count"],
+        )
+        summary["single_audit"] = {
+            "empty_stub_total": s_meta["empty_stub_total"],
+            "dup_latest_pair_count": s_meta["dup_latest_pair_count"],
+            "annex_with_seq_articles_count": single_audit["annex_with_seq_articles_count"],
+        }
+
+        if prev_db_for_diff is not None and prev_db_for_diff.exists():
+            diff_res = diff_databases(prev_db_for_diff, DB_PATH, allow_patterns=args.allow)
+            bucket_counts = {k: len(v) for k, v in diff_res["regressions"].items() if v}
+            logger.info(
+                "  [전후 Diff] unexpected=%d, allowed=%d, info=%d %s",
+                diff_res["unexpected_total"],
+                diff_res["allowed_total"],
+                diff_res["info_count"],
+                bucket_counts or "",
+            )
+            summary["diff_audit"] = {
+                "unexpected_total": diff_res["unexpected_total"],
+                "allowed_total": diff_res["allowed_total"],
+                "bucket_counts": bucket_counts,
+            }
+            if args.strict_diff and diff_res["unexpected_total"] > 0:
+                logger.error("예상 외 DB 회귀 %d건이 탐지되어 중단합니다: %s", diff_res["unexpected_total"], bucket_counts)
+                raise SystemExit(1)
+
+        if not args.skip_gz:
+            gz_info = sync_compressed_db(DB_PATH)
+            logger.info(
+                "  [압축 동기화] %s (%d bytes, sha256=%s)",
+                gz_info["gz_path"],
+                gz_info["size_bytes"],
+                gz_info["sha256"][:12],
+            )
+            summary["compressed_db"] = gz_info
+    finally:
+        if temp_prev_dir is not None:
+            temp_prev_dir.cleanup()
+
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
 

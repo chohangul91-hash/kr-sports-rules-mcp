@@ -484,6 +484,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-items", type=int, default=30, help="항목별 콘솔 출력 상한")
     ap.add_argument("--json-out", type=Path, help="JSON 결과 저장 경로")
     ap.add_argument("--warn-only", action="store_true", help="회귀가 있어도 종료 코드 0 반환")
+    ap.add_argument(
+        "--fail-on-issues",
+        action="store_true",
+        help="단일 DB 점검(--db)에서 빈 조항 스텁 또는 중복 [최신] 쌍이 있으면 종료 코드 1 반환",
+    )
     args = ap.parse_args(argv)
 
     if args.db and not args.old and not args.new:
@@ -491,6 +496,10 @@ def main(argv: list[str] | None = None) -> int:
         _print_report(result, args.max_items)
         if args.json_out:
             args.json_out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        if args.fail_on_issues:
+            s = result["summary"]
+            if s["empty_stub_total"] > 0 or s["dup_latest_pair_count"] > 0:
+                return 1
         return 0
 
     if not args.old or not args.new:

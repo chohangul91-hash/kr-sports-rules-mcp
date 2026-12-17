@@ -452,7 +452,7 @@ def _fetch_remote_sha256(db_url: str) -> str | None:
         return _parse_sha256_text(env_sha)
     sha_url = db_url + ".sha256"
     try:
-        req = urllib.request.Request(sha_url, headers={"User-Agent": "sports-rules-mcp/0.7.11"})
+        req = urllib.request.Request(sha_url, headers={"User-Agent": "sports-rules-mcp/0.7.12"})
         with urllib.request.urlopen(req, timeout=30) as resp:
             return _parse_sha256_text(resp.read().decode("utf-8", errors="replace"))
     except (urllib.error.URLError, OSError):
@@ -487,7 +487,7 @@ def _ensure_db_ready(force_download: bool = False) -> Path:
     logger.info("규정 DB를 다운로드합니다: %s -> %s", db_url, db_path)
     try:
         expected_sha = _fetch_remote_sha256(db_url)
-        req = urllib.request.Request(db_url, headers={"User-Agent": "sports-rules-mcp/0.7.11"})
+        req = urllib.request.Request(db_url, headers={"User-Agent": "sports-rules-mcp/0.7.12"})
         with urllib.request.urlopen(req, timeout=180) as resp, open(tmp_gz, "wb") as out_f:
             shutil.copyfileobj(resp, out_f)
         _decompress_and_validate_sqlite(tmp_gz, db_path, expected_sha256=expected_sha)

@@ -38,7 +38,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-16.3"
+PARSER_VERSION = "2026-12-17.1"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -668,6 +668,7 @@ def _validate_gutter_pair(
         return False, 0
 
     paired_substantive = 0
+    paired_non_label = 0
     spaced_label_rows = 0
     for r_key, l_seg in left_rows.items():
         r_seg = right_rows.get(r_key) or right_rows.get(r_key - 1) or right_rows.get(r_key + 1)
@@ -677,6 +678,7 @@ def _validate_gutter_pair(
         r_is_sub = _is_substantive_row_segment(r_seg, min_span)
         if l_is_sub and r_is_sub:
             paired_substantive += 1
+            paired_non_label += 1
         else:
             l_rightmost = max(l_seg, key=lambda w: float(w["x1"]))
             r_leftmost = min(r_seg, key=lambda w: float(w["x0"]))
@@ -684,8 +686,13 @@ def _validate_gutter_pair(
             r_txt = str(r_leftmost.get("text", "")).strip()
             if _LONE_HANGUL_RE.match(l_txt) and (_LONE_HANGUL_RE.match(r_txt) or len(l_seg) == 1):
                 spaced_label_rows += 1
+            elif l_is_sub or r_is_sub:
+                paired_non_label += 1
 
-    if paired_substantive < 3:
+    has_enough_pairs = paired_substantive >= 3 or (
+        paired_substantive >= 2 and paired_non_label >= 3 and spaced_label_rows == 0
+    )
+    if not has_enough_pairs:
         return False, 0
     if spaced_label_rows > 0 and spaced_label_rows >= paired_substantive:
         return False, 0
@@ -699,24 +706,44 @@ def _detect_column_gutters(
 ) -> list[float]:
     """페이지가 3단 또는 2단 편집인지 판별하고 단 사이 여백(gutter) x좌표 목록을 반환합니다.
 
-    - 표가 여백을 가로지르면 해당 단 분할 제외(넓은 표·신구조문대비표 보호)
+    - 본문 면적의 상당 부분(>35%)을 차지하거나 본문 행과 수직으로 겹치는 넓은 표가 여백을 가로지르면 단 분할 제외
+    - 상단 배너·구분선처럼 얇고 본문과 겹치지 않는 표는 전폭 앵커(_order_multicolumn_page)로 보존하고 다단 분할 유지
     - 자간 제목('부   칙')이나 1단 세로 문서는 병렬 본문 행 검사로 오분할 차단
     - 3단 편집(좌/중/우)과 2단 편집(좌/우)을 모두 지원
     """
     if len(words) < 20 or page_width <= 0:
         return []
 
-    half_gap = max(5.0, page_width * 0.008)
+    half_gap = max(2.5, page_width * 0.006)
+    words_y_min = min(float(w["top"]) for w in words)
+    words_y_max = max(float(w.get("bottom", float(w["top"]) + 10.0)) for w in words)
+    all_y_min = min([words_y_min] + [ty0 for _, ty0, _, _ in table_bboxes])
+    all_y_max = max([words_y_max] + [ty1 for _, _, _, ty1 in table_bboxes])
+    content_y_span = max(1.0, all_y_max - all_y_min)
 
     def _eval_single_gutter(x: float) -> tuple[list[float], list[dict[str, Any]], list[dict[str, Any]]] | None:
-        if any(tx0 < x + half_gap and tx1 > x - half_gap for tx0, _, tx1, _ in table_bboxes):
-            return None
+        crossing_tables = [
+            (tx0, ty0, tx1, ty1)
+            for tx0, ty0, tx1, ty1 in table_bboxes
+            if tx0 < x + half_gap and tx1 > x - half_gap
+        ]
+        if crossing_tables:
+            crossing_tbl_h = sum(max(0.0, ty1 - ty0) for _, ty0, _, ty1 in crossing_tables)
+            overlap_rows = {
+                round(float(w["top"]) / 4.0)
+                for w in words
+                if any(ty0 - 2.0 <= float(w["top"]) <= ty1 + 2.0 for _, ty0, _, ty1 in crossing_tables)
+            }
+            if crossing_tbl_h / content_y_span > 0.35 or len(overlap_rows) >= 2:
+                return None
         cross_y: list[float] = []
         left_w: list[dict[str, Any]] = []
         right_w: list[dict[str, Any]] = []
         for w in words:
             wx0, wx1, wtop = float(w["x0"]), float(w["x1"]), float(w["top"])
             if wx0 < x + half_gap and wx1 > x - half_gap:
+                if re.fullmatch(r"[-–—]*\d+[-–—]*", str(w.get("text", "")).strip()):
+                    continue
                 if not any(abs(wtop - cy) <= 4.0 for cy in cross_y):
                     cross_y.append(wtop)
             elif wx1 <= x - half_gap:
@@ -786,7 +813,7 @@ def _detect_column_gutters(
     center = page_width * 0.5
     min_span_2 = page_width * 0.14
 
-    for x_int in range(int(page_width * 0.36), int(page_width * 0.64) + 1, 4):
+    for x_int in range(int(page_width * 0.36), int(page_width * 0.64) + 1, 2):
         x = float(x_int)
         ev = _eval_single_gutter(x)
         if ev is None:
@@ -830,10 +857,9 @@ def _order_multicolumn_page(
 
     중간 전폭 제목은 원래 Y 위치(위쪽 다단 블록과 아래쪽 다단 블록 사이)에 보존됩니다.
     """
-    half_gap = max(5.0, page_width * 0.008)
     num_cols = len(gutters) + 1
 
-    # 각 y행 단위로 전폭 줄인지 판별
+    # 각 y행 단위로 전폭 줄인지 판별 (단어·표 박스가 거터 x를 실제로 가로지를 때만 전폭으로 판정)
     y_buckets: dict[int, list[dict[str, Any]]] = {}
     for w in words:
         y_buckets.setdefault(round(float(w["top"]) / 4.0), []).append(w)
@@ -842,7 +868,7 @@ def _order_multicolumn_page(
     col_words: list[dict[str, Any]] = []
     for seg in y_buckets.values():
         crosses = any(
-            float(w["x0"]) < g + half_gap and float(w["x1"]) > g - half_gap
+            float(w["x0"]) < g and float(w["x1"]) > g
             for w in seg
             for g in gutters
         )
@@ -856,7 +882,7 @@ def _order_multicolumn_page(
     ]
     col_tables: list[tuple[float, int, str, bool]] = []
     for top, tx0, tx1, text, is_tbl in table_items:
-        crosses_tbl = any(tx0 < g + half_gap and tx1 > g - half_gap for g in gutters)
+        crosses_tbl = any(tx0 < g and tx1 > g for g in gutters)
         if crosses_tbl:
             span_anchors.append((top, text, is_tbl))
         else:
@@ -1419,7 +1445,8 @@ RE_ADDENDUM_SPLIT_CHIK = re.compile(
     r"^칙(?:\s*[<〈\[【(（][^>〉\]】)）\n]{0,50}[>〉\]】)）]?)?$"
 )
 RE_NEW_REG_TITLE_CUE = re.compile(
-    r"^(?:별지\s*\d+|제\s*정\s*\d{4}|전부개정\s*\d{4}|.{2,45}(?:규정|세칙|지침|내규|요강|정관|규칙|준칙)(?:\s*[/(（][^)\n]{1,25}[)）]?|\s*/\s*[^\n]{1,25})?)$"
+    r"^(?!.*(?:별지\s*(?:제\s*)?\d*\s*호?\s*서식|계약서|협약서|약정서|서약서|합의서))"
+    r"(?:별지\s*\d+(?!\s*호\s*서식)|제\s*정\s*\d{4}|전부개정\s*\d{4}|.{2,45}(?:규정|세칙|지침|내규|요강|정관|규칙|준칙)(?:\s*[/(（][^)\n]{1,25}[)）]?|\s*/\s*[^\n]{1,25})?)$"
 )
 RE_ANNEX_BRACKET = re.compile(r"^[\[【<〈]\s*(별\s*표\s*\d*(?:\s*의\s*\d+)?)\s*[\]】>〉]\s*(.*)$")
 RE_ANNEX_PLAIN = re.compile(r"^(별\s*표\s*\d+(?:\s*의\s*\d+)?)\s*[:：\-]?\s*(.*)$")
@@ -1541,6 +1568,10 @@ def _is_en_ref_title(title: str, *, reject_lowercase: bool = False) -> bool:
 RE_KO_RULE = re.compile(r"^(규칙\s*[A-Z]?\s*\.?\s*\d+(?:\.\d+)?)\s*(?:\(([^)]+)\)|[:.\-–]?\s*(.*))$")
 RE_NUM_PAREN_TITLE = re.compile(r"^(\d+\s*\.\s*\d+)\s*\(([^)]{1,30})\)\s*$")
 RE_KO_BODY_CUE = re.compile(r"(?:한다\.|하여야|할\s*수\s*있다|말한다|따른다|정한다|①|②|1\.|다만,)")
+RE_KO_SENTENCE_END = re.compile(r"(?:한다|된다|있다|없다|본다|않는다|못한다|말한다|따른다|정한다|요한다|진다|같다)\.$")
+RE_PAREN_SUBHEADING = re.compile(r"^\([가-힣A-Za-z0-9·ㆍ․.,\s/\-]{1,25}\)$")
+RE_BACKWARD_REF_BODY = re.compile(r"^제\s*\d+\s*조(?:\s*의\s*\d+)?\s+(?:각\s*호|별표|삭제\b|\d+\s*항\b)")
+RE_PARALLEL_BYLAW_ART = re.compile(r"^제\s*\d+\s*조(?:\s*의\s*\d+)?\s+(?:규칙|정관|규약|규정)\s*제\s*\d+\s*조")
 
 
 def _parse_en_header_key(article_num: str) -> tuple[str, str, bool] | None:
@@ -1846,11 +1877,14 @@ def _scan_toc_and_promoted_rules(
                 for s in span_body
             )
         )
-        has_body_lines = bool(span_body) and total_len >= 65 and not only_short_meta
-        has_inline_body = len(ln) >= 65 or bool(RE_KO_BODY_CUE.search(ln))
+        has_sentence_body = bool(RE_KO_SENTENCE_END.search(ln)) or any(
+            RE_KO_SENTENCE_END.search(s) for s in span_body
+        )
+        has_body_lines = bool(span_body) and (has_sentence_body or (total_len >= 65 and not only_short_meta))
+        has_inline_body = len(ln) >= 65 or bool(RE_KO_BODY_CUE.search(ln)) or bool(RE_KO_SENTENCE_END.search(ln))
         if has_body_lines or has_inline_body:
             substantive_later_idx[num] = max(substantive_later_idx.get(num, -1), f_idx)
-        elif len(ln) <= 65 and not RE_KO_BODY_CUE.search(ln):
+        elif len(ln) <= 65 and not RE_KO_BODY_CUE.search(ln) and not has_sentence_body:
             bodyless_indices.append(f_idx)
 
     # 뒤쪽에 실재하는 부칙 위치 사전 수집 (목차 말미 '부칙' 1줄 오분리 방지)
@@ -1923,6 +1957,106 @@ def _scan_toc_and_promoted_rules(
     return toc_positions, promoted_rules
 
 
+RE_ATTACHED_FORM_HEADING = re.compile(
+    r"^(?:[\[<〈(（])?별지(?:제)?\d*(?:호(?:의\d+)?)?서식(?![에의를을은는과와으로로이가])"
+)
+RE_ATTACHED_FORM_PARTY_DEF = re.compile(
+    r"(?:(?:위[·ㆍ․.]?수탁계약|근로계약|본계약|본합의|본협약)\(?이하[“\"'‘『「]?(?:본계약|계약|갑|을|근로자|수탁자|위탁자|사업주)|"
+    r"이하[“\"'‘『「]?(?:갑|을|사업주|근로자|사용자|위탁자|수탁자|계약상대자)[”\"'’』」]?(?:이)?라(?:한다|칭한다)|"
+    r"갑과을은|사용자\(갑\)|근로자\(을\)|위탁자\(갑\)|수탁자\(을\))"
+)
+RE_ATTACHED_FORM_TITLE_COMPACT = re.compile(
+    r"^(?:[\[<〈(（][^\]>〉)）]{1,20}[\]>〉)）])?"
+    r"[가-힣A-Za-z0-9·ㆍ․.\-/()]{0,28}(?:계약서|협약서|약정서|서약서|합의서)(?:\([^)]{1,12}\))?$"
+)
+RE_ATTACHED_FORM_ARTICLE_LINE = re.compile(
+    r"(?:본\s*계약(?:서)?[은는의에를]|이\s*계약(?:서)?[은는의에를]|"
+    r"본\s*합의(?:서)?[은는의에를]|본\s*협약(?:서)?[은는의에를]|"
+    r"[“\"'‘](?:갑|을|근로자|사업주|수탁자|위탁자)[”\"'’])"
+)
+RE_COMPARISON_TABLE_HEADER = re.compile(
+    r"^(?:(?:[\[<〈(（][^\]>〉)）]{0,20}[\]>〉)）])?"
+    r"(?:[가-힣A-Za-z0-9·ㆍ․.\-/()]{0,24})?"
+    r"(?:신[·ㆍ․.•\-]?구(?:조문)?(?:대비표|대조표|비교표)|개정조문(?:대비표|대조표))(?:\([^)]{1,12}\))?|"
+    r"현행(?:규정)?(?:개정(?:안|\(안\))?|변경(?:안|\(안\))?)(?:비고|개정사유|사유)?|"
+    r"개정전개정후(?:비고|개정사유|사유)?)$"
+)
+RE_COMPARISON_STUB_MARKER = re.compile(
+    r"(?:[\"“”'‘’]\s*(?:생략|현행과\s*같음)\s*[\"“”'‘’]|현행과\s*같음)"
+)
+RE_REAL_REG_BODY_CUE = re.compile(
+    r"(?:이|본)\s*(?:규정|정관|규약|규칙|세칙|지침|내규|요강|요령|강령|준칙)[은는]"
+)
+_RE_LEADING_BULLET_PREFIX = re.compile(r"^[■●▪◆▶※★☆○◎□△▽\-·•]+|\d+\.")
+
+
+def _line_signals_attached_form(line: str) -> bool:
+    """별지 서식·표준 계약서·협약서·당사자 정의(갑/을) 등 부속 서식 문맥을 판별합니다 (R02)."""
+    compact = re.sub(r"\s+", "", _normalize_line_chars(line))
+    if not compact:
+        return False
+    if RE_ATTACHED_FORM_PARTY_DEF.search(compact):
+        return True
+    stripped = _RE_LEADING_BULLET_PREFIX.sub("", compact)
+    if not stripped:
+        return False
+    if RE_ATTACHED_FORM_HEADING.match(stripped):
+        return True
+    if len(stripped) <= 32 and RE_ATTACHED_FORM_TITLE_COMPACT.match(stripped):
+        return True
+    return False
+
+
+def _table_signals_attached_form(block_text: str) -> bool:
+    """마크다운 표 블록에 부속 서식 헤더·당사자 정의가 포함되어 있는지 판별합니다."""
+    compact = re.sub(r"\s+", "", _normalize_line_chars(block_text))
+    if RE_ATTACHED_FORM_PARTY_DEF.search(compact):
+        return True
+    for raw_ln in block_text.splitlines():
+        for cell in raw_ln.split("|"):
+            cell_s = cell.strip()
+            if cell_s and not re.fullmatch(r"[:\-]+", cell_s) and _line_signals_attached_form(cell_s):
+                return True
+    return False
+
+
+def _has_attached_form_context(lines: list[str]) -> bool:
+    """최근 누적 줄(최대 20줄)에 부속 계약서·별지 서식 문맥이 있는지 확인합니다."""
+    for ln in lines[-20:]:
+        if "|" in ln:
+            if _table_signals_attached_form(ln):
+                return True
+        elif _line_signals_attached_form(ln):
+            return True
+    return False
+
+
+def _is_comparison_table_header(line: str) -> bool:
+    """신·구조문대비표 및 현행/개정안 대비표 헤더 줄을 판별합니다 (R02)."""
+    compact = re.sub(r"\s+", "", _normalize_line_chars(line))
+    if not compact or len(compact) > 45:
+        return False
+    compact = _RE_LEADING_BULLET_PREFIX.sub("", compact)
+    return bool(RE_COMPARISON_TABLE_HEADER.match(compact))
+
+
+def _is_comparison_stub_article(text: str) -> bool:
+    """조항 본문이 실질 내용 없이 '생략'·'현행과 같음' 등 대비표 스텁으로만 채워졌는지 판별합니다 (R02)."""
+    if not RE_COMPARISON_STUB_MARKER.search(text):
+        return False
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return False
+    body_lines = list(lines)
+    m_art = RE_ARTICLE.match(_normalize_line_chars(body_lines[0]))
+    if m_art:
+        body_lines[0] = (m_art.group(6) or "").strip()
+    rest = " ".join(body_lines)
+    rest = RE_COMPARISON_STUB_MARKER.sub(" ", rest)
+    rest = re.sub(r"[①-⑳\d\.\(\)\[\]<>〈〉「」『』\"“”'‘’·ㆍ․,~:\-–—/\s]", "", rest)
+    return len(rest) < 15
+
+
 def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]:
     """추출된 텍스트/표 블록을 조항(제O조) 및 별표([별표 O]) 단위로 청킹합니다."""
     chunks: list[ParsedChunk] = []
@@ -1938,6 +2072,9 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
     addendum_sub_count = 0
     annex_sub_mode = False
     annex_saw_new_reg_cue = False
+    in_attached_form = False
+    in_comparison_table = False
+    comparison_saw_new_reg_cue = False
     active_en_parent: tuple[str, str] | None = None
     active_en_parent_title = ""
     seen_ko_body_articles: set[str] = set()
@@ -2031,12 +2168,17 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     addendum_sub_count = 0
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    in_attached_form = False
+                    in_comparison_table = False
+                    comparison_saw_new_reg_cue = False
                     cur_ko_ord = None
                     active_en_num_tuple = None
                     seen_en_num_majors_in_scope.clear()
                     seen_en_num_articles_in_scope.clear()
                     cur_lines.append(flat_tbl)
                     continue
+            if in_annex_or_addendum and _table_signals_attached_form(block_text):
+                in_attached_form = True
             cur_lines.append("\n" + block_text + "\n")
             cur_has_table = True
             continue
@@ -2070,6 +2212,9 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                 active_en_num_tuple = None
                 seen_en_num_majors_in_scope.clear()
                 seen_en_num_articles_in_scope.clear()
+                in_comparison_table = False
+                comparison_saw_new_reg_cue = False
+                in_attached_form = False
                 # '제7장 부 칙'·'제10장 부칙' 형태는 부칙 청크로 진입 (R06)
                 if RE_CHAPTER_ADDENDUM.search(line):
                     flush()
@@ -2111,6 +2256,9 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     addendum_sub_count = 0
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    in_attached_form = False
+                    in_comparison_table = False
+                    comparison_saw_new_reg_cue = False
                     cur_ko_ord = None
                     active_en_num_tuple = None
                     seen_en_num_majors_in_scope.clear()
@@ -2138,6 +2286,9 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     addendum_sub_count = 0
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    in_attached_form = False
+                    in_comparison_table = False
+                    comparison_saw_new_reg_cue = False
                     cur_ko_ord = None
                     active_en_num_tuple = None
                     seen_en_num_majors_in_scope.clear()
@@ -2146,6 +2297,12 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     continue
 
             if (bi, li) in toc_positions:
+                cur_lines.append(line)
+                continue
+
+            if _is_comparison_table_header(line):
+                in_comparison_table = True
+                comparison_saw_new_reg_cue = False
                 cur_lines.append(line)
                 continue
 
@@ -2159,6 +2316,40 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
             ):
                 nxt_line = _peek_next_nonempty_line(bi, raw_lines_in_blk, li)
                 if nxt_line and RE_NEXTLINE_ARTICLE_REF_CONT.match(nxt_line):
+                    cur_lines.append(line)
+                    continue
+
+            if in_comparison_table:
+                if header:
+                    cmp_type, cmp_num, cmp_title = header
+                    if cmp_type == "annex":
+                        in_comparison_table = False
+                        comparison_saw_new_reg_cue = False
+                    elif cmp_type == "article":
+                        nxt_cmp = _peek_next_nonempty_line(bi, raw_lines_in_blk, li)
+                        is_real_post_comparison_reg = (
+                            cmp_num == "제1조"
+                            and not RE_COMPARISON_STUB_MARKER.search(line)
+                            and not (nxt_cmp and RE_COMPARISON_STUB_MARKER.search(nxt_cmp))
+                            and (
+                                comparison_saw_new_reg_cue
+                                or cmp_title == "목적"
+                                or bool(RE_REAL_REG_BODY_CUE.search(line))
+                                or bool(nxt_cmp and RE_REAL_REG_BODY_CUE.search(nxt_cmp))
+                            )
+                        )
+                        if is_real_post_comparison_reg:
+                            in_comparison_table = False
+                            comparison_saw_new_reg_cue = False
+                        else:
+                            cur_lines.append(line)
+                            continue
+                    else:
+                        cur_lines.append(line)
+                        continue
+                else:
+                    if len(line) <= 60 and RE_NEW_REG_TITLE_CUE.match(line):
+                        comparison_saw_new_reg_cue = True
                     cur_lines.append(line)
                     continue
             if header:
@@ -2263,6 +2454,7 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     continue
 
                 # 한국어 본문 조항 내부에서 이미 등장한 앞 조항 번호가 무제목 인용문으로 역행 출현하면 본문에 흡수 (R03)
+                # 단, 2단 규칙·세칙 병기나 복합 규정에서 앞 문장/소제목 뒤에 독립 세칙·하위 조항이 시작되는 경우는 정상 분리
                 new_ko_ord = _parse_ko_article_ord(new_num) if new_type == "article" else None
                 if (
                     cur_type == "article"
@@ -2274,12 +2466,52 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     and new_num in seen_ko_body_articles
                     and not _is_addendum_article_header(new_title, line, strict=False)
                 ):
-                    cur_lines.append(line)
-                    continue
+                    prev_nonempty = next((p.strip() for p in reversed(cur_lines) if p.strip()), "")
+                    nxt_ko = _peek_next_nonempty_line(bi, raw_lines_in_blk, li)
+                    nxt_ko_hdr = _detect_chunk_header(nxt_ko) if nxt_ko else None
+                    has_own_body = bool(
+                        RE_KO_BODY_CUE.search(line)
+                        or RE_KO_SENTENCE_END.search(line)
+                        or (nxt_ko and nxt_ko_hdr is None and not RE_TOC_LINE.search(nxt_ko))
+                    )
+                    is_standalone_parallel_art = (
+                        not RE_BACKWARD_REF_BODY.match(line)
+                        and has_own_body
+                        and (
+                            bool(RE_PARALLEL_BYLAW_ART.match(line))
+                            or bool(RE_PAREN_SUBHEADING.match(prev_nonempty))
+                            or (
+                                len(cur_lines) >= 2
+                                and prev_nonempty.endswith((".", "다.", "한다.", "된다.", "있다.", "없다."))
+                            )
+                        )
+                    )
+                    if not is_standalone_parallel_art:
+                        cur_lines.append(line)
+                        continue
 
-                # 부칙 안의 '제1조(시행일)'·'제2조(경과조치)'·무제목 시행 조항 및 임직원 범죄 고발 기준만 부칙 하위 조항으로 유지하고,
+                # 부칙 안의 '제1조(시행일)'·'제2조(경과조치)'·무제목 시행 조항, 임직원 범죄 고발 기준, 부속 서식/계약서는 부칙 하위 조항으로 유지하고,
                 # 합본 내 새 규정 본문 시작은 정상 조항으로 분리 (R02)
                 if in_annex_or_addendum and cur_type == "addendum" and new_type == "article":
+                    form_ctx = (
+                        in_attached_form
+                        or _has_attached_form_context(cur_lines)
+                        or bool(RE_ATTACHED_FORM_ARTICLE_LINE.search(line))
+                    )
+                    if form_ctx:
+                        exits_form_to_compendium_reg = (
+                            addendum_saw_new_reg_cue
+                            and new_num == "제1조"
+                            and bool(RE_REAL_REG_BODY_CUE.search(line))
+                        )
+                        if not exits_form_to_compendium_reg:
+                            in_attached_form = True
+                            cur_lines.append(line)
+                            addendum_sub_count += 1
+                            if new_num == "제1조":
+                                addendum_saw_first_art = True
+                            continue
+                        in_attached_form = False
                     is_std_addendum_art = _is_addendum_article_header(new_title, line, strict=False)
                     tail_ctx = " ".join(cur_lines[-4:])
                     is_embedded_crime_criteria = (
@@ -2300,11 +2532,30 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                             addendum_saw_first_art = True
                         continue
                     in_annex_or_addendum = False
+                    in_attached_form = False
                     seen_ko_body_articles.clear()
                     cur_ko_ord = None
-                # 별표 안의 자체 하위 기준·계약서 조항(예: 정관 [별표] 임직원 범죄 고발 기준 제1조~제7조)은 별표에 귀속 (R06)
+                # 별표 안의 자체 하위 기준·계약서·서식 조항(예: 정관 [별표] 임직원 범죄 고발 기준·위수탁계약서 제1조~제N조)은 별표에 귀속 (R06/R02)
                 # 별표 직후 부칙 시행 조항(예: [별표1] -> 제1조(시행일))은 본문이 아니라 부칙 청크로 전환 (R02)
                 if in_annex_or_addendum and cur_type == "annex" and new_type == "article":
+                    form_ctx = (
+                        in_attached_form
+                        or _has_attached_form_context(cur_lines)
+                        or bool(RE_ATTACHED_FORM_ARTICLE_LINE.search(line))
+                    )
+                    if form_ctx:
+                        exits_form_to_compendium_reg = (
+                            annex_saw_new_reg_cue
+                            and new_num == "제1조"
+                            and bool(RE_REAL_REG_BODY_CUE.search(line))
+                        )
+                        if not exits_form_to_compendium_reg:
+                            in_attached_form = True
+                            annex_sub_mode = True
+                            cur_lines.append(line)
+                            continue
+                        in_attached_form = False
+                        annex_sub_mode = False
                     # 별표 직후 줄바꿈으로 떨어져 나온 관련 조문 표기(예: '[별표 1]\n제47조의2\n... (관련)')는 별표 머리로 유지 (R02)
                     if (
                         not annex_saw_new_reg_cue
@@ -2330,6 +2581,7 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                         addendum_sub_count = 1
                         annex_sub_mode = False
                         annex_saw_new_reg_cue = False
+                        in_attached_form = False
                         cur_ko_ord = None
                         active_en_num_tuple = None
                         seen_en_num_majors_in_scope.clear()
@@ -2358,9 +2610,38 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     in_annex_or_addendum = False
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    in_attached_form = False
                     if was_new_reg_cue or new_num == "제1조":
                         seen_ko_body_articles.clear()
                         cur_ko_ord = None
+
+                # 부칙 헤더 없이 본문 마지막 조항 직후 별지 서식·계약서가 이어지고 제1조가 재등장하면 별지(annex)로 전환 (R02)
+                if (
+                    cur_type == "article"
+                    and not in_annex_or_addendum
+                    and new_type == "article"
+                    and new_num == "제1조"
+                    and "제1조" in seen_ko_body_articles
+                    and not RE_REAL_REG_BODY_CUE.search(line)
+                    and (_has_attached_form_context(cur_lines) or bool(RE_ATTACHED_FORM_ARTICLE_LINE.search(line)))
+                ):
+                    flush()
+                    cur_type = "annex"
+                    cur_num = "[별지 서식]"
+                    cur_title = ""
+                    in_annex_or_addendum = True
+                    in_attached_form = True
+                    annex_sub_mode = True
+                    annex_saw_new_reg_cue = False
+                    addendum_saw_new_reg_cue = False
+                    addendum_saw_first_art = False
+                    addendum_sub_count = 0
+                    cur_ko_ord = None
+                    active_en_num_tuple = None
+                    seen_en_num_majors_in_scope.clear()
+                    seen_en_num_articles_in_scope.clear()
+                    cur_lines.append(line)
+                    continue
 
                 # 부칙 헤더가 누락·병합된 채 본문에 이미 등장한 조항 번호(제1조(시행일) 등)가 부칙 시행 조항으로 재등장하면 부칙 청크로 전환 (R02)
                 if (
@@ -2380,6 +2661,7 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                     addendum_sub_count = 1
                     annex_sub_mode = False
                     annex_saw_new_reg_cue = False
+                    in_attached_form = False
                     cur_ko_ord = None
                     active_en_num_tuple = None
                     seen_en_num_majors_in_scope.clear()
@@ -2391,6 +2673,9 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                 cur_type = new_type
                 cur_num = new_num
                 cur_title = new_title
+                in_attached_form = False
+                in_comparison_table = False
+                comparison_saw_new_reg_cue = False
                 if new_type in ("annex", "addendum"):
                     in_annex_or_addendum = True
                     addendum_saw_new_reg_cue = False
@@ -2427,15 +2712,18 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                         seen_en_num_articles_in_scope.add(new_num)
                 cur_lines.append(line)
             else:
-                if in_annex_or_addendum and len(cur_lines) >= 2:
-                    if cur_type == "addendum":
-                        if len(line) <= 60 and RE_NEW_REG_TITLE_CUE.match(line):
-                            addendum_saw_new_reg_cue = True
-                        elif "(시행일)" in line:
-                            addendum_saw_first_art = True
-                    elif cur_type == "annex":
-                        if len(line) <= 60 and RE_NEW_REG_TITLE_CUE.match(line):
-                            annex_saw_new_reg_cue = True
+                if in_annex_or_addendum:
+                    if _line_signals_attached_form(line):
+                        in_attached_form = True
+                    if len(cur_lines) >= 2:
+                        if cur_type == "addendum":
+                            if len(line) <= 60 and RE_NEW_REG_TITLE_CUE.match(line):
+                                addendum_saw_new_reg_cue = True
+                            elif "(시행일)" in line:
+                                addendum_saw_first_art = True
+                        elif cur_type == "annex":
+                            if len(line) <= 60 and RE_NEW_REG_TITLE_CUE.match(line):
+                                annex_saw_new_reg_cue = True
                 cur_lines.append(line)
 
     flush()
@@ -2449,20 +2737,27 @@ _RE_STUB_BODY_WORD = re.compile(
 
 
 def _drop_header_only_duplicate_stubs(chunks: list[ParsedChunk]) -> list[ParsedChunk]:
-    """같은 문서에 본문이 있는 동일 조항 번호가 존재할 때 제목만 있는 1줄 목차 스텁 청크를 제거하고,
-    동일한 1줄 대제목 스텁의 중복(예: 목차+본문 헤더 반복)을 1건으로 정리합니다 (R03/R04)."""
+    """같은 문서에 본문이 있는 동일 조항 번호가 존재할 때 제목만 있는 1줄 목차 스텁 청크 및
+    신·구조문대비표 스텁('생략'·'현행과 같음') 조각을 제거합니다 (R03/R04/R02)."""
     max_len_by_num: dict[str, int] = {}
+    clean_article_nums: set[str] = set()
     for c in chunks:
         if c.chunk_type == "article":
-            cur_len = len((c.content or "").strip())
+            text = (c.content or "").strip()
+            cur_len = len(text)
             if cur_len > max_len_by_num.get(c.article_num, 0):
                 max_len_by_num[c.article_num] = cur_len
+            if cur_len >= 30 and not RE_COMPARISON_STUB_MARKER.search(text):
+                clean_article_nums.add(c.article_num)
 
     cleaned: list[ParsedChunk] = []
     seen_short_stubs: set[tuple[str, str]] = set()
     for c in chunks:
         if c.chunk_type == "article" and not c.has_table:
             text = (c.content or "").strip()
+            if RE_COMPARISON_STUB_MARKER.search(text):
+                if c.article_num in clean_article_nums or _is_comparison_stub_article(text):
+                    continue
             is_header_only_stub = (
                 "\n" not in text
                 and len(text) < 110

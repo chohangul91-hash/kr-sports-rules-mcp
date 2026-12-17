@@ -454,7 +454,7 @@ def _extract_preamble_reg_title(first_content: str, org_name: str) -> str:
     lines = [
         _collapse_shadow_repeats(unicodedata.normalize("NFC", ln.strip()))
         for ln in first_content.splitlines()
-        if ln.strip()
+        if ln.strip() and re.search(r"[가-힣A-Za-z]", ln)
     ]
     for line in lines[:5]:
         if RE_DATE_ONLY_LINE.match(line) or line.startswith("|") or "---|" in line:
@@ -471,6 +471,9 @@ def _extract_preamble_reg_title(first_content: str, org_name: str) -> str:
     return ""
 
 
+RE_DOC_PUNCT = re.compile(r"[\s._\-·․•ㆍ･∙‧]+")
+
+
 def _subject_key(doc_title: str) -> str:
     """동일 규정의 판본/표기 변형을 하나로 묶기 위한 정규화 비교 키."""
     s = unicodedata.normalize("NFC", doc_title or "").strip()
@@ -478,7 +481,7 @@ def _subject_key(doc_title: str) -> str:
     s = re.sub(r"^20\d{2}년도?", "", s)
     s = re.sub(r"\(해설\)", "", s)
     s = s.replace("자격검증", "자격검정")
-    s = re.sub(r"[\s_\-.,·()]+", "", s)
+    s = re.sub(r"[\s_\-.,·․•ㆍ･∙‧()]+", "", s)
     return s.lower()
 
 
@@ -903,6 +906,80 @@ def _extract_dates_from_text(text: str, max_date: str | None = None) -> list[str
     return found
 
 
+_RE_EXTERNAL_LAW_LINE = re.compile(
+    r"(?:국민체육진흥법|민법|상법|형법|근로기준법|공직자윤리법|청탁금지법|이해충돌방지법|"
+    r"국가공무원법|지방공무원법|공공기관의\s*운영에\s*관한\s*법률|법률\s*제\d+호|대통령령\s*제\d+호|문화체육관광부령)"
+)
+_RE_PREAMBLE_REV_CUE = re.compile(
+    r"(?:제\s*정|개\s*정|전\s*면\s*개\s*정|전\s*부\s*개\s*정|일\s*부\s*개\s*정|"
+    r"최\s*종\s*개\s*정|명칭\s*개정|승\s*인|공\s*포|의\s*결|시\s*행)"
+)
+_RE_ADDENDUM_HEADER_DATE = re.compile(
+    r"부\s*칙\s*[<〈\[【(（][^>〉\]】)）\n]{0,45}"
+    r"(19\d{2}|20\d{2})\s*[.\-년/]\s*(\d{1,2})\s*[.\-월/]\s*(\d{1,2})"
+)
+_RE_ADDENDUM_ENACT_LINE = re.compile(
+    r"(?:(?:이|본|동)\s*(?:규정|정관|규약|규칙|세칙|지침|내규|요강|요령|기준|준칙|강령)[은는][^\n]{0,50}(?:시행|적용)|"
+    r"^(?:제\s*정|개\s*정|전\s*면\s*개\s*정|전\s*부\s*개\s*정|일\s*부\s*개\s*정|부\s*칙))"
+)
+_RE_PROVISO_OR_SUNSET = re.compile(r"(?:까지\s*효력|유예|다만|단\s*,)")
+
+
+def _extract_preamble_revision_dates(chunks: list[dict[str, Any]], max_date: str) -> list[str]:
+    """전문(첫 청크 상단 2,500자)의 명시적 제정·개정·승인·시행 연혁 줄에서 유효한 YYYYMMDD 날짜를 추출합니다."""
+    if not chunks:
+        return []
+    head = str(chunks[0].get("content", "") or "")[:2500]
+    max_year = int(max_date[:4])
+    found: list[str] = []
+    for raw_ln in head.splitlines():
+        s = raw_ln.strip()
+        if not s or len(s) > 140:
+            continue
+        if _RE_EXTERNAL_LAW_LINE.search(s) or _RE_PROVISO_OR_SUNSET.search(s):
+            continue
+        if not _RE_PREAMBLE_REV_CUE.search(s):
+            continue
+        for y_s, m_s, d_s in RE_KO_DATE.findall(s):
+            y, m, d = int(y_s), int(m_s), int(d_s)
+            if 1990 <= y <= max_year:
+                cand = _valid_yyyymmdd(y, m, d)
+                if cand and cand <= max_date:
+                    found.append(cand)
+    return found
+
+
+def _extract_addendum_revision_dates(chunks: list[dict[str, Any]], max_date: str) -> list[str]:
+    """부칙 청크의 헤더 날짜(<YYYY.M.D.>) 및 문서 전체 시행·개정 줄에서 유효한 YYYYMMDD 날짜를 추출합니다."""
+    max_year = int(max_date[:4])
+    found: list[str] = []
+    for c in chunks:
+        if c.get("chunk_type") != "addendum":
+            continue
+        text = str(c.get("content", "") or "")
+        for y_s, m_s, d_s in _RE_ADDENDUM_HEADER_DATE.findall(text):
+            y, m, d = int(y_s), int(m_s), int(d_s)
+            if 1990 <= y <= max_year:
+                cand = _valid_yyyymmdd(y, m, d)
+                if cand and cand <= max_date:
+                    found.append(cand)
+        for raw_ln in text.splitlines():
+            s = raw_ln.strip()
+            if not s or len(s) > 160:
+                continue
+            if _RE_EXTERNAL_LAW_LINE.search(s) or _RE_PROVISO_OR_SUNSET.search(s):
+                continue
+            if not _RE_ADDENDUM_ENACT_LINE.search(s):
+                continue
+            for y_s, m_s, d_s in RE_KO_DATE.findall(s):
+                y, m, d = int(y_s), int(m_s), int(d_s)
+                if 1990 <= y <= max_year:
+                    cand = _valid_yyyymmdd(y, m, d)
+                    if cand and cand <= max_date:
+                        found.append(cand)
+    return found
+
+
 def recover_doc_meta(
     org_name: str,
     doc_type: str,
@@ -912,7 +989,7 @@ def recover_doc_meta(
     crawl_date: str = "",
     as_of: str | None = None,
 ) -> tuple[str, str]:
-    """해시 접미사 파일명 정리 및 본문 부칙/개정일 기반 시행일 역추출.
+    """해시 접미사 파일명 정리 및 본문 부칙/개정연혁 기반 시행일 역추출.
 
     crawl_date는 파일을 받은 날(YYYYMMDD)로, DB를 다른 날 다시 만들어도 수집일을 시행일로 굳히지 않게 합니다.
     """
@@ -929,7 +1006,9 @@ def recover_doc_meta(
 
     # 2) 시행일 역추출:
     #    - 문서 전체 미래 시행일(부칙 시행일 / 영문 표지 In Force 등)은 파일명에 게시일·업로드일이 있더라도 항상 우선 반영
-    #    - 과거 시행일 역추출은 시행일 미상(00000000) 또는 수집일 대체(crawl_placeholder_dates)인 경우에만 수행
+    #    - 수집일 대체(crawl_placeholder_dates) 경로는 부칙과 전문 개정연혁을 항상 함께 합산해 최신 개정일 누락 차단 (R01)
+    #    - 비-수집일 파일명 날짜도 본문 전문·부칙의 명시적 최신 개정일과 대조해 더 최신 개정일이나
+    #      전문·부칙이 교차 확인하는 구판(늦게 게시된 구판 파일)의 게시일 역전을 차단 (R01)
     today_str = _today_kst_yyyymmdd(as_of)
     crawl_placeholder_dates = {"00000000", "20261213"}
     if as_of is None:
@@ -948,15 +1027,18 @@ def recover_doc_meta(
             clean_date = max(future_eff_dates)
         elif clean_date in crawl_placeholder_dates:
             addendum_texts = [c.get("content", "") for c in chunks if c.get("chunk_type") == "addendum"]
-            scan_texts = addendum_texts if addendum_texts else [
-                chunks[0].get("content", "")[:2000],
-                chunks[-1].get("content", "")[-2000:] if len(chunks) > 1 else "",
-            ]
             all_dates: list[str] = []
-            for t in scan_texts:
+            for t in addendum_texts:
                 all_dates.extend(_extract_dates_from_text(t, max_date=bound_date))
-            if not all_dates and addendum_texts:
-                all_dates.extend(_extract_dates_from_text(chunks[0].get("content", "")[:2000], max_date=bound_date))
+            # 부칙에 과거 제정일만 남아 있더라도 전문 개정연혁의 최신 개정일을 항상 함께 반영
+            all_dates.extend(_extract_preamble_revision_dates(chunks, max_date=bound_date))
+            if not all_dates:
+                fallback_texts = [
+                    chunks[0].get("content", "")[:2000],
+                    chunks[-1].get("content", "")[-2000:] if len(chunks) > 1 else "",
+                ]
+                for t in fallback_texts:
+                    all_dates.extend(_extract_dates_from_text(t, max_date=bound_date))
 
             if all_dates:
                 if clean_date != "00000000":
@@ -970,6 +1052,32 @@ def recover_doc_meta(
                     clean_date = max(all_dates)
             elif clean_date != "00000000":
                 clean_date = "00000000"
+        elif clean_date <= today_str:
+            pre_rev = _extract_preamble_revision_dates(chunks, max_date=today_str)
+            add_rev = _extract_addendum_revision_dates(chunks, max_date=today_str)
+            doc_rev = pre_rev + add_rev
+            if doc_rev:
+                max_rev = max(doc_rev)
+                if max_rev > clean_date:
+                    clean_date = max_rev
+                elif max_rev < clean_date:
+                    has_addendum = any(c.get("chunk_type") == "addendum" for c in chunks)
+                    corroborated_older = bool(pre_rev and add_rev) or (
+                        bool(pre_rev) and has_addendum and (int(clean_date[:4]) - int(max_rev[:4]) >= 2)
+                    )
+                    if corroborated_older:
+                        scan_pool = [str(chunks[0].get("content", "") or "")[:2500]] + [
+                            str(c.get("content", "") or "")
+                            for c in chunks
+                            if c.get("chunk_type") == "addendum"
+                        ]
+                        any_newer_or_eq = any(
+                            d >= clean_date
+                            for t in scan_pool
+                            for d in _extract_dates_from_text(t, max_date=today_str)
+                        )
+                        if not any_newer_or_eq:
+                            clean_date = max_rev
 
     clean_doc, clean_date = _normalize_edition_doc_type(clean_doc, clean_date)
     return clean_doc, clean_date
@@ -1120,31 +1228,67 @@ def _merge_edition_year_prefixed_docs(
                 if stem and len(stem) >= 2 and stem in prefix:
                     target_doc = "정관"
 
-        # 3) 구두점/접미사('규정')만 다른 동일 규정명 ('K3.K4리그' -> 'K3K4리그규정')
-        # 단, 접미사 '규정' 추정 병합 전에 전문·원본 파일명에서 별도 독립 규정명(예: 모범선수단상 규정)이 확인되면 흡수 금지 (R02)
+        # 3) 구두점(유니코드 가운뎃점 U+2024 등 포함)/접미사('규정')만 다른 동일 규정명 ('K3.K4리그' -> 'K3K4리그규정')
+        # 단, 접미사 '규정' 추정 병합 전에 전문·원본 파일명을 양쪽 모두 대조해 실제 별도 독립 규정(예: 모범선수단상 규정)일 때만 분리하고,
+        # 양쪽 전문 제목이 동일 규정(예: 클럽라이선스규정)이면 정상 병합한다 (R02/R04)
         if target_doc is None:
-            compact = re.sub(r"[\s._\-·]+", "", doc_type)
-            for cand in (compact, f"{compact}규정"):
-                if cand != doc_type and cand in org_docs:
-                    if cand == f"{compact}규정":
-                        first_row = conn.execute(
-                            "SELECT content FROM articles WHERE regulation_id = ? ORDER BY id ASC LIMIT 1",
-                            [r_id],
-                        ).fetchone()
-                        first_content = first_row[0] if first_row else ""
-                        rec = meta_map.get(source_file or "", {})
-                        pre_title = _extract_preamble_reg_title(first_content, org_name)
-                        orig_title = _clean_reg_title_candidate(rec.get("original_filename", ""), org_name)
-                        real_title = pre_title or (
-                            orig_title if (orig_title and RE_TITLE_SUFFIX.search(orig_title)) else ""
-                        )
-                        if real_title and _subject_key(real_title) != _subject_key(cand):
-                            if real_title != doc_type and real_title not in org_docs:
-                                target_doc = real_title
-                                org_docs.add(real_title)
-                            break
-                    target_doc = cand
-                    break
+            compact = RE_DOC_PUNCT.sub("", doc_type)
+            # 구두점 종류만 다른 동일 키 문서(예: U+2024 '․' vs U+00B7 '·' vs 무구두점) 중 가장 깔끔한 표기로 통합
+            if compact and compact not in org_docs:
+                punct_peers = [
+                    d for d in org_docs
+                    if d != doc_type and RE_DOC_PUNCT.sub("", d) == compact
+                ]
+                if punct_peers:
+                    all_peers = [doc_type, *punct_peers]
+                    canonical_peer = min(
+                        all_peers,
+                        key=lambda d: (1 if re.search(r"[․•ㆍ･∙‧]", d) else 0, len(d), d),
+                    )
+                    if canonical_peer != doc_type:
+                        target_doc = canonical_peer
+            if target_doc is None:
+                for cand in (compact, f"{compact}규정"):
+                    if cand != doc_type and cand in org_docs:
+                        if cand == f"{compact}규정":
+                            first_row = conn.execute(
+                                "SELECT content FROM articles WHERE regulation_id = ? ORDER BY id ASC LIMIT 1",
+                                [r_id],
+                            ).fetchone()
+                            first_content = first_row[0] if first_row else ""
+                            rec = meta_map.get(source_file or "", {})
+                            pre_title = _extract_preamble_reg_title(first_content, org_name)
+                            orig_title = _clean_reg_title_candidate(rec.get("original_filename", ""), org_name)
+                            real_title = pre_title or (
+                                orig_title if (orig_title and RE_TITLE_SUFFIX.search(orig_title)) else ""
+                            )
+                            if real_title and _subject_key(real_title) != _subject_key(cand):
+                                cand_rows = conn.execute(
+                                    """
+                                    SELECT r.source_file,
+                                           (SELECT a.content FROM articles a WHERE a.regulation_id = r.id ORDER BY a.id ASC LIMIT 1)
+                                    FROM regulations r
+                                    WHERE r.org_name = ? AND r.doc_type = ?
+                                    """,
+                                    [org_name, cand],
+                                ).fetchall()
+                                cand_real_keys: set[str] = set()
+                                for c_sf, c_first in cand_rows:
+                                    c_rec = meta_map.get(c_sf or "", {})
+                                    c_pre = _extract_preamble_reg_title(c_first or "", org_name)
+                                    c_orig = _clean_reg_title_candidate(c_rec.get("original_filename", ""), org_name)
+                                    c_real = c_pre or (
+                                        c_orig if (c_orig and RE_TITLE_SUFFIX.search(c_orig)) else ""
+                                    )
+                                    if c_real:
+                                        cand_real_keys.add(_subject_key(c_real))
+                                if _subject_key(real_title) not in cand_real_keys:
+                                    if real_title != doc_type and real_title not in org_docs:
+                                        target_doc = real_title
+                                        org_docs.add(real_title)
+                                    break
+                        target_doc = cand
+                        break
 
         if target_doc:
             new_cat = classify_regulation_category(org_name, target_doc)

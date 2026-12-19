@@ -6,6 +6,11 @@ on:
     - cron: "0 21 * * 0"
   workflow_dispatch:
 
+# 정기 실행과 수동 실행이 겹쳐 DB 릴리즈를 동시에 덮어쓰지 않도록 직렬화
+concurrency:
+  group: sync-regulations
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -150,6 +155,23 @@ jobs:
           python gates/project_gate.py
           pytest -v
           python -m tests.eval_harness
+
+      # 게이트에서 실패해도 1시간짜리 파이프라인 산출물을 남겨 재실행 없이 진단할 수 있게 한다
+      - name: Upload DB artifacts on failure for diagnosis
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sync-failure-db-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            db/sports_rules.db.gz
+            db/sports_rules.db.gz.sha256
+            db/crawler_state.json
+            db/sources.json
+            db/regional_sources.json
+            db/regional_member_sources.json
+            /tmp/db_diff_report.json
 
       - name: Publish compressed DB to db-latest GitHub Release
         env:

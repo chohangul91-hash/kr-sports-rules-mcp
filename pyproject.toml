@@ -2,14 +2,15 @@
 name = "sports-rules-mcp"
 version = "0.7.14"
 requires-python = ">=3.10"
+# CI 설치 버전(3a에서 고정)과 일치시킨다. Dependabot이 주간 갱신 PR을 만든다.
 dependencies = [
-  "mcp",
-  "pdfplumber",
-  "httpx",
-  "beautifulsoup4",
-  "playwright",
-  "pytest",
-  "kordoc",
+  "mcp==2.4.0",
+  "pdfplumber==0.11.11",
+  "httpx==0.29.0",
+  "beautifulsoup4==4.15.0",
+  "playwright==1.66.1",
+  "pytest==9.2.0",
+  "kordoc==0.2.1",
 ]
 
 [tool.pytest.ini_options]

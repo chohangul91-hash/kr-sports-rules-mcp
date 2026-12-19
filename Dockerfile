@@ -16,8 +16,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements-server.txt ./
-RUN pip install --no-cache-dir -r requirements-server.txt
+COPY requirements-server.txt requirements-server.lock ./
+# 전이 의존성까지 해시 검증 후 설치한다 (무인 재배포 시 공급망 변조 차단)
+RUN pip install --no-cache-dir --require-hashes -r requirements-server.lock
 
 COPY src/__init__.py src/rules_service.py src/mcp_server.py ./src/
 # .sha256 변경 시 Docker 빌드 캐시를 자동 무효화해 재배포 때 최신 DB 반영

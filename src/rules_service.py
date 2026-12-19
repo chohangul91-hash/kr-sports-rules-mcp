@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sqlite3
+import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -41,6 +42,20 @@ DEFAULT_LIST_LIMIT = 20
 MAX_SEARCH_LIMIT = 20
 DEFAULT_SEARCH_LIMIT = 5
 MAX_COMPARE_ORGS = 6
+
+# 입력 길이 상한 (공개 인스턴스 CPU 고갈 방지, P1 3c)
+MAX_QUERY_CHARS = 200
+MAX_QUERY_TOKENS = 16
+MAX_ORG_NAME_CHARS = 100
+MAX_DOC_TYPE_CHARS = 200
+MAX_ARTICLE_NUM_CHARS = 50
+MAX_EVIDENCE_ID_CHARS = 64
+MAX_KEYWORD_CHARS = 200
+MAX_CATEGORY_CHARS = 50
+MAX_AROUND_CHARS = 200
+MAX_CURSOR_CHARS = 2048
+# 도구 호출 1회당 검색 쿼리 시간 예산(초). 초과 시 sqlite progress handler로 중단한다.
+QUERY_TIME_BUDGET_SECONDS = 8.0
 
 SNIPPET_MAX_CHARS = 350
 COMPARE_EXCERPT_MAX_CHARS = 300
@@ -858,6 +873,54 @@ def _error_result(code: str, message: str, next_hint: str | None = None) -> Serv
     return ServiceResult(text="\n".join(lines), is_error=True, error_code=code)
 
 
+class _QueryTimeoutError(Exception):
+    """검색 쿼리가 시간 예산(QUERY_TIME_BUDGET_SECONDS)을 초과해 중단됐음을 알립니다."""
+
+
+def _query_tokens(text: str) -> list[str]:
+    """FTS/LIKE 검색에 실제로 쓰이는 토큰 목록을 반환합니다."""
+    return [t for t in re.findall(r"[0-9A-Za-z가-힣]+", text or "") if t]
+
+
+def _validate_length(
+    value: str | None,
+    field_name: str,
+    max_chars: int,
+    next_hint: str,
+) -> ServiceResult | None:
+    """입력 문자열 길이 상한을 검사합니다 (초과 시 잘라내지 않고 안내 오류 반환)."""
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if len(cleaned) > max_chars:
+        return _error_result(
+            "INVALID_INPUT",
+            f"{field_name} 입력이 너무 깁니다 (최대 {max_chars}자, 요청: {len(cleaned)}자).",
+            next_hint,
+        )
+    return None
+
+
+def _validate_query_input(
+    value: str,
+    field_name: str,
+    next_hint: str,
+) -> ServiceResult | None:
+    """검색어/주제 길이(200자)와 토큰 수(16개) 상한을 검사합니다."""
+    length_err = _validate_length(value, field_name, MAX_QUERY_CHARS, next_hint)
+    if length_err is not None:
+        return length_err
+    token_count = len(_query_tokens(value))
+    if token_count > MAX_QUERY_TOKENS:
+        return _error_result(
+            "INVALID_INPUT",
+            f"{field_name} 토큰이 너무 많습니다 (최대 {MAX_QUERY_TOKENS}개, 요청: {token_count}개). "
+            "핵심 단어만 남겨 다시 호출하세요.",
+            next_hint,
+        )
+    return None
+
+
 def wrap_external_data(text: str) -> str:
     """외부 DB 규정 원문을 프롬프트 인젝션 완화 경계(`<data>`)로 감쌉니다.
 
@@ -1143,8 +1206,8 @@ def _unavailable_org_error(raw_org: str | None) -> ServiceResult | None:
 
 
 def _build_fts_query(query: str, operator: str = "AND") -> str:
-    """FTS5 MATCH용 안전 쿼리 문자열을 생성합니다."""
-    tokens = [t for t in re.findall(r"[0-9A-Za-z가-힣]+", query) if t]
+    """FTS5 MATCH용 안전 쿼리 문자열을 생성합니다 (내부 확장 질의도 토큰 상한 적용)."""
+    tokens = _query_tokens(query)[:MAX_QUERY_TOKENS]
     if not tokens:
         return ""
     return f" {operator} ".join(f'"{tok}"*' for tok in tokens)
@@ -1405,6 +1468,45 @@ def _hybrid_search_rows(
     limit: int = DEFAULT_SEARCH_LIMIT,
     exact_org: bool = False,
     latest_overrides: tuple[frozenset[int], frozenset[int]] | None = None,
+    deadline: float | None = None,
+) -> list[sqlite3.Row]:
+    """시간 예산(progress handler)을 적용해 하이브리드 검색을 실행합니다.
+
+    deadline은 도구 호출 단위로 공유되는 monotonic 마감 시각입니다. 초과 시
+    sqlite가 쿼리를 중단하고 _QueryTimeoutError로 변환됩니다.
+    """
+    effective_deadline = deadline if deadline is not None else time.monotonic() + QUERY_TIME_BUDGET_SECONDS
+    conn.set_progress_handler(lambda: 1 if time.monotonic() > effective_deadline else 0, 10000)
+    try:
+        return _hybrid_search_rows_inner(
+            conn,
+            query=query,
+            org_name=org_name,
+            category=category,
+            only_latest=only_latest,
+            limit=limit,
+            exact_org=exact_org,
+            latest_overrides=latest_overrides,
+            deadline=effective_deadline,
+        )
+    except sqlite3.OperationalError as exc:
+        if "interrupted" in str(exc).lower():
+            raise _QueryTimeoutError(str(exc)) from exc
+        raise
+    finally:
+        conn.set_progress_handler(None, 0)
+
+
+def _hybrid_search_rows_inner(
+    conn: sqlite3.Connection,
+    query: str,
+    org_name: str | None = None,
+    category: str | None = None,
+    only_latest: bool = True,
+    limit: int = DEFAULT_SEARCH_LIMIT,
+    exact_org: bool = False,
+    latest_overrides: tuple[frozenset[int], frozenset[int]] | None = None,
+    deadline: float | None = None,
 ) -> list[sqlite3.Row]:
     """FTS5 전문 검색 + 한국어 합성어 대응 LIKE 하이브리드 검색."""
     q_clean = query.strip()
@@ -1474,13 +1576,18 @@ def _hybrid_search_rows(
                     if row["id"] not in seen_ids:
                         candidates[row["id"]] = row
             except sqlite3.OperationalError:
+                # 시간 예산 초과로 중단된 경우 삼키지 않고 상위로 전파한다
+                if deadline is not None and time.monotonic() > deadline:
+                    raise
                 pass
         for row in _rerank_search_rows(list(candidates.values()), family_pats, scoped=bool(org_name)):
             seen_ids.add(row["id"])
             results.append(row)
 
     if not results:
-        tokens = [t for t in re.findall(r"[0-9A-Za-z가-힣]+", q_clean) if t]
+        # LIKE 폴백은 토큰마다 전수 스캔 조건이 늘어나므로 토큰 상한으로 패턴 수를 제한한다
+        # (전체 질의 1개 + 토큰 최대 16개 = 패턴 최대 17개).
+        tokens = _query_tokens(q_clean)[:MAX_QUERY_TOKENS]
         like_patterns = [f"%{_escape_like(q_clean)}%"] + [f"%{_escape_like(t)}%" for t in tokens if t != q_clean]
         like_conds = " OR ".join(
             "(a.article_title LIKE ? ESCAPE '\\' OR a.content LIKE ? ESCAPE '\\' OR a.doc_type LIKE ? ESCAPE '\\')"
@@ -1523,7 +1630,18 @@ def svc_list_available_regulations(
     db_path: Path | None = None,
     as_of: str | None = None,
 ) -> ServiceResult:
-    """단체별 규정 요약 또는 조건별 규정 목록을 조회합니다."""
+    """단체별 규정 요약 또는 조건별 규정 목록을 조회합니다.
+
+    입력 상한: org_name 100자, keyword 200자, category 50자, cursor 2048자.
+    """
+    for length_err in (
+        _validate_length(org_name, "org_name", MAX_ORG_NAME_CHARS, "list_available_regulations() 로 등록된 단체명을 확인하세요."),
+        _validate_length(keyword, "keyword", MAX_KEYWORD_CHARS, 'list_available_regulations(keyword="정관") 처럼 짧은 키워드로 호출하세요.'),
+        _validate_length(category, "category", MAX_CATEGORY_CHARS, 'list_available_regulations(category="international_rule") 처럼 호출하세요.'),
+        _validate_length(cursor, "cursor", MAX_CURSOR_CHARS, "list_available_regulations() 로 처음부터 다시 조회하세요."),
+    ):
+        if length_err is not None:
+            return length_err
     ref_date = _today_kst_yyyymmdd(as_of)
     clamped_limit = max(1, min(int(limit), MAX_LIST_LIMIT))
     org_input = org_name.strip() if org_name and org_name.strip() else None
@@ -1892,13 +2010,57 @@ def svc_search_regulations(
     db_path: Path | None = None,
     as_of: str | None = None,
 ) -> ServiceResult:
-    """규정 조항 및 별표·경기규칙에서 키워드를 검색하고, 1순위 결과의 원문 조회 호출을 안내합니다."""
+    """규정 조항 및 별표·경기규칙에서 키워드를 검색하고, 1순위 결과의 원문 조회 호출을 안내합니다.
+
+    입력 상한: query 200자·토큰 16개, org_name 100자, category 50자.
+    검색 쿼리 시간 예산은 호출당 8초입니다.
+    """
+    try:
+        return _svc_search_regulations_impl(
+            query=query,
+            org_name=org_name,
+            category=category,
+            only_latest=only_latest,
+            limit=limit,
+            db_path=db_path,
+            as_of=as_of,
+        )
+    except _QueryTimeoutError:
+        return _error_result(
+            "QUERY_TIMEOUT",
+            f"검색이 시간 예산({QUERY_TIME_BUDGET_SECONDS:.0f}초)을 초과해 중단됐습니다.",
+            'search_regulations(query="징계") 처럼 더 짧은 핵심 단어로 다시 호출하세요.',
+        )
+
+
+def _svc_search_regulations_impl(
+    query: str,
+    org_name: str | None = None,
+    category: str | None = None,
+    only_latest: bool = True,
+    limit: int = DEFAULT_SEARCH_LIMIT,
+    db_path: Path | None = None,
+    as_of: str | None = None,
+) -> ServiceResult:
     if not query or not query.strip():
         return _error_result(
             "INVALID_INPUT",
             "검색어(query)가 비어 있습니다.",
             'search_regulations(query="징계") 처럼 1글자 이상의 검색어를 입력하세요.',
         )
+    query_err = _validate_query_input(
+        query,
+        "검색어(query)",
+        'search_regulations(query="징계") 처럼 핵심 단어만 남겨 다시 호출하세요.',
+    )
+    if query_err is not None:
+        return query_err
+    for length_err in (
+        _validate_length(org_name, "org_name", MAX_ORG_NAME_CHARS, "list_available_regulations() 로 등록된 단체명을 확인하세요."),
+        _validate_length(category, "category", MAX_CATEGORY_CHARS, 'search_regulations(query="foul", category="international_rule") 처럼 호출하세요.'),
+    ):
+        if length_err is not None:
+            return length_err
     if not _has_searchable_token(query):
         return _error_result(
             "INVALID_INPUT",
@@ -1921,6 +2083,7 @@ def svc_search_regulations(
     retry_note = ""
     ref_date = _today_kst_yyyymmdd(as_of)
     db_ver = _db_fingerprint(db_path)
+    deadline = time.monotonic() + QUERY_TIME_BUDGET_SECONDS
 
     with _connect(db_path) as conn:
         latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date)
@@ -1967,6 +2130,7 @@ def svc_search_regulations(
             limit=clamped_limit,
             exact_org=bool(resolved_org),
             latest_overrides=search_overrides,
+            deadline=deadline,
         )
 
         # 0건 시 약칭/동의어 확장 및 한영 교차 검색 자동 재시도
@@ -1982,6 +2146,7 @@ def svc_search_regulations(
                     limit=clamped_limit,
                     exact_org=bool(resolved_org),
                     latest_overrides=search_overrides,
+                    deadline=deadline,
                 )
                 if rows:
                     retry_note = f" (자동 확장: '{effective_query}' -> '{expanded}')"
@@ -1999,6 +2164,7 @@ def svc_search_regulations(
                     limit=clamped_limit,
                     exact_org=bool(resolved_org),
                     latest_overrides=search_overrides,
+                    deadline=deadline,
                 )
                 if rows:
                     retry_note = f" (한영 교차 확장: '{effective_query}' -> '{en_expanded}')"
@@ -2416,7 +2582,20 @@ def svc_get_exact_article(
 
     evidence_id가 주어지면 해당 판본·위치를 우선 조회하며, 함께 전달한 org_name/doc_type/article_num과
     불일치하면 오류를 반환합니다.
+
+    입력 상한: org_name 100자, doc_type 200자, article_num 50자,
+    evidence_id 64자, around 200자, cursor 2048자.
     """
+    for length_err in (
+        _validate_length(org_name, "org_name", MAX_ORG_NAME_CHARS, "list_available_regulations() 로 등록된 단체명을 확인하세요."),
+        _validate_length(doc_type, "doc_type", MAX_DOC_TYPE_CHARS, 'search_regulations(query="핵심키워드") 로 정확한 규정명을 확인하세요.'),
+        _validate_length(article_num, "article_num", MAX_ARTICLE_NUM_CHARS, 'get_exact_article(article_num="제1조") 처럼 조항번호만 입력하세요.'),
+        _validate_length(evidence_id, "evidence_id", MAX_EVIDENCE_ID_CHARS, 'search_regulations(query="핵심키워드") 로 evidence_id를 다시 확인하세요.'),
+        _validate_length(around, "around", MAX_AROUND_CHARS, "around에는 핵심 단어만 입력해 다시 호출하세요."),
+        _validate_length(cursor, "cursor", MAX_CURSOR_CHARS, 'search_regulations(query="핵심키워드") 로 처음부터 다시 조회하세요.'),
+    ):
+        if length_err is not None:
+            return length_err
     ref_date = _today_kst_yyyymmdd(as_of)
     db_ver = _db_fingerprint(db_path)
     ev_clean = evidence_id.strip() if evidence_id and evidence_id.strip() else ""
@@ -2866,13 +3045,47 @@ def svc_compare_provisions(
     db_path: Path | None = None,
     as_of: str | None = None,
 ) -> ServiceResult:
-    """여러 체육 종목단체의 특정 주제 관련 조항을 나란히 비교합니다."""
+    """여러 체육 종목단체의 특정 주제 관련 조항을 나란히 비교합니다.
+
+    입력 상한: topic 200자·토큰 16개, 단체명 각 100자, 단체 최대 6개.
+    검색 쿼리 시간 예산은 호출당 8초입니다.
+    """
+    try:
+        return _svc_compare_provisions_impl(
+            topic=topic,
+            org_list=org_list,
+            only_latest=only_latest,
+            db_path=db_path,
+            as_of=as_of,
+        )
+    except _QueryTimeoutError:
+        return _error_result(
+            "QUERY_TIMEOUT",
+            f"비교 검색이 시간 예산({QUERY_TIME_BUDGET_SECONDS:.0f}초)을 초과해 중단됐습니다.",
+            'compare_provisions(topic="징계", org_list=["대한체육회"]) 처럼 주제와 단체를 줄여 다시 호출하세요.',
+        )
+
+
+def _svc_compare_provisions_impl(
+    topic: str,
+    org_list: list[str],
+    only_latest: bool = True,
+    db_path: Path | None = None,
+    as_of: str | None = None,
+) -> ServiceResult:
     if not topic or not topic.strip():
         return _error_result(
             "INVALID_INPUT",
             "비교 주제(topic)가 비어 있습니다.",
             'compare_provisions(topic="징계", org_list=["대한체육회", "대한검도회"]) 처럼 주제를 입력하세요.',
         )
+    topic_err = _validate_query_input(
+        topic,
+        "비교 주제(topic)",
+        'compare_provisions(topic="징계", org_list=["대한체육회", "대한검도회"]) 처럼 핵심 단어만 남겨 다시 호출하세요.',
+    )
+    if topic_err is not None:
+        return topic_err
     if not _has_searchable_token(topic):
         return _error_result(
             "INVALID_INPUT",
@@ -2897,10 +3110,20 @@ def svc_compare_provisions(
             f"한 번에 비교할 수 있는 단체 수는 최대 {MAX_COMPARE_ORGS}개입니다 (요청: {len(org_list)}개).",
             f'compare_provisions(topic="{topic.strip()}", org_list={org_list[:MAX_COMPARE_ORGS]!r}) 처럼 나누어 호출하세요.',
         )
+    for raw_org in org_list:
+        org_err = _validate_length(
+            raw_org,
+            "org_list 단체명",
+            MAX_ORG_NAME_CHARS,
+            'compare_provisions(topic="징계", org_list=["대한체육회"]) 처럼 정식 단체명으로 호출하세요.',
+        )
+        if org_err is not None:
+            return org_err
 
     ref_date = _today_kst_yyyymmdd(as_of)
     db_ver = _db_fingerprint(db_path)
     effective_topic = topic.strip()
+    deadline = time.monotonic() + QUERY_TIME_BUDGET_SECONDS
     sections = [f"# '{effective_topic}' 주제 단체별 규정 비교\n"]
     found_orgs = 0
     first_hit: sqlite3.Row | None = None
@@ -2946,6 +3169,7 @@ def svc_compare_provisions(
                 limit=2,
                 exact_org=True,
                 latest_overrides=search_overrides,
+                deadline=deadline,
             )
             snippet_query = effective_topic
             if not rows:
@@ -2959,6 +3183,7 @@ def svc_compare_provisions(
                         limit=2,
                         exact_org=True,
                         latest_overrides=search_overrides,
+                        deadline=deadline,
                     )
                     if rows:
                         snippet_query = expanded
@@ -2973,6 +3198,7 @@ def svc_compare_provisions(
                         limit=2,
                         exact_org=True,
                         latest_overrides=search_overrides,
+                        deadline=deadline,
                     )
                     if rows:
                         snippet_query = en_expanded

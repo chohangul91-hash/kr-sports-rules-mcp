@@ -246,7 +246,7 @@ def list_available_regulations(
     limit: int = DEFAULT_LIST_LIMIT,
     cursor: str | None = None,
 ) -> CallToolResult:
-    """단체별 규정 보유 요약(인자 생략 시) 또는 단체·키워드·카테고리(admin|game_rule|international_rule)별 규정 목록 조회(cursor 이어 읽기 지원)."""
+    """단체별 규정 보유 요약(인자 생략 시) 또는 단체·키워드·카테고리(admin|game_rule|international_rule)별 규정 목록 조회(cursor 이어 읽기 지원, org_name 100자·keyword 200자 상한)."""
     return _to_call_tool_result(
         svc_list_available_regulations(
             org_name=org_name,
@@ -268,7 +268,7 @@ def search_regulations(
     only_latest: bool = True,
     limit: int = DEFAULT_SEARCH_LIMIT,
 ) -> CallToolResult:
-    """규정 조항·별표·경기규칙에서 키워드를 하이브리드 검색합니다(category: admin|game_rule|international_rule)."""
+    """규정 조항·별표·경기규칙에서 키워드를 하이브리드 검색합니다(category: admin|game_rule|international_rule, query 200자·토큰 16개 상한)."""
     return _to_call_tool_result(
         svc_search_regulations(
             query=query,
@@ -292,7 +292,7 @@ def get_exact_article(
     around: str | None = None,
     cursor: str | None = None,
 ) -> CallToolResult:
-    """지정된 조항·별표 원문을 조회합니다(evidence_id 우선, 긴 조항은 full=True·around·cursor로 이어서 확인)."""
+    """지정된 조항·별표 원문을 조회합니다(evidence_id 우선, 긴 조항은 full=True·around·cursor로 이어서 확인, org_name 100자·doc_type 200자·article_num 50자·evidence_id 64자 상한)."""
     return _to_call_tool_result(
         svc_get_exact_article(
             org_name=org_name,
@@ -314,7 +314,7 @@ def compare_provisions(
     org_list: list[str],
     only_latest: bool = True,
 ) -> CallToolResult:
-    """최대 6개 체육 종목단체의 특정 주제(예: 징계, 국가대표 선발) 관련 규정을 나란히 비교합니다."""
+    """최대 6개 체육 종목단체의 특정 주제(예: 징계, 국가대표 선발) 관련 규정을 나란히 비교합니다(topic 200자·토큰 16개 상한)."""
     return _to_call_tool_result(
         svc_compare_provisions(
             topic=topic,

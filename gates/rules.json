@@ -10,6 +10,9 @@
       "MAX_LIST_LIMIT",
       "MAX_SEARCH_LIMIT",
       "MAX_COMPARE_ORGS",
+      "MAX_QUERY_CHARS",
+      "MAX_QUERY_TOKENS",
+      "QUERY_TIME_BUDGET_SECONDS",
       "HINT_PREFIX",
       "def wrap_external_data"
     ],

@@ -1156,6 +1156,9 @@ _BM25_WEIGHTED = "bm25(articles_fts, 1.0, 2.0, 1.0, 3.0, 1.0)"
 SEARCH_POOL_SIZE = 60
 SEARCH_FAMILY_POOL_SIZE = 20
 SEARCH_UMBRELLA_POOL_SIZE = 15
+SEARCH_UMBRELLA_FAMILY_POOL_SIZE = 10
+# 단체 미지정 주제어 질문에서 상위 기구 관할 규정 1건을 보장할 순위 (0이면 끔)
+SEARCH_UMBRELLA_FAMILY_SLOT = 2
 # 질문 주제를 관할하는 규정군(예: 징계 → 스포츠공정위원회규정)에 주는 가산 비율
 SEARCH_FAMILY_BOOST = 0.8
 # 단체를 지정하지 않은 검색에서 모든 회원단체에 적용되는 상위 기구 규정에 주는 가산 비율
@@ -1235,7 +1238,16 @@ def _rerank_search_rows(
     ordered = [r for _, _, r in scored]
     if not scoped:
         ordered = _diversify_rows(ordered, SEARCH_MAX_PER_ORG_UNSCOPED, "org_name")
-    return _diversify_rows(ordered, SEARCH_MAX_PER_REGULATION, "regulation_id")
+    ordered = _diversify_rows(ordered, SEARCH_MAX_PER_REGULATION, "regulation_id")
+    # 단체 미지정 + 주제어 질문: 모든 회원단체에 적용되는 상위 기구의 관할 규정 중 가장 맞는 1건을
+    # SEARCH_UMBRELLA_FAMILY_SLOT위 안에 보장합니다 (긴 징계기준표가 bm25 길이 정규화로 밀리는 문제 보완, v0.7.14)
+    if not scoped and fam_lower and SEARCH_UMBRELLA_FAMILY_SLOT > 0:
+        for idx, r in enumerate(ordered):
+            if r["org_name"] in UMBRELLA_ORGS and any(p in str(r["doc_type"] or "").lower() for p in fam_lower):
+                if idx >= SEARCH_UMBRELLA_FAMILY_SLOT:
+                    ordered.insert(SEARCH_UMBRELLA_FAMILY_SLOT - 1, ordered.pop(idx))
+                break
+    return ordered
 
 
 def _normalize_article_num(article_num: str) -> list[str]:
@@ -1429,6 +1441,17 @@ def _hybrid_search_rows(
     if not org_name:
         umb_where = extra_where + f" AND a.org_name IN ({','.join('?' * len(UMBRELLA_ORGS))})"
         pools.append((umb_where, [*base_params, *UMBRELLA_ORGS], SEARCH_UMBRELLA_POOL_SIZE))
+        # 상위 기구의 주제 관할 규정(예: 대한체육회 스포츠공정위원회규정 징계기준표)은 긴 표라 bm25가 크게 깎여
+        # 위 후보군에 못 드는 경우가 있어, 교집합을 따로 소수 수집합니다 (v0.7.14)
+        if family_pats and SEARCH_UMBRELLA_FAMILY_POOL_SIZE > 0:
+            uf_where = umb_where + " AND (" + " OR ".join("a.doc_type LIKE ?" for _ in family_pats) + ")"
+            pools.append(
+                (
+                    uf_where,
+                    [*base_params, *UMBRELLA_ORGS, *(f"%{p}%" for p in family_pats)],
+                    SEARCH_UMBRELLA_FAMILY_POOL_SIZE,
+                )
+            )
 
     for op in ("AND", "OR"):
         if len(results) >= limit:

@@ -288,6 +288,25 @@ def test_rerank_umbrella_boost_only_when_org_not_specified() -> None:
     assert [r["id"] for r in _rerank_search_rows(_rows(specs), [], scoped=True)] == [1, 2]
 
 
+def test_rerank_guarantees_umbrella_governing_rule_slot_when_unscoped() -> None:
+    """단체 미지정 주제어 질문에서는 상위 기구의 관할 규정 1건이 2위 안에 와야 하고, 단체 지정 시에는 적용하지 않는다."""
+    specs = [
+        {"id": 1, "reg": 1, "org": "전라남도장애인체육회", "doc": "징계규정", "score": -10.0},
+        {"id": 2, "reg": 2, "org": "경기도체육회", "doc": "징계의양정에관한규정", "score": -9.9},
+        {"id": 3, "reg": 3, "org": "제주특별자치도체육회", "doc": "징계내규", "score": -9.8},
+        {"id": 4, "reg": 4, "org": "대한체육회", "doc": "스포츠공정위원회규정", "score": -1.0},
+    ]
+    pats = _topic_family_patterns("음주운전")
+    out = [r["id"] for r in _rerank_search_rows(_rows(specs), pats, scoped=False)]
+    assert out.index(4) == 1 and out[0] == 1 and len(out) == 4
+    # 주제어가 없으면 보장하지 않음
+    out_nofam = [r["id"] for r in _rerank_search_rows(_rows(specs), [], scoped=False)]
+    assert out_nofam.index(4) == 3
+    # 이미 1위면 그대로
+    specs_top = [{**specs[3], "score": -30.0}, *specs[:3]]
+    assert [r["id"] for r in _rerank_search_rows(_rows(specs_top), pats, scoped=False)][0] == 4
+
+
 def test_rerank_limits_single_regulation_and_org_dominance() -> None:
     same_reg = [{"id": i, "reg": 100, "score": -10.0 + i * 0.1} for i in range(1, 6)]
     other = [{"id": 9, "reg": 200, "score": -1.0}]
@@ -342,6 +361,18 @@ def test_real_db_discipline_queries_surface_sports_fairness_rules(query: str, wi
     res = svc_search_regulations(query=query, org_name="대한체육회", db_path=db)
     assert res.is_error is False
     assert "스포츠공정위원회규정" in _top_doc_types(res.text)[:within], res.text[:600]
+
+
+@pytest.mark.parametrize("query", ["승부조작", "음주운전", "편파판정", "출전정지 기간"])
+def test_real_db_unscoped_discipline_queries_surface_ksoc_standard(query: str) -> None:
+    """단체 미지정 징계 주제 질문에서 모든 회원단체에 적용되는 대한체육회 스포츠공정위원회규정이 2위 안에 있어야 한다."""
+    db = _real_db()
+    if db is None or not _real_has(db, "대한체육회", "스포츠공정위원회규정", query.split()[0]):
+        pytest.skip("실제 DB 또는 전제 조항 없음")
+    res = svc_search_regulations(query=query, db_path=db)
+    assert res.is_error is False
+    heads = [ln for ln in res.text.splitlines() if ln.startswith("### ")][:2]
+    assert any("[대한체육회] 스포츠공정위원회규정" in h for h in heads), res.text[:800]
 
 
 def test_real_db_existing_good_rankings_are_kept() -> None:

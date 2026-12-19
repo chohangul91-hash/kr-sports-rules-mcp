@@ -16,6 +16,7 @@ import logging
 import re
 import sqlite3
 import unicodedata
+import urllib.parse
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -323,6 +324,160 @@ def _load_crawler_state_meta(state_path: Path = CRAWLER_STATE_PATH) -> dict[str,
             "crawl_date": str(rec.get("updated_at") or "")[:10].replace("-", ""),
         }
     return meta
+
+
+_SOURCE_URL_RE = re.compile(r"^https?://[^\s<>\"'`]+$", re.IGNORECASE)
+SOURCE_URL_MAX_LEN = 2048
+
+
+def clean_source_url(url: Any) -> str:
+    """원문 출처 URL을 http(s) 절대 주소만 허용해 정리합니다.
+
+    공백·한글·따옴표 등은 퍼센트 인코딩해 그대로 클릭 가능한 링크로 만들고(기존 %XX는 유지),
+    http(s)가 아니거나 너무 길면 폐기합니다.
+    """
+    text = str(url or "").strip()
+    if not text.lower().startswith(("http://", "https://")):
+        return ""
+    text = urllib.parse.quote(text, safe=":/?#[]@!$&()*+,;=%~-._")
+    if len(text) > SOURCE_URL_MAX_LEN or not _SOURCE_URL_RE.match(text):
+        return ""
+    return text
+
+
+def _prefer_post_page_url(url: str) -> str:
+    """그누보드 첨부 다운로드 주소(bbs/download.php?bo_table=..&wr_id=..)를 게시글 주소(board.php)로 바꿉니다.
+
+    다운로드 주소는 세션·리퍼러·만료 토큰(nonce)을 확인해 직접 열면 '잘못된 접근' 화면이 뜨는 경우가 많아,
+    첨부파일이 걸린 원 게시글을 원문 출처로 안내하는 편이 오래 유효합니다.
+    """
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return url
+    query = urllib.parse.parse_qs(parts.query)
+    # 워드프레스 KBoard 첨부(action=kboard_file_download&...-nonce=) -> 게시글 보기(mod=document)
+    if (query.get("action") or [""])[0] == "kboard_file_download" and query.get("uid"):
+        kb_query = {"page_id": (query.get("page_id") or [""])[0], "uid": query["uid"][0], "mod": "document"}
+        kb_query = {k: v for k, v in kb_query.items() if v}
+        return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, urllib.parse.urlencode(kb_query), ""))
+    if not parts.path.endswith("/download.php"):
+        return url
+    bo_table = (query.get("bo_table") or [""])[0]
+    wr_id = (query.get("wr_id") or [""])[0]
+    if not bo_table or not wr_id:
+        return url
+    view_path = parts.path[: -len("download.php")] + "board.php"
+    view_query = urllib.parse.urlencode({"bo_table": bo_table, "wr_id": wr_id})
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, view_path, view_query, ""))
+
+
+def _load_source_url_map(
+    state_path: Path | None,
+    intl_sources_path: Path | None = None,
+) -> dict[str, str]:
+    """수집 기록에서 원본 파일명(saved_filename) -> 원문 다운로드 URL 매핑을 만듭니다.
+
+    - 게시글 1건에서 여러 파일을 받은 경우 saved_filename이 ", "로 이어져 있으므로 파일별로 나눕니다.
+    - 국제 규칙은 파일명이 키이고 URL이 source_url 필드에 있으므로 이를 우선 사용합니다.
+    - 같은 파일명이 여러 기록에 있으면 가장 최근 updated_at 기록의 URL을 씁니다.
+    """
+    url_map: dict[str, tuple[str, str]] = {}
+
+    def _put(filename: str, url: str, ts: str) -> None:
+        fn = unicodedata.normalize("NFC", filename.strip())
+        clean = clean_source_url(url)
+        if clean:
+            clean = clean_source_url(_prefer_post_page_url(clean))
+        if not fn or not clean:
+            return
+        prev = url_map.get(fn)
+        if prev is None or ts >= prev[1]:
+            url_map[fn] = (clean, ts)
+
+    if state_path and state_path.exists():
+        try:
+            raw = json.loads(state_path.read_text(encoding="utf-8"))
+        except Exception:
+            raw = {}
+        for key, rec in (raw.get("files") or {}).items():
+            if not isinstance(rec, dict):
+                continue
+            key_str = str(key or "")
+            url = str(rec.get("source_url") or "") or (key_str if key_str.lower().startswith(("http://", "https://")) else "")
+            if not url:
+                continue
+            ts = str(rec.get("updated_at") or "")
+            saved = str(rec.get("saved_filename") or "")
+            names = [n for n in saved.split(", ") if n.strip()] if saved else [key_str]
+            for name in names:
+                _put(name, url, ts)
+
+    if intl_sources_path and intl_sources_path.exists():
+        try:
+            items = json.loads(intl_sources_path.read_text(encoding="utf-8"))
+        except Exception:
+            items = []
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
+            org, dt, eff = item.get("org_name"), item.get("doc_type"), item.get("effective_date")
+            if org and dt and eff and item.get("url"):
+                fn = unicodedata.normalize("NFC", f"{org}_{dt}_{eff}.pdf")
+                if fn not in url_map:
+                    _put(fn, str(item["url"]), "")
+
+    return {fn: url for fn, (url, _) in url_map.items()}
+
+
+_ORG_STEM_PREFIXES: tuple[str, ...] = (
+    "대한민국", "대한", "한국",
+    "서울특별시", "부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시", "울산광역시",
+    "세종특별자치시", "경기도", "강원특별자치도", "강원도", "충청북도", "충청남도", "전북특별자치도",
+    "전라북도", "전라남도", "경상북도", "경상남도", "제주특별자치도",
+)
+_GENERIC_ORG_STEMS = frozenset({"", "체육회", "장애인체육회"})
+
+
+def _org_stem(org: str) -> str:
+    """'대한보디빌딩협회'·'전라남도보디빌딩협회' -> '보디빌딩협회'처럼 지역·국가 접두어를 뗀 종목 단체 이름."""
+    text = unicodedata.normalize("NFC", str(org or "")).strip()
+    for pre in sorted(_ORG_STEM_PREFIXES, key=len, reverse=True):
+        if text.startswith(pre):
+            return text[len(pre):]
+    return text
+
+
+def _assign_source_urls(conn: sqlite3.Connection, url_map: dict[str, str]) -> int:
+    """원문 URL이 비어 있는 규정에 수집 기록의 URL을 채우고 채운 건수를 반환합니다.
+
+    파일명이 정확히 같지 않으면, 같은 종목의 다른 단체(예: 대한보디빌딩협회 ↔ 전라남도보디빌딩협회)가
+    같은 게시판을 공유해 수집 기록이 그 단체 이름으로 덮어써진 경우에 한해, 단체명 접두어를 뺀
+    나머지(분류번호·규정명·날짜)가 같고 URL이 하나로만 이어질 때 그 URL을 씁니다.
+    종목이 다른 단체의 우연히 같은 규정명·날짜 파일(예: 정관_20260415)은 잇지 않습니다.
+    """
+    if not url_map:
+        return 0
+    suffix_cands: dict[str, set[tuple[str, str]]] = {}
+    for fn, url in url_map.items():
+        if "_" in fn:
+            org_part, rest = fn.split("_", 1)
+            suffix_cands.setdefault(rest, set()).add((_org_stem(org_part), url))
+    assigned = 0
+    rows = conn.execute("SELECT id, org_name, source_file FROM regulations WHERE source_url = ''").fetchall()
+    for rid, org_name, source_file in rows:
+        sf = unicodedata.normalize("NFC", str(source_file or ""))
+        url = url_map.get(sf, "")
+        if not url and "_" in sf:
+            stem = _org_stem(org_name)
+            if stem not in _GENERIC_ORG_STEMS:
+                urls = {u for s_stem, u in suffix_cands.get(sf.split("_", 1)[1], set()) if s_stem == stem}
+                if len(urls) == 1:
+                    url = next(iter(urls))
+        if url:
+            conn.execute("UPDATE regulations SET source_url = ? WHERE id = ?", [url, rid])
+            assigned += 1
+    return assigned
 
 
 _IGNORE_QUALIFIER_RE = re.compile(
@@ -804,7 +959,8 @@ CREATE TABLE regulations (
     article_count INTEGER NOT NULL DEFAULT 0,
     annex_count INTEGER NOT NULL DEFAULT 0,
     is_latest INTEGER NOT NULL DEFAULT 0,
-    legacy_warning TEXT NOT NULL DEFAULT ''
+    legacy_warning TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE articles (
@@ -830,6 +986,8 @@ CREATE INDEX idx_regulations_category ON regulations(category, is_latest);
 CREATE INDEX idx_articles_org_doc ON articles(org_name, doc_type, is_latest);
 CREATE INDEX idx_articles_category ON articles(category, is_latest);
 CREATE INDEX idx_articles_num ON articles(article_num);
+-- 규정별 조항 존재 확인·조회(판본 동적 최신 판정 등)가 articles 전체를 스캔하지 않도록 (v0.7.13)
+CREATE INDEX idx_articles_regulation ON articles(regulation_id);
 
 CREATE VIRTUAL TABLE articles_fts USING fts5(
     org_name,
@@ -2001,13 +2159,19 @@ def build_database(
             """
         )
 
+        # 원문 출처 URL 부여 (폴백 복사본 중 URL이 비어 있는 규정 포함)
+        source_url_count = _assign_source_urls(
+            conn,
+            _load_source_url_map(eff_state_path, INTL_SOURCES_PATH if eff_state_path else None),
+        )
+
         # 모든 규정(폴백 복사 포함) 적재 완료 후 evidence_id 일괄 부여 및 유일성 검증
         _assign_evidence_ids(conn)
 
         # 내용 기반 결정론적 db_version 계산 및 db_meta 저장 (R07)
         h_ver = hashlib.sha256()
         for row in conn.execute(
-            "SELECT org_name, doc_type, effective_date, is_latest, legacy_warning FROM regulations ORDER BY org_name, doc_type, effective_date, id"
+            "SELECT org_name, doc_type, effective_date, is_latest, legacy_warning, source_url FROM regulations ORDER BY org_name, doc_type, effective_date, id"
         ):
             h_ver.update(("\x1f".join(str(x) for x in row) + "\n").encode("utf-8"))
         for row in conn.execute(
@@ -2053,6 +2217,10 @@ def build_database(
             "preserved_fallback_orgs": preserved_fallback_orgs,
             "preserved_fallback_regulations": preserved_fallback_regs,
             "latest_by_category": dict(cat_rows),
+            "source_url_count": source_url_count,
+            "latest_source_url_count": conn.execute(
+                "SELECT COUNT(*) FROM regulations WHERE is_latest = 1 AND source_url != ''"
+            ).fetchone()[0],
         }
         built_ok = True
     finally:

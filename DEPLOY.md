@@ -34,7 +34,7 @@ chmod +x deploy/run_local_server.sh
 - **Render**: `render.yaml` (Docker 블루프린트, `/health` 헬스체크 및 경량 호출 텔레메트리 제공 — 무료 플랜 15분 유휴 슬립 완화가 필요하면 외부 업타임 모니터로 `GET /health`를 10~14분 간격으로 호출)
 - **Google Cloud Run**: `Dockerfile` 기반 배포 (`PORT` 환경변수 및 `MCP_STATELESS_HTTP=true` 자동 지원)
 
-> `v0.5.0`부터 SQLite DB 압축본(`sports_rules.db.gz`, 약 93MB)은 Git 저장소 대신 GitHub Releases(`db-latest`) 자산으로 분리 관리됩니다. Docker 빌드(`python -m src.mcp_server --download-db`) 및 로컬 최초 실행 시 자동 다운로드되며, 커스텀 미러를 쓰려면 `SPORTS_RULES_DB_URL` 환경변수를 지정하세요. 주간 Actions 동기화 후 Render 자동 재배포가 필요하면 GitHub Secrets에 `RENDER_DEPLOY_HOOK_URL`을 등록하면 됩니다.
+> `v0.5.0`부터 SQLite DB 압축본(`sports_rules.db.gz`, 약 94MB)은 Git 저장소 대신 GitHub Releases(`db-latest`) 자산으로 분리 관리됩니다. Docker 빌드(`python -m src.mcp_server --download-db`) 및 로컬 최초 실행 시 자동 다운로드되며, 커스텀 미러를 쓰려면 `SPORTS_RULES_DB_URL` 환경변수를 지정하세요. 주간 Actions 동기화 후 Render 자동 재배포가 필요하면 GitHub Secrets에 `RENDER_DEPLOY_HOOK_URL`을 등록하면 됩니다.
 
 ## 4. 검증 및 자동 동기화
 

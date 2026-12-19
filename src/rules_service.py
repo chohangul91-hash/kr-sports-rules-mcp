@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -914,6 +915,48 @@ def _row_evidence_id(row: sqlite3.Row) -> str:
     return ""
 
 
+_SOURCE_URL_RE = re.compile(r"^https?://[^\s<>\"'`]+$", re.IGNORECASE)
+SOURCE_URL_MAX_LEN = 2048
+SOURCE_URL_LABEL = "원문 출처"
+
+
+def _safe_source_url(url: Any) -> str:
+    """출력 직전 원문 URL을 다시 검증합니다 (http(s) 절대 주소가 아니면 표시하지 않음)."""
+    text = str(url or "").strip()
+    if not text or len(text) > SOURCE_URL_MAX_LEN or not _SOURCE_URL_RE.match(text):
+        return ""
+    return text
+
+
+def _collect_source_urls(conn: sqlite3.Connection, rows: Iterable[sqlite3.Row]) -> dict[int, str]:
+    """조항 행들의 규정 id -> 원문 출처 URL 매핑을 조회합니다 (source_url 열이 없는 구버전 DB면 빈 매핑)."""
+    reg_ids = sorted({int(r["regulation_id"]) for r in rows if "regulation_id" in r.keys()})
+    if not reg_ids:
+        return {}
+    reg_cols = {r[1] for r in conn.execute("PRAGMA table_info(regulations)").fetchall()}
+    if "source_url" not in reg_cols:
+        return {}
+    out: dict[int, str] = {}
+    for i in range(0, len(reg_ids), 500):
+        part = reg_ids[i : i + 500]
+        for rid, url in conn.execute(
+            f"SELECT id, source_url FROM regulations WHERE id IN ({','.join('?' * len(part))})",
+            part,
+        ).fetchall():
+            safe = _safe_source_url(url)
+            if safe:
+                out[int(rid)] = safe
+    return out
+
+
+def _source_url_line(row: sqlite3.Row, source_urls: dict[int, str] | None) -> str:
+    """원문 출처 URL 안내 줄(끝 줄바꿈 포함)을 만듭니다. URL이 없으면 빈 문자열."""
+    if not source_urls or "regulation_id" not in row.keys():
+        return ""
+    url = source_urls.get(int(row["regulation_id"]), "")
+    return f"{SOURCE_URL_LABEL}: {url}\n" if url else ""
+
+
 def _q(val: str) -> str:
     """안내 호출 문자열의 인자를 안전한 Python/JSON 문자열 리터럴로 직렬화합니다."""
     return json.dumps(val, ensure_ascii=False)
@@ -1107,6 +1150,94 @@ def _build_fts_query(query: str, operator: str = "AND") -> str:
     return f" {operator} ".join(f'"{tok}"*' for tok in tokens)
 
 
+# ---- 검색 순위 보정 (v0.7.13) ----
+# FTS5 bm25 열 가중치: org_name, doc_type, article_num, article_title, content
+_BM25_WEIGHTED = "bm25(articles_fts, 1.0, 2.0, 1.0, 3.0, 1.0)"
+SEARCH_POOL_SIZE = 60
+SEARCH_FAMILY_POOL_SIZE = 20
+SEARCH_UMBRELLA_POOL_SIZE = 15
+# 질문 주제를 관할하는 규정군(예: 징계 → 스포츠공정위원회규정)에 주는 가산 비율
+SEARCH_FAMILY_BOOST = 0.8
+# 단체를 지정하지 않은 검색에서 모든 회원단체에 적용되는 상위 기구 규정에 주는 가산 비율
+SEARCH_UMBRELLA_BOOST = 0.6
+# bm25 길이 정규화가 긴 조항·별표(징계기준표 등)를 과도하게 깎는 것을 일부 상쇄
+SEARCH_LENGTH_REF_CHARS = 530
+SEARCH_LENGTH_ALPHA = 0.3
+SEARCH_LENGTH_COMP_CAP = 3.0
+# 같은 규정·같은 단체 결과가 상위권을 독점하지 않도록 하는 상한 (초과분은 뒤로 보냄)
+SEARCH_MAX_PER_REGULATION = 3
+SEARCH_MAX_PER_ORG_UNSCOPED = 2
+UMBRELLA_ORGS: tuple[str, ...] = ("대한체육회", "대한장애인체육회", "한국도핑방지위원회")
+# (질문 속 주제어, 그 주제를 관할하는 규정명 패턴)
+TOPIC_REGULATION_FAMILIES: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        ("징계", "제재", "승부조작", "편파판정", "폭력", "폭행", "성폭력", "성희롱",
+         "음주", "도박", "품위", "감경", "재심", "제명", "출전정지"),
+        ("공정위원회", "상벌", "징계"),
+    ),
+    (("선발", "국가대표"), ("선발",)),
+    (("등록", "이적"), ("등록",)),
+    (("도핑", "금지약물", "금지물질", "치료목적", "doping"), ("도핑", "doping")),
+    (("심판",), ("심판",)),
+    (("선거",), ("선거",)),
+)
+
+
+def _topic_family_patterns(query: str) -> list[str]:
+    """질문에 들어 있는 주제어를 관할 규정명 패턴 목록으로 바꿉니다 (중복 제거, 순서 유지)."""
+    tokens = [t.lower() for t in re.findall(r"[0-9A-Za-z가-힣]+", query) if t]
+    pats: list[str] = []
+    for triggers, families in TOPIC_REGULATION_FAMILIES:
+        if any(trig in tok for tok in tokens for trig in triggers):
+            for fam in families:
+                if fam not in pats:
+                    pats.append(fam)
+    return pats
+
+
+def _diversify_rows(rows: list[sqlite3.Row], cap: int, key: str) -> list[sqlite3.Row]:
+    """같은 key(규정 id·단체명) 결과가 cap건을 넘으면 넘는 것만 뒤로 보냅니다 (결과는 버리지 않음)."""
+    picked: list[sqlite3.Row] = []
+    overflow: list[sqlite3.Row] = []
+    counts: dict[Any, int] = {}
+    for r in rows:
+        k = r[key] if key in r.keys() else None
+        if k is None or counts.get(k, 0) < cap:
+            picked.append(r)
+            if k is not None:
+                counts[k] = counts.get(k, 0) + 1
+        else:
+            overflow.append(r)
+    return picked + overflow
+
+
+def _rerank_search_rows(
+    rows: list[sqlite3.Row],
+    family_pats: list[str],
+    scoped: bool,
+) -> list[sqlite3.Row]:
+    """가중 bm25 점수에 주제 규정군·상위 기구·조항 길이 보정을 곱해 재정렬하고 결과 독점을 완화합니다."""
+    fam_lower = [p.lower() for p in family_pats]
+    scored: list[tuple[float, int, sqlite3.Row]] = []
+    for r in rows:
+        rel = -float(r["rank_score"] or 0.0)
+        length = len(r["content"] or "")
+        # 부칙(개정 이력·경과 조치)은 길어도 본문 근거가 아니므로 길이 보정에서 뺍니다
+        is_addendum = str(r["article_num"] if "article_num" in r.keys() else "").startswith("부칙")
+        if length > SEARCH_LENGTH_REF_CHARS and not is_addendum:
+            rel *= min(SEARCH_LENGTH_COMP_CAP, (length / SEARCH_LENGTH_REF_CHARS) ** SEARCH_LENGTH_ALPHA)
+        if fam_lower and any(p in str(r["doc_type"] or "").lower() for p in fam_lower):
+            rel *= 1.0 + SEARCH_FAMILY_BOOST
+        if not scoped and r["org_name"] in UMBRELLA_ORGS:
+            rel *= 1.0 + SEARCH_UMBRELLA_BOOST
+        scored.append((rel, int(r["id"]), r))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    ordered = [r for _, _, r in scored]
+    if not scoped:
+        ordered = _diversify_rows(ordered, SEARCH_MAX_PER_ORG_UNSCOPED, "org_name")
+    return _diversify_rows(ordered, SEARCH_MAX_PER_REGULATION, "regulation_id")
+
+
 def _normalize_article_num(article_num: str) -> list[str]:
     """조항/별표 번호 입력을 DB 저장 형식 후보 목록으로 정규화합니다."""
     raw = article_num.strip().translate(_FULLWIDTH_DIGITS)
@@ -1289,27 +1420,41 @@ def _hybrid_search_rows(
     results: list[sqlite3.Row] = []
     seen_ids: set[int] = set()
 
-    sql_fts = f"""
-        SELECT a.*, bm25(articles_fts) AS rank_score
-        FROM articles_fts
-        JOIN articles a ON a.id = articles_fts.rowid
-        WHERE articles_fts MATCH ? {extra_where}
-        ORDER BY rank_score ASC
-        LIMIT ?
-    """
+    # 후보군(주 검색 + 주제 규정군 + 상위 기구)을 모은 뒤 _rerank_search_rows로 재정렬 (v0.7.13)
+    family_pats = _topic_family_patterns(q_clean)
+    pools: list[tuple[str, list[Any], int]] = [(extra_where, list(base_params), SEARCH_POOL_SIZE)]
+    if family_pats:
+        fam_where = extra_where + " AND (" + " OR ".join("a.doc_type LIKE ?" for _ in family_pats) + ")"
+        pools.append((fam_where, [*base_params, *(f"%{p}%" for p in family_pats)], SEARCH_FAMILY_POOL_SIZE))
+    if not org_name:
+        umb_where = extra_where + f" AND a.org_name IN ({','.join('?' * len(UMBRELLA_ORGS))})"
+        pools.append((umb_where, [*base_params, *UMBRELLA_ORGS], SEARCH_UMBRELLA_POOL_SIZE))
+
     for op in ("AND", "OR"):
         if len(results) >= limit:
             break
         fts_expr = _build_fts_query(q_clean, operator=op)
         if not fts_expr:
             break
-        try:
-            for row in conn.execute(sql_fts, [fts_expr, *base_params, limit * 2]).fetchall():
-                if row["id"] not in seen_ids:
-                    seen_ids.add(row["id"])
-                    results.append(row)
-        except sqlite3.OperationalError:
-            pass
+        candidates: dict[int, sqlite3.Row] = {}
+        for where_sql, where_params, pool_size in pools:
+            sql_fts = f"""
+                SELECT a.*, {_BM25_WEIGHTED} AS rank_score
+                FROM articles_fts
+                JOIN articles a ON a.id = articles_fts.rowid
+                WHERE articles_fts MATCH ? {where_sql}
+                ORDER BY rank_score ASC
+                LIMIT ?
+            """
+            try:
+                for row in conn.execute(sql_fts, [fts_expr, *where_params, pool_size]).fetchall():
+                    if row["id"] not in seen_ids:
+                        candidates[row["id"]] = row
+            except sqlite3.OperationalError:
+                pass
+        for row in _rerank_search_rows(list(candidates.values()), family_pats, scoped=bool(org_name)):
+            seen_ids.add(row["id"])
+            results.append(row)
 
     if not results:
         tokens = [t for t in re.findall(r"[0-9A-Za-z가-힣]+", q_clean) if t]
@@ -1864,6 +2009,7 @@ def svc_search_regulations(
                     if reg_id not in superseded_notes:
                         lat_date = _latest_edition_date(conn, r["org_name"], r["doc_type"], latest_overrides)
                         superseded_notes[reg_id] = _superseded_warning_text(r["effective_date"], lat_date)
+        source_urls = _collect_source_urls(conn, rows)
 
     scope_parts = []
     if resolved_org:
@@ -1872,6 +2018,7 @@ def svc_search_regulations(
         scope_parts.append(f"분류: {resolved_cat}")
     scope = f" ({', '.join(scope_parts)})" if scope_parts else ""
     blocks = [f"검색어 '{effective_query}' 결과 {len(rows)}건{scope}{retry_note}:\n"]
+    shown_url_regs: set[int] = set()
     for idx, r in enumerate(rows, start=1):
         title_part = f"({r['article_title']})" if r["article_title"] else ""
         ev_id = _row_evidence_id(r)
@@ -1889,9 +2036,14 @@ def svc_search_regulations(
             warn_tag = "[폐지]" if _is_repealed_warning(legacy_warn) else "[구버전 주의]"
             warn_lines.append(f"{warn_tag} {legacy_warn}")
         warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
+        url_line = ""
+        if "regulation_id" in r.keys() and int(r["regulation_id"]) not in shown_url_regs:
+            url_line = _source_url_line(r, source_urls)
+            if url_line:
+                shown_url_regs.add(int(r["regulation_id"]))
         blocks.append(
             f"### {idx}. [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
-            f"{warn_prefix}{wrapped}\n"
+            f"{url_line}{warn_prefix}{wrapped}\n"
         )
 
     top = rows[0]
@@ -2021,6 +2173,7 @@ def _format_exact_article_rows(
     char_offset: int | None = None,
     db_ver: str | None = None,
     child_hints: dict[int, list[sqlite3.Row]] | None = None,
+    source_urls: dict[int, str] | None = None,
 ) -> ServiceResult:
     """확정된 1~3건의 조항 행을 출력 문자열로 조립합니다."""
     eff_ref = ref_date or _today_kst_yyyymmdd()
@@ -2096,7 +2249,7 @@ def _format_exact_article_rows(
             child_note = "\n" + "\n".join(child_lines)
         parts.append(
             f"## [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
-            f"{warn_prefix}{wrapped}{range_note}{child_note}"
+            f"{_source_url_line(r, source_urls)}{warn_prefix}{wrapped}{range_note}{child_note}"
         )
 
     target_row = truncated_rows[0] if truncated_rows else rows[0]
@@ -2437,6 +2590,7 @@ def svc_get_exact_article(
                     char_offset=char_offset,
                     db_ver=db_ver,
                     child_hints=chints,
+                    source_urls=_collect_source_urls(conn, [row]),
                 )
 
         # 경로 A2: 구버전 DB(evidence_id 열 없음) cursor_row_id 직접 조회
@@ -2490,6 +2644,7 @@ def svc_get_exact_article(
                 char_offset=char_offset,
                 db_ver=db_ver,
                 child_hints=chints_leg,
+                source_urls=_collect_source_urls(conn, [row]),
             )
 
         # 경로 B: 단체·규정·조항번호 조회
@@ -2628,6 +2783,7 @@ def svc_get_exact_article(
                     fnotes_b[k] = _future_warning_text(r["effective_date"], has_cur)
         snotes_b = _collect_superseded(conn, rows, latest_overrides)
         chints_b = _collect_child_subarticles(conn, rows) if len(rows) <= 3 else {}
+        surls_b = _collect_source_urls(conn, rows) if len(rows) <= 3 else {}
 
     # 1건이면 그대로 본문 반환
     if len(rows) == 1:
@@ -2642,6 +2798,7 @@ def svc_get_exact_article(
             char_offset=char_offset,
             db_ver=db_ver,
             child_hints=chints_b,
+            source_urls=surls_b,
         )
 
     # 복수 건: 서로 다른 판본이면 건수와 무관하게 후보 목록 반환
@@ -2660,6 +2817,7 @@ def svc_get_exact_article(
             char_offset=char_offset,
             db_ver=db_ver,
             child_hints=chints_b,
+            source_urls=surls_b,
         )
 
     primary = rows[0]
@@ -2806,6 +2964,8 @@ def svc_compare_provisions(
             if first_hit is None:
                 first_hit = rows[0]
                 first_hit_query = snippet_query
+            cmp_urls = _collect_source_urls(conn, rows)
+            cmp_url_regs: set[int] = set()
             for r in rows:
                 title_part = f"({r['article_title']})" if r["article_title"] else ""
                 ev_id = _row_evidence_id(r)
@@ -2826,9 +2986,14 @@ def svc_compare_provisions(
                     warn_tag = "[폐지]" if _is_repealed_warning(legacy_warn) else "[구버전 주의]"
                     warn_lines.append(f"{warn_tag} {legacy_warn}")
                 warn_prefix = ("\n".join(warn_lines) + "\n") if warn_lines else ""
+                cmp_url_line = ""
+                if "regulation_id" in r.keys() and int(r["regulation_id"]) not in cmp_url_regs:
+                    cmp_url_line = _source_url_line(r, cmp_urls)
+                    if cmp_url_line:
+                        cmp_url_regs.add(int(r["regulation_id"]))
                 sections.append(
                     f"### [{r['org_name']}] {r['doc_type']} ({r['effective_date']}) - {r['article_num']}{title_part}{ev_part}\n"
-                    f"{warn_prefix}{wrapped}\n"
+                    f"{cmp_url_line}{warn_prefix}{wrapped}\n"
                 )
 
     if found_orgs == 0:

@@ -376,7 +376,9 @@ def test_exact_article_regression_no_false_doc_match_and_full_cap(tmp_path: Path
     assert longest is not None
     full_res = get_exact_article(evidence_id=longest[3], full=True)
     assert full_res.is_error is False
-    assert len(_text(full_res)) <= MAX_FULL_ARTICLE_CHARS + 500
+    # 본문 상한 + 머리글·이어 읽기 안내(500자) + v0.7.13 원문 출처 줄(규정 URL 길이만큼)
+    source_line = next((ln for ln in _text(full_res).splitlines() if ln.startswith("원문 출처: ")), "")
+    assert len(_text(full_res)) <= MAX_FULL_ARTICLE_CHARS + 500 + len(source_line) + 1
 
     # 5) 자전거 약칭이 대한사이클연맹으로 정상 연결되어야 함
     bike_res = list_available_regulations(org_name="자전거")

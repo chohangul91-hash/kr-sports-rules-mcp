@@ -1,0 +1,15 @@
+# 고정된 의존성·액션 SHA의 갱신 경로. 주 1회 업데이트 PR을 만든다.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # requirements-server.lock은 pip-compile 산출물이라 Dependabot이 직접
+    # 고치지 못한다. 직접 의존성 PR이 오면 lock을 재생성해 함께 반영한다.
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

@@ -267,6 +267,16 @@ jobs:
         if: env.RENDER_DEPLOY_HOOK_URL != ''
         run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
 
+      # 배포 훅은 비동기라, 새 DB 건수가 /health에 반영되고 MCP tools/list가
+      # 응답할 때까지 기다린다. 표준 라이브러리만 쓰는 스크립트라 설치가 없다.
+      - name: Smoke test deployed MCP server
+        if: env.RENDER_DEPLOY_HOOK_URL != ''
+        env:
+          SMOKE_EXPECT_LATEST: ${{ needs.build.outputs.latest }}
+          SMOKE_EXPECT_CHUNKS: ${{ needs.build.outputs.chunks }}
+          MCP_AUTH_TOKEN: ${{ secrets.MCP_AUTH_TOKEN }}
+        run: python3 -I scripts/smoke_mcp.py --timeout 600
+
       - name: Commit crawler metadata if changed
         run: |
           # 오염된 메타데이터가 main에 그대로 들어가지 않도록 JSON 형식과 크기를 확인

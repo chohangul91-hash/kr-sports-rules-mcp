@@ -11,34 +11,42 @@ concurrency:
   group: sync-regulations
   cancel-in-progress: false
 
+# 기본은 읽기 전용. 쓰기 권한은 서드파티 코드를 실행하지 않는 publish job에만 부여한다.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  sync:
+  # 서드파티 패키지를 설치·실행하는 job. 토큰은 읽기 전용이고 checkout 자격증명도 남기지 않는다.
+  build:
     runs-on: ubuntu-latest
-    env:
-      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+    permissions:
+      contents: read
+    outputs:
+      orgs: ${{ steps.verify.outputs.orgs }}
+      latest: ${{ steps.verify.outputs.latest }}
+      chunks: ${{ steps.verify.outputs.chunks }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
       - name: Set up Node.js 22 (for kordoc engine)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
       - name: Install Python and kordoc dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install mcp pdfplumber httpx beautifulsoup4 playwright pytest kordoc
+          python -m pip install --upgrade "pip==26.3.1"
+          pip install "mcp==2.4.0" "pdfplumber==0.11.11" "httpx==0.29.0" "beautifulsoup4==4.15.0" "playwright==1.66.1" "pytest==9.2.0" "kordoc==0.2.1"
           python -m playwright install chromium
-          npm install -g kordoc
+          npm install -g "kordoc@4.25.106"
 
       - name: Record baseline regulation count and preserve fallback DB
         env:
@@ -79,6 +87,7 @@ jobs:
         run: python run_all.py --skip-gz
 
       - name: Verify DB did not shrink unexpectedly
+        id: verify
         run: |
           python - <<'PY'
           import os, sqlite3, sys
@@ -133,6 +142,11 @@ jobs:
               env_f.write(f"NEW_ORGS_COUNT={orgs}\n")
               env_f.write(f"NEW_LATEST_COUNT={new_count}\n")
               env_f.write(f"NEW_CHUNKS_COUNT={chunks}\n")
+          # publish job의 릴리즈 노트용으로 job output으로도 전달
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out_f:
+              out_f.write(f"orgs={orgs}\n")
+              out_f.write(f"latest={new_count}\n")
+              out_f.write(f"chunks={chunks}\n")
           PY
 
       - name: Run DB structural & regression diff audit
@@ -159,7 +173,7 @@ jobs:
       # 게이트에서 실패해도 1시간짜리 파이프라인 산출물을 남겨 재실행 없이 진단할 수 있게 한다
       - name: Upload DB artifacts on failure for diagnosis
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sync-failure-db-${{ github.run_id }}
           retention-days: 7
@@ -173,16 +187,80 @@ jobs:
             db/regional_member_sources.json
             /tmp/db_diff_report.json
 
+      # 게이트를 통과한 산출물만 publish job으로 넘긴다
+      - name: Stage publish artifacts
+        run: |
+          mkdir -p /tmp/publish/db
+          cp db/sports_rules.db.gz db/sports_rules.db.gz.sha256 \
+             db/crawler_state.json db/sources.json \
+             db/regional_sources.json db/regional_member_sources.json \
+             /tmp/publish/db/
+
+      - name: Upload publish artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sync-publish-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: error
+          path: /tmp/publish
+
+  # 쓰기 토큰을 가진 job. 서드파티 패키지를 설치·실행하지 않고 러너 기본 gh/git/curl만 쓴다.
+  # build가 실패하면 needs 기본 동작으로 실행되지 않는다.
+  publish:
+    needs: build
+    # 브랜치에서 수동 실행해도 main·릴리즈를 덮어쓰지 않도록 main에서만 배포
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+    steps:
+      # 메타데이터 커밋·푸시를 위해 checkout 자격증명을 유지한다 (기본값)
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Download publish artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sync-publish-${{ github.run_id }}
+          path: /tmp/publish
+
+      - name: Verify artifact checksums
+        run: |
+          # 아티팩트 파일이 심볼릭 링크면 복사 시 워크스페이스 밖 파일을 끌어올 수 있어 거부
+          for f in db/sports_rules.db.gz db/sports_rules.db.gz.sha256 \
+                   db/crawler_state.json db/sources.json \
+                   db/regional_sources.json db/regional_member_sources.json; do
+            if [ ! -f "/tmp/publish/$f" ] || [ -L "/tmp/publish/$f" ]; then
+              echo "::error::아티팩트 파일이 없거나 심볼릭 링크입니다: $f"
+              exit 1
+            fi
+          done
+          (cd /tmp/publish && sha256sum -c db/sports_rules.db.gz.sha256)
+
       - name: Publish compressed DB to db-latest GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # build 출력값은 스크립트에 직접 삽입하지 않고 env로 받아 숫자만 허용한다
+          ORGS_COUNT: ${{ needs.build.outputs.orgs }}
+          LATEST_COUNT: ${{ needs.build.outputs.latest }}
+          CHUNKS_COUNT: ${{ needs.build.outputs.chunks }}
         run: |
-          NOTES="자동 갱신 기준: $(date -u +'%Y-%m-%d %H:%M UTC') | 단체 ${NEW_ORGS_COUNT}개 · 최신 규정 ${NEW_LATEST_COUNT}건 · 청크 ${NEW_CHUNKS_COUNT}개"
-          # 덮어쓰기 전에 직전 DB와 체크섬을 같은 릴리즈에 백업 (되돌릴 때 사용)
+          for v in "$ORGS_COUNT" "$LATEST_COUNT" "$CHUNKS_COUNT"; do
+            if ! [[ "$v" =~ ^[0-9]+$ ]]; then
+              echo "::error::build 출력값이 숫자가 아닙니다."
+              exit 1
+            fi
+          done
+          NOTES="자동 갱신 기준: $(date -u +'%Y-%m-%d %H:%M UTC') | 단체 ${ORGS_COUNT}개 · 최신 규정 ${LATEST_COUNT}건 · 청크 ${CHUNKS_COUNT}개"
+          # 롤백 백업은 build 아티팩트가 아니라 현재 릴리즈에서 직접 받아 만든다
+          mkdir -p /tmp/prev_db
+          gh release download db-latest -p sports_rules.db.gz -D /tmp/prev_db --clobber
           cp /tmp/prev_db/sports_rules.db.gz /tmp/prev_db/sports_rules.previous.db.gz
-          sha256sum /tmp/prev_db/sports_rules.previous.db.gz > /tmp/prev_db/sports_rules.previous.db.gz.sha256
+          (cd /tmp/prev_db && sha256sum sports_rules.previous.db.gz > sports_rules.previous.db.gz.sha256)
           gh release upload db-latest /tmp/prev_db/sports_rules.previous.db.gz /tmp/prev_db/sports_rules.previous.db.gz.sha256 --clobber
-          gh release upload db-latest db/sports_rules.db.gz db/sports_rules.db.gz.sha256 --clobber
+          gh release upload db-latest /tmp/publish/db/sports_rules.db.gz /tmp/publish/db/sports_rules.db.gz.sha256 --clobber
           gh release edit db-latest --notes "$NOTES"
 
       - name: Trigger Render redeploy if hook configured
@@ -191,6 +269,20 @@ jobs:
 
       - name: Commit crawler metadata if changed
         run: |
+          # 오염된 메타데이터가 main에 그대로 들어가지 않도록 JSON 형식과 크기를 확인
+          python3 -I - <<'PY'
+          import json, os, sys
+          for name in ("crawler_state.json", "sources.json", "regional_sources.json", "regional_member_sources.json"):
+              path = f"/tmp/publish/db/{name}"
+              if os.path.getsize(path) > 16 * 1024 * 1024:
+                  sys.exit(f"ERROR: {name} 크기가 상한(16MB)을 넘습니다.")
+              with open(path, encoding="utf-8") as f:
+                  json.load(f)
+          print("metadata JSON ok")
+          PY
+          cp /tmp/publish/db/crawler_state.json /tmp/publish/db/sources.json \
+             /tmp/publish/db/regional_sources.json /tmp/publish/db/regional_member_sources.json \
+             db/
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add db/crawler_state.json db/sources.json db/regional_sources.json db/regional_member_sources.json

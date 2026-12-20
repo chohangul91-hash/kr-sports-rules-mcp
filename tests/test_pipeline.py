@@ -495,10 +495,13 @@ def test_fallback_merge_date_recovery_cross_lingual_and_telemetry(tmp_path: Path
     )
     assert body_date == "20250602"
 
-    # 3) 미수록 국내 단체 대체 국제연맹 안내 검증 (대한루지경기연맹 -> 국제루지연맹(FIL))
+    # 3) 미수록 국내 단체 대체 국제연맹 안내 검증 (대한서핑협회 -> 국제서핑협회(ISA)) + 신규 수록 대한루지경기연맹 확인
+    surf_res = list_available_regulations(org_name="대한서핑협회")
+    assert surf_res.is_error is True
+    assert "국제서핑협회(ISA)" in _text(surf_res)
     luge_res = list_available_regulations(org_name="대한루지경기연맹")
-    assert luge_res.is_error is True
-    assert "국제루지연맹(FIL)" in _text(luge_res)
+    assert luge_res.is_error is False
+    assert "정관" in _text(luge_res)
 
     # 4) 한영 교차 검색 (한국어 질의로 영문 국제규칙 1회 호출 검색)
     ko_swim = search_regulations(query="평영 실격", org_name="worldaquatics", limit=3)

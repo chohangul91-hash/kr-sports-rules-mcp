@@ -46,7 +46,8 @@ DEFAULT_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    )
+    ),
+    "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
 }
 
 
@@ -156,7 +157,9 @@ def detect_extension_from_bytes(data: bytes, fallback_name: str = "") -> str:
 
 def sanitize_token(text: str) -> str:
     """파일명 컴포넌트용 문자열 정규화."""
-    cleaned = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", text)
+    cleaned = re.sub(r"\s*작성일\s*\d{4}.*$", "", text)
+    cleaned = re.sub(r"\s*조회수?\s*[\d,]+\s*$", "", cleaned)
+    cleaned = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", cleaned)
     cleaned = re.sub(r"^(?:\d+[.\s]+|공지\s*|첨부파일[\s_\-]*)", "", cleaned)
     cleaned = re.sub(r"[\\/:*?\"<>|·\s\-]+", "", cleaned)
     cleaned = re.sub(
@@ -219,7 +222,7 @@ def _set_query_param(url: str, key: str, value: str) -> str:
 
 
 PAGINATION_PARAM_RE = re.compile(
-    r"^(?:page|pageindex|pageno|cpage|nowpage|curpage|pageid|pg|p|now_page|board_page|currentpage|page_no|startpage|offset)$",
+    r"^(?:page|pageindex|pageno|cpage|nowpage|curpage|pageid|pg|p|now_page|board_page|currentpage|page_no|startpage|offset|start)$",
     re.I,
 )
 SEARCH_INPUT_RE = re.compile(
@@ -335,7 +338,7 @@ def _fetch_paginated_pages(
                 continue
             full = urljoin(cur_url, href)
             p = urlsplit(full)
-            if p.netloc != base_parts.netloc or p.path != base_parts.path:
+            if p.netloc != base_parts.netloc or p.path.rstrip("/") != base_parts.path.rstrip("/"):
                 continue
             if any(k in full.lower() for k in ("wr_id=", "bmode=view", "mode=view", "vid=", "idx=", "view.", "detail")):
                 continue
@@ -345,7 +348,7 @@ def _fetch_paginated_pages(
             for k, v in qdict.items():
                 if PAGINATION_PARAM_RE.match(k) and v.isdigit():
                     pnum = int(v)
-                    is_offset = k.lower() == "offset"
+                    is_offset = k.lower() in ("offset", "start")
                     break
             valid_page = (1 <= pnum <= max_pages * 100) if (is_offset and pnum is not None) else (pnum is not None and 2 <= pnum <= max_pages)
             if valid_page and full not in queued_urls:
@@ -626,16 +629,19 @@ def crawl_kumdo_org(source: dict[str, Any], client: httpx.Client) -> list[Regula
 
 
 GENERIC_DL_PAT = re.compile(
-    r"(download\.php|filedown|down\.do|download\.asp|download\.cm|file_download|kboard_file_download|/download/|/common/download|/api/attachments/|/files/att/|/files/\d+|/exec/down|\.hwp|\.hwpx|\.pdf|atchfile)",
+    r"(download\.php|board_down\.php|bbsexe\.php|filedown|file_down|down\.do|download\.asp|download\.cm|file_download|kboard_file_download|/download/|/common/download|/api/attachments/|/files/att/|/files/\d+|/exec/down|\.hwp|\.hwpx|\.pdf|atchfile)",
     re.I,
 )
 SKIP_IMAGE_EXT_PAT = re.compile(r"\.(?:jpg|jpeg|png|gif|svg|webp|bmp)(?:\?|$|&)", re.I)
+EXTERNAL_VIEWER_DOMAINS = ("microsoft.com", "hancom.com", "adobe.com")
+JS_FILEDOWNLOAD_URL_PAT = re.compile(r"file_download\s*\(\s*['\"]([^'\"]+)['\"]", re.I)
+DOC_TEXT_EXT_PAT = re.compile(r"\.(?:hwp|hwpx|pdf)(?:\s*\([^)]*\))?$", re.I)
 POST_DETAIL_PAT = re.compile(
     r"(wr_id=|mode=view|nid=|vid=|view|detail|read|uid=|idx=|seq=|bmode=view|bmode=read|post_view|board_view|content_view|page_id=|board_no=|num=|article|com_board_idx=|task=view|content\.php\?no=|/rules/\d+|/boards/[^/]+/\d+|/about_\d+/\d+|/regulations/[0-9a-f-]{8,})",
     re.I,
 )
 ONCLICK_URL_PAT = re.compile(r"(?:location\.href|window\.open)\s*[\(=]\s*['\"]([^'\"]+)['\"]", re.I)
-FILEDOWNLOAD_FN_PAT = re.compile(r"filedownload\s*\(\s*['\"]?(\d+)['\"]?\s*\)", re.I)
+FILEDOWNLOAD_FN_PAT = re.compile(r"filedown(?:load)?\s*\(\s*['\"]?(\d+)['\"]?\s*\)", re.I)
 GENERIC_SKIP_LABELS = {
     "다운로드", "다운받기", "자세히보기", "바로보기", "download", "보기", "열기", "규정",
     "korean", "english", "한글", "pdf", "hwp", "hwpx", "file", "파일", "첨부파일",
@@ -661,15 +667,34 @@ def _extract_download_elements(soup: BeautifulSoup) -> list[tuple[Any, str]]:
     items: list[tuple[Any, str]] = []
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
-        if not href or href.startswith(("javascript:", "#", "mailto:", "tel:")):
+        if not href or href.startswith(("#", "mailto:", "tel:")):
+            continue
+        if href.lower().startswith("javascript:"):
+            m_js = JS_FILEDOWNLOAD_URL_PAT.search(href)
+            if m_js:
+                js_url = m_js.group(1).strip()
+                if (
+                    GENERIC_DL_PAT.search(js_url)
+                    and not SKIP_IMAGE_EXT_PAT.search(js_url)
+                    and not any(dom in js_url.lower() for dom in EXTERNAL_VIEWER_DOMAINS)
+                ):
+                    items.append((a, js_url))
+            continue
+        if any(dom in href.lower() for dom in EXTERNAL_VIEWER_DOMAINS):
             continue
         has_dl_attr = a.has_attr("download") and not SKIP_IMAGE_EXT_PAT.search(str(a.get("download") or ""))
-        if (GENERIC_DL_PAT.search(href) or has_dl_attr) and not SKIP_IMAGE_EXT_PAT.search(href):
+        has_doc_text = bool(DOC_TEXT_EXT_PAT.search(a.get_text(" ", strip=True)))
+        if (GENERIC_DL_PAT.search(href) or has_dl_attr or has_doc_text) and not SKIP_IMAGE_EXT_PAT.search(href):
             items.append((a, href))
     for el in soup.find_all(["button", "a"], onclick=True):
         oc = el.get("onclick") or ""
         m = ONCLICK_URL_PAT.search(oc)
-        if m and GENERIC_DL_PAT.search(m.group(1)) and not SKIP_IMAGE_EXT_PAT.search(m.group(1)):
+        if (
+            m
+            and GENERIC_DL_PAT.search(m.group(1))
+            and not SKIP_IMAGE_EXT_PAT.search(m.group(1))
+            and not any(dom in m.group(1).lower() for dom in EXTERNAL_VIEWER_DOMAINS)
+        ):
             items.append((el, m.group(1).strip()))
     return items
 
@@ -677,6 +702,8 @@ def _extract_download_elements(soup: BeautifulSoup) -> list[tuple[Any, str]]:
 def _infer_title_and_date(a_tag: Any, href: str) -> tuple[str, str | None]:
     """다운로드 태그, 상위 행(tr/li/div), URL 파일명에서 규정 제목과 날짜를 추론합니다."""
     atxt = a_tag.get_text(" ", strip=True)
+    atxt = re.sub(r"\s*(?:save_alt|file_download|download)\s*$", "", atxt, flags=re.I).strip()
+    atxt = re.sub(r"\.(?:pdf|hwpx|hwp)\s*$", "", atxt, flags=re.I).strip()
     decoded_href = unquote(href)
     date_str = extract_date_yyyymmdd(atxt) or extract_date_yyyymmdd(decoded_href)
 
@@ -730,6 +757,7 @@ def _extract_direct_candidates_from_html(
     org_name: str,
     priority_keywords: list[str],
     max_files: int,
+    title_filter_keywords: list[str] | None = None,
 ) -> list[RegulationCandidate]:
     soup = BeautifulSoup(html, "html.parser")
     candidates: list[RegulationCandidate] = []
@@ -742,6 +770,10 @@ def _extract_direct_candidates_from_html(
         title, date_str = _infer_title_and_date(el, href)
         if not title:
             continue
+        if title_filter_keywords:
+            tns = title.replace(" ", "")
+            if not any(kw.replace(" ", "") in tns for kw in title_filter_keywords):
+                continue
         candidates.append(
             RegulationCandidate(
                 org_name=org_name,
@@ -768,6 +800,7 @@ def crawl_generic_direct(source: dict[str, Any], client: httpx.Client) -> list[R
             source["org_name"],
             source.get("priority_keywords", ["스포츠공정위원회", "정관", "국가대표"]),
             max_files,
+            title_filter_keywords=source.get("title_filter_keywords"),
         )
         for c in page_cands:
             k = _cand_key(c)
@@ -792,7 +825,10 @@ def _extract_board_detail_candidates_from_html(
     priority_keywords = source.get("priority_keywords", ["스포츠공정위원회", "정관", "국가대표", "규정"])
 
     # 1단계: 목록에서 직접 다운로드(href 또는 onclick)가 있으면 우선 수집
-    direct_candidates = _extract_direct_candidates_from_html(html, base_url, org_name, priority_keywords, max_files)
+    direct_candidates = _extract_direct_candidates_from_html(
+        html, base_url, org_name, priority_keywords, max_files,
+        title_filter_keywords=source.get("title_filter_keywords"),
+    )
     if direct_candidates:
         return direct_candidates
 
@@ -821,16 +857,23 @@ def _extract_board_detail_candidates_from_html(
         if not is_explicit_view and any(skip in hlow for skip in ("login", "member", "page=", "sca=", "sfl=", "write", "rss")):
             continue
 
-        title = a.get_text(" ", strip=True)
+        raw_title = a.get_text(" ", strip=True)
+        title = re.sub(r"\s*작성일\s*\d{4}.*$", "", raw_title).strip()
+        title = re.sub(r"\s*조회수?\s*[\d,]+\s*$", "", title).strip()
         if not title or len(title) < 2 or not re.search(r"[가-힣]{2,}", title):
             continue
         if title in ("목록", "이전", "다음", "처음", "마지막", "더보기", "전체", "정관·규정", "관련규정", "규정"):
             continue
+        title_filter_kws = source.get("title_filter_keywords")
+        if title_filter_kws:
+            tns_check = title.replace(" ", "")
+            if not any(kw.replace(" ", "") in tns_check for kw in title_filter_kws):
+                continue
         seen_posts.add(full_post_url)
 
         row = a.find_parent("tr") or a.find_parent("li")
-        row_text = row.get_text(" ", strip=True) if row else title
-        date_str = extract_date_yyyymmdd(title) or extract_date_yyyymmdd(row_text)
+        row_text = row.get_text(" ", strip=True) if row else raw_title
+        date_str = extract_date_yyyymmdd(raw_title) or extract_date_yyyymmdd(row_text)
 
         score = 0
         title_nospace = title.replace(" ", "")
@@ -920,8 +963,8 @@ def crawl_sports_portal_filedownload(source: dict[str, Any], client: httpx.Clien
     candidates: list[RegulationCandidate] = []
     seen: set[str] = set()
     for base_url, html in pages:
-        m_base = re.search(r"""['"](/common/download/\?[^'"]*id=)['"]""", html, re.I)
-        dl_prefix = m_base.group(1) if m_base else "/common/download/?pos=rules&id="
+        m_base = re.search(r"""['"](/common/(?:download/\?[^'"]*id=|downFile\.do\?[^'"]*Id=))['"]""", html, re.I)
+        dl_prefix = source.get("download_url_prefix") or (m_base.group(1) if m_base else "/common/download/?pos=rules&id=")
         soup = BeautifulSoup(html, "html.parser")
         for el in soup.find_all(["button", "a"]):
             rid = None
@@ -1775,8 +1818,11 @@ def crawl_badminton_org(source: dict[str, Any], client: httpx.Client) -> list[Re
     )
 
 
+_TAEKKYON_SKIP_GROUPS = frozenset({"경영공시", "일반 양식", "시·도택견회 양식", "회의 결과"})
+
+
 def crawl_taekkyon_api(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
-    """대한택견회 JSON API 전용 어댑터: GET /resources.json."""
+    """대한택견회 JSON API 전용 어댑터: GET /resources.json (ruleExports 본문 PDF/HWPX 우선)."""
     base_url = source["url"]
     resp = client.get(urljoin(base_url, "/resources.json"), headers={"Referer": base_url})
     resp.raise_for_status()
@@ -1784,11 +1830,27 @@ def crawl_taekkyon_api(source: dict[str, Any], client: httpx.Client) -> list[Reg
     candidates: list[RegulationCandidate] = []
     for it in items:
         title = (it.get("title") or "").strip()
-        files = it.get("files") or []
-        if not title or not files:
+        group = (it.get("group") or "").strip()
+        if not title or group in _TAEKKYON_SKIP_GROUPS:
             continue
-        f0 = files[0]
-        furl = (f0.get("url") or "").strip()
+        exports = it.get("ruleExports") or {}
+        exp_files = exports.get("files") or [] if isinstance(exports, dict) else []
+        chosen = None
+        if exp_files:
+            for pref in ("PDF", "HWPX", "HWP"):
+                chosen = next((f for f in exp_files if str(f.get("type") or "").upper() == pref and f.get("url")), None)
+                if chosen:
+                    break
+            if not chosen:
+                chosen = next((f for f in exp_files if f.get("url")), None)
+        else:
+            # ruleExports가 없는 항목 중 첨부 서식 전용 파일은 제외
+            raw_files = [f for f in (it.get("files") or []) if f.get("url") and "서식" not in str(f.get("name") or "")]
+            if raw_files:
+                chosen = raw_files[0]
+        if not chosen:
+            continue
+        furl = (chosen.get("url") or "").strip()
         if not furl:
             continue
         date_str = extract_date_yyyymmdd(it.get("ruleEffective")) or extract_date_yyyymmdd(it.get("ruleAmended")) or extract_date_yyyymmdd(title)
@@ -2157,6 +2219,8 @@ def _extract_html_article_candidate(
     for tag in soup.find_all(["script", "style", "noscript", "iframe", "svg", "header", "footer", "nav", "aside"]):
         tag.decompose()
     for tag in list(soup.find_all(True)):
+        if getattr(tag, "attrs", None) is None:
+            continue
         cls_id = (" ".join(tag.get("class") or []) + " " + str(tag.get("id") or "")).lower()
         if any(k in cls_id for k in ("gnb", "lnb", "snb", "sidebar", "breadcrumb", "sitemap", "footer", "copyright")):
             tag.decompose()
@@ -2211,6 +2275,44 @@ def _extract_html_article_candidate(
     )
 
 
+def _extract_tabbed_html_article_candidates(
+    html: str,
+    page_url: str,
+    org_name: str,
+) -> list[RegulationCandidate]:
+    """단일 HTML 페이지 내 탭 전환형(<div id='a'>, goDiv('a') 등) 다중 규정을 개별 후보로 분리 추출합니다."""
+    soup = BeautifulSoup(html, "html.parser")
+    tab_labels: dict[str, str] = {}
+    for a in soup.find_all("a"):
+        href_oc = (a.get("href") or "") + " " + (a.get("onclick") or "")
+        m = re.search(r"goDiv\s*\(\s*['\"]([a-zA-Z0-9_-]+)['\"]\s*\)", href_oc)
+        if not m:
+            continue
+        tid = m.group(1)
+        lbl = " ".join(a.get_text(" ", strip=True).split())
+        if lbl and tid not in tab_labels:
+            tab_labels[tid] = lbl
+    if len(tab_labels) < 2:
+        return []
+
+    cands: list[RegulationCandidate] = []
+    for tid, lbl in tab_labels.items():
+        div = soup.find("div", id=tid)
+        if not div:
+            continue
+        div_clone = BeautifulSoup(str(div), "html.parser")
+        root_div = div_clone.find("div", id=tid)
+        if root_div and root_div.has_attr("style"):
+            del root_div["style"]
+        for nav_ul in div_clone.find_all(["ul", "table"]):
+            if len(nav_ul.find_all("a", href=re.compile(r"goDiv", re.I))) >= 2:
+                nav_ul.decompose()
+        cand = _extract_html_article_candidate(str(div_clone), f"{page_url}#{tid}", org_name, fallback_title=lbl)
+        if cand:
+            cands.append(cand)
+    return cands if len(cands) >= 2 else []
+
+
 def _collect_html_body_candidates(
     page_url: str,
     org_name: str,
@@ -2226,6 +2328,10 @@ def _collect_html_body_candidates(
         final_u, html = _follow_html_redirects(r, client, max_hops=1)
     except Exception:
         return []
+
+    tabbed = _extract_tabbed_html_article_candidates(html, final_u, org_name)
+    if tabbed:
+        return tabbed
 
     direct = _extract_html_article_candidate(html, final_u, org_name)
     if direct:
@@ -2495,8 +2601,49 @@ def crawl_cnsports_org(source: dict[str, Any], client: httpx.Client) -> list[Reg
     )
 
 
+def _extract_jbpsa_inline_candidates(
+    html: str,
+    page_url: str,
+    org_name: str,
+    file_prefix: str = "/board/file/management_regulation/",
+) -> list[RegulationCandidate]:
+    """전북특별자치도장애인체육회 게시판 HTML 내 인라인 JSON 객체에서 규정 파일 후보를 추출합니다."""
+    cands: list[RegulationCandidate] = []
+    seen_files: set[str] = set()
+    for m in re.finditer(r'\{[^{}]*"boardNO"\s*:\s*\d+[^{}]*\}', html):
+        try:
+            obj = json.loads(m.group(0))
+        except Exception:
+            continue
+        fname = str(obj.get("fileName") or "").strip()
+        title = str(obj.get("title") or "").strip()
+        if not fname or not title or fname in seen_files:
+            continue
+        seen_files.add(fname)
+        orig_fn = str(obj.get("fileOrgName") or "").strip()
+        col2 = str(obj.get("col_2_value") or "").strip()
+        created = str(obj.get("createdate") or "").strip()
+        date_str = (
+            extract_date_yyyymmdd(col2)
+            or extract_date_yyyymmdd(orig_fn)
+            or extract_date_yyyymmdd(title)
+            or extract_date_yyyymmdd(created)
+        )
+        dl_url = urljoin(page_url, f"{file_prefix}{fname}")
+        cands.append(
+            RegulationCandidate(
+                org_name=org_name,
+                title=title,
+                download_url=dl_url,
+                referer=page_url,
+                date_str=date_str,
+            )
+        )
+    return cands
+
+
 def crawl_jbpsa_org(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
-    """전북특별자치도장애인체육회 전용 어댑터: POST /menuRedirect.do -> 실제 규정 게시판 URL 추출."""
+    """전북특별자치도장애인체육회 전용 어댑터: menuRedirect -> 카테고리/페이지별 인라인 JSON 규정 추출."""
     homepage = source.get("homepage") or source["url"]
     menu_type = str(source.get("menu_type") or "sub")
     menu_num = str(source.get("menu_number") or "32")
@@ -2515,6 +2662,53 @@ def crawl_jbpsa_org(source: dict[str, Any], client: httpx.Client) -> list[Regula
     except Exception as exc:
         _record_partial_list_error(source, f"jbpsa menuRedirect {type(exc).__name__}")
         logger.debug("jbpsa menuRedirect 실패: %s", exc)
+
+    max_files = _resolve_max_files(source)
+    max_pages = int(source.get("max_pages", DEFAULT_MAX_PAGES))
+    candidates: list[RegulationCandidate] = []
+    seen_urls: set[str] = set()
+    try:
+        first_pages = _fetch_paginated_pages(resolved_url, client, max_pages=max_pages, search_keywords=None, source=source)
+        first_html = first_pages[0][1] if first_pages else ""
+        m_prefix = re.search(r'"(/board/file/[^"/]+/)"', first_html)
+        file_prefix = m_prefix.group(1) if m_prefix else "/board/file/management_regulation/"
+
+        cat_ids: list[str] = []
+        for m_cat in re.finditer(r"paraAdd\s*\(\s*this\s*,\s*'(\d+)'\s*\)", first_html):
+            cid = m_cat.group(1)
+            if cid not in cat_ids:
+                cat_ids.append(cid)
+
+        all_pages: list[tuple[str, str]] = list(first_pages)
+        cur_cat = dict(parse_qsl(urlsplit(resolved_url).query)).get("category", "")
+        for cid in cat_ids:
+            if cid == cur_cat:
+                continue
+            cat_url = _set_query_param(resolved_url, "category", cid)
+            cat_url = _set_query_param(cat_url, "page", "1")
+            try:
+                all_pages.extend(
+                    _fetch_paginated_pages(cat_url, client, max_pages=max_pages, search_keywords=None, source=source)
+                )
+            except Exception as exc:
+                _record_partial_list_error(source, f"jbpsa cat={cid} {type(exc).__name__}")
+
+        for purl, phtml in all_pages:
+            for c in _extract_jbpsa_inline_candidates(phtml, purl, source["org_name"], file_prefix=file_prefix):
+                if c.download_url not in seen_urls:
+                    seen_urls.add(c.download_url)
+                    candidates.append(c)
+    except Exception as exc:
+        _record_partial_list_error(source, f"jbpsa inline {type(exc).__name__}")
+        logger.debug("jbpsa 인라인 JSON 추출 실패: %s", exc)
+
+    if candidates:
+        return _select_prioritized(
+            candidates,
+            source.get("priority_keywords", ["규약", "법제상벌위원회", "가맹단체", "규정"]),
+            max_files,
+        )
+
     sub_src = {**source, "url": resolved_url, "discover_from_homepage": False}
     sub_src.pop("_partial_list_error", None)
     cands = crawl_regional_auto(sub_src, client)
@@ -2609,6 +2803,127 @@ def crawl_gnsports_org(source: dict[str, Any], client: httpx.Client) -> list[Reg
     )
 
 
+def crawl_alio_org(source: dict[str, Any], client: httpx.Client) -> list[RegulationCandidate]:
+    """공공기관 경영정보 공개시스템(ALIO) 내부규정(21110) 범용 어댑터.
+
+    - POST /item/itemReportListSusi.json 페이지네이션으로 기관별 전체 내부규정 목록 조회
+    - 각 항목 상세(/item/itemBoard{reportFormNo}.do)에서 최신 개정본 첨부파일(/download/rulefiledown.json?fileNo=...) 1건 선정
+    """
+    base_url = source["url"]
+    params = dict(parse_qsl(urlsplit(base_url).query, keep_blank_values=True))
+    apba_id = (params.get("apbaId") or source.get("apba_id") or "").strip()
+    root_no = (params.get("reportFormRootNo") or source.get("report_form_root_no") or "21110").strip()
+    if not apba_id:
+        raise ValueError("alio_org 소스 URL에 apbaId 파라미터가 필요합니다")
+
+    max_files = _resolve_max_files(source)
+    max_pages = int(source.get("max_pages", 25))
+    list_api = urljoin(base_url, "/item/itemReportListSusi.json")
+    all_items: list[dict[str, Any]] = []
+    seen_idx: set[str] = set()
+    total_pages = max_pages
+
+    for page in range(1, max_pages + 1):
+        if page > total_pages:
+            break
+        try:
+            resp = client.post(
+                list_api,
+                json={"apbaId": apba_id, "reportFormRootNo": root_no, "pageNo": page},
+                headers={"Referer": base_url, "X-Requested-With": "XMLHttpRequest"},
+                timeout=20.0,
+            )
+        except Exception as exc:
+            if page == 1:
+                raise
+            _record_partial_list_error(source, f"alio list {type(exc).__name__} on page {page}")
+            break
+        if resp.status_code >= 500:
+            _record_partial_list_error(source, f"alio list HTTP {resp.status_code} on page {page}")
+            break
+        if resp.status_code >= 400:
+            break
+        data = resp.json().get("data") or {}
+        page_info = data.get("page") or {}
+        if isinstance(page_info.get("totalPage"), int) and page_info["totalPage"] > 0:
+            total_pages = min(max_pages, page_info["totalPage"])
+        rows = data.get("result") or []
+        if not rows:
+            break
+        for row in rows:
+            idx_val = str(row.get("idx") or "").strip()
+            if idx_val and idx_val not in seen_idx:
+                seen_idx.add(idx_val)
+                all_items.append(row)
+
+    candidates: list[RegulationCandidate] = []
+    file_no_re = re.compile(r"fileNo=(\d+)", re.I)
+
+    for row in all_items:
+        title = str(row.get("title") or "").strip()
+        idx_val = str(row.get("idx") or "").strip()
+        if not title or not idx_val:
+            continue
+        rform = str(row.get("reportFormNo") or root_no).strip()
+        tname = str(row.get("tableName") or "COMM_RULE").strip()
+        iname = str(row.get("idxName") or "RULE_NO").strip()
+        btype = str(row.get("bidType") or "K1400").strip()
+        detail_url = urljoin(
+            base_url,
+            f"/item/itemBoard{rform}.do?apbaId={quote(apba_id)}&nowcode={quote(rform)}"
+            f"&reportFormNo={quote(rform)}&table_name={quote(tname)}&idx_name={quote(iname)}"
+            f"&idx={quote(idx_val)}&reportGbn=N&bid_type={quote(btype)}",
+        )
+        try:
+            dr = client.get(detail_url, headers={"Referer": base_url}, timeout=15.0)
+        except Exception as exc:
+            _record_partial_list_error(source, f"alio detail {type(exc).__name__} idx={idx_val}")
+            continue
+        if dr.status_code >= 500:
+            _record_partial_list_error(source, f"alio detail HTTP {dr.status_code} idx={idx_val}")
+            continue
+        if dr.status_code >= 400:
+            continue
+
+        dsoup = BeautifulSoup(_decode_html(dr), "html.parser")
+        file_links: list[tuple[str, int, str, str]] = []
+        for a in dsoup.find_all("a", href=True):
+            href = a["href"].strip()
+            if "rulefiledown" not in href.lower():
+                continue
+            ltxt = " ".join(a.get_text(" ", strip=True).split())
+            m_fno = file_no_re.search(href)
+            fno = int(m_fno.group(1)) if m_fno else 0
+            ldate = extract_date_yyyymmdd(ltxt) or ""
+            file_links.append((ldate, fno, ltxt, urljoin(detail_url, href)))
+        if not file_links:
+            continue
+        # 최신 개정본 1건 선택 (개정일 -> fileNo 내림차순)
+        file_links.sort(key=lambda x: (x[0], x[1]))
+        latest_date, _, _, dl_url = file_links[-1]
+        row_date = (
+            latest_date
+            or extract_date_yyyymmdd(str(row.get("stDate") or ""))
+            or extract_date_yyyymmdd(str(row.get("idate") or ""))
+            or extract_date_yyyymmdd(title)
+        )
+        candidates.append(
+            RegulationCandidate(
+                org_name=source["org_name"],
+                title=title,
+                download_url=dl_url,
+                referer=detail_url,
+                date_str=row_date or None,
+            )
+        )
+
+    return _select_prioritized(
+        candidates,
+        source.get("priority_keywords", ["정관", "조사", "징계", "인사", "규정"]),
+        max_files,
+    )
+
+
 ADAPTERS = {
     "sports_or_kr": crawl_sports_or_kr,
     "kumdo_org": crawl_kumdo_org,
@@ -2639,6 +2954,7 @@ ADAPTERS = {
     "cnsports_org": crawl_cnsports_org,
     "jbpsa_org": crawl_jbpsa_org,
     "gnsports_org": crawl_gnsports_org,
+    "alio_org": crawl_alio_org,
 }
 
 
@@ -2681,6 +2997,34 @@ def _is_html_payload(data: bytes) -> bool:
     return head.startswith((b"<!doctype", b"<html", b"<script", b"<meta", b"<?xml"))
 
 
+def _strip_leading_php_warning(data: bytes) -> bytes:
+    """서버 PHP 경고/Notice HTML이 바이너리(HWP/PDF/ZIP) 앞에 섞인 경우 선두 경고 블록을 제거합니다."""
+    head = data[:2048]
+    if not any(tok in head for tok in (b"A PHP Error was encountered", b"<b>Warning</b>", b"<b>Notice</b>")):
+        return data
+    offsets = [idx for magic in (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"%PDF", b"PK\x03\x04") if (idx := head.find(magic)) > 0]
+    if offsets:
+        return data[min(offsets):]
+    return data
+
+
+_VOLATILE_STATE_QUERY_KEYS = frozenset({"nonce", "_wpnonce", "kboard-file-download-nonce"})
+
+
+def _normalize_state_key_url(url: str) -> str:
+    """일회성 보안 토큰(nonce 등) 쿼리 파라미터를 제거해 crawler_state 중복 키 생성을 방지합니다."""
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    filtered = [
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if k.lower() not in _VOLATILE_STATE_QUERY_KEYS
+        and not k.lower().endswith(("-nonce", "_nonce"))
+    ]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment))
+
+
 def download_candidate(
     cand: RegulationCandidate,
     client: httpx.Client,
@@ -2689,10 +3033,11 @@ def download_candidate(
     state_lock: threading.Lock | None = None,
 ) -> CrawlResult:
     raw_docs_dir.mkdir(parents=True, exist_ok=True)
+    norm_state_url = _normalize_state_key_url(cand.download_url)
     state_key = (
-        f"{cand.download_url}#" + json.dumps(cand.post_data, sort_keys=True, ensure_ascii=False)
+        f"{norm_state_url}#" + json.dumps(cand.post_data, sort_keys=True, ensure_ascii=False)
         if cand.post_data
-        else cand.download_url
+        else norm_state_url
     )
     req_headers = {"Referer": cand.referer}
     if cand.extra_headers:
@@ -2719,6 +3064,8 @@ def download_candidate(
                         content = resp2.content
 
             resp.raise_for_status()
+            if not is_html_doc:
+                content = _strip_leading_php_warning(content)
             if len(content) < 100 or (not is_html_doc and _is_html_payload(content)):
                 raise ValueError(f"유효한 문서 바이너리가 아닙니다 (len={len(content)}, ct={resp.headers.get('content-type')})")
             if len(content) > MAX_FILE_SIZE_BYTES:
@@ -3011,8 +3358,46 @@ def run_crawler(
         for src in enabled_sources:
             results.extend(_crawl_single_source(src, state, state_lock, raw_docs_dir))
 
+    _update_org_failures(state, enabled_sources, results)
     save_state(state, state_path)
     return results
+
+
+def _update_org_failures(
+    state: dict[str, Any],
+    enabled_sources: list[dict[str, Any]],
+    results: list[CrawlResult],
+) -> None:
+    """기관 단위 수집 실패 사유를 state['org_failures']에 영속화하고, 정상 수집된 기관은 해제합니다."""
+    org_failures: dict[str, Any] = state.setdefault("org_failures", {})
+    by_org: dict[str, list[CrawlResult]] = {}
+    for r in results:
+        by_org.setdefault(r.org_name, []).append(r)
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    for src in enabled_sources:
+        org_name = str(src.get("org_name") or "").strip()
+        if not org_name:
+            continue
+        org_res = by_org.get(org_name, [])
+        org_err = next(
+            (
+                r
+                for r in org_res
+                if r.status == "failed"
+                and r.title in ("(목록 조회 실패)", "(다운로드 후보 없음)", "(목록 부분 실패)")
+            ),
+            None,
+        )
+        if org_err is not None:
+            org_failures[org_name] = {
+                "title": org_err.title,
+                "error": org_err.error,
+                "url": str(src.get("url") or ""),
+                "adapter": str(src.get("adapter") or ""),
+                "updated_at": now_iso,
+            }
+        elif any(r.status in ("downloaded", "skipped") for r in org_res):
+            org_failures.pop(org_name, None)
 
 
 def collect_failed_fallback_targets(

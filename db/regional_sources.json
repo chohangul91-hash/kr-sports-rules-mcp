@@ -364,9 +364,9 @@
       "org_name": "대전광역시장애인체육회",
       "regional_group": "시·도장애인체육회",
       "adapter": "regional_auto",
-      "url": "http://www.djsad.or.kr/",
+      "url": "https://www.djsad.or.kr/_prog/gboard/board.php?code=kygongsi_4",
       "homepage": "http://www.djsad.or.kr/",
-      "discover_from_homepage": true,
+      "discover_from_homepage": false,
       "priority_keywords": [
         "규약",
         "법제상벌위원회",

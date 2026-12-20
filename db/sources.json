@@ -927,6 +927,142 @@
       "max_files": 100,
       "max_pages": 2,
       "enabled": true
+    },
+    {
+      "org_name": "한국도핑방지위원회",
+      "adapter": "generic_direct",
+      "url": "https://www.kada-ad.or.kr/kadaList?where=kada/kada_intro_article&board_kind=article&paging_limit=100",
+      "priority_keywords": [
+        "정관",
+        "인사규정",
+        "보수규정",
+        "직제규정",
+        "회계규정"
+      ],
+      "max_files": 50,
+      "max_pages": 2,
+      "enabled": true
+    },
+    {
+      "org_name": "한국도핑방지위원회",
+      "adapter": "generic_direct",
+      "url": "https://www.kada-ad.or.kr/kadaList?where=kada/kada_intro_rule&board_kind=rule&paging_limit=100",
+      "priority_keywords": [
+        "감사규정",
+        "이해충돌",
+        "공익신고",
+        "규정",
+        "지침"
+      ],
+      "max_files": 100,
+      "max_pages": 2,
+      "enabled": true
+    },
+    {
+      "org_name": "한국도핑방지위원회",
+      "adapter": "generic_direct",
+      "url": "https://www.kada-ad.or.kr/kadaList?where=kada/kada_intro_guideline&board_kind=guideline&paging_limit=100",
+      "priority_keywords": [
+        "제재위원회",
+        "조사위원회",
+        "치료목적사용면책위원회",
+        "도핑검사관",
+        "선수위원회"
+      ],
+      "max_files": 50,
+      "max_pages": 2,
+      "enabled": true
+    },
+    {
+      "org_name": "스포츠윤리센터",
+      "adapter": "alio_org",
+      "url": "https://www.alio.go.kr/item/itemOrganList.do?apbaId=C1331&reportFormRootNo=21110",
+      "priority_keywords": [
+        "정관",
+        "조사 규정",
+        "사건 검토위원회",
+        "징계",
+        "성희롱",
+        "규정"
+      ],
+      "max_files": 100,
+      "max_pages": 15,
+      "enabled": true
+    },
+    {
+      "org_name": "국민체육진흥공단",
+      "adapter": "alio_org",
+      "url": "https://www.alio.go.kr/item/itemOrganList.do?apbaId=C0029&reportFormRootNo=21110",
+      "priority_keywords": [
+        "정관",
+        "국민체육진흥기금",
+        "체육인",
+        "인사규정",
+        "규정"
+      ],
+      "max_files": 200,
+      "max_pages": 25,
+      "enabled": true
+    },
+    {
+      "org_name": "한국대학스포츠협의회",
+      "adapter": "generic_direct",
+      "url": "https://www.kusf.or.kr/kusf/incorp.html",
+      "priority_keywords": [
+        "정관"
+      ],
+      "max_files": 10,
+      "max_pages": 1,
+      "enabled": true
+    },
+    {
+      "org_name": "한국대학스포츠협의회",
+      "adapter": "board_detail",
+      "url": "https://www.kusf.or.kr/news/pds.html",
+      "priority_keywords": [
+        "대학스포츠 운영 규정",
+        "운영세칙",
+        "보조금 사용 및 정산 지침",
+        "청탁금지법"
+      ],
+      "max_files": 10,
+      "max_pages": 1,
+      "enabled": true,
+      "title_filter_keywords": [
+        "대학스포츠 운영 규정",
+        "운영세칙",
+        "보조금 사용 및 정산 지침",
+        "사용 및 정산 지침"
+      ]
+    },
+    {
+      "org_name": "대한루지경기연맹",
+      "adapter": "sports_portal_filedownload",
+      "url": "https://luge.sports.or.kr/contents/def/selectRuleFedeView.do?p_menu_id=318&menuId=371",
+      "download_url_prefix": "/common/downFile.do?selectedId=",
+      "priority_keywords": [
+        "정관",
+        "스포츠공정위원회",
+        "국가대표",
+        "경기인등록",
+        "규정"
+      ],
+      "max_files": 50,
+      "max_pages": 1,
+      "enabled": true
+    },
+    {
+      "org_name": "대한루지경기연맹",
+      "adapter": "sports_portal_filedownload",
+      "url": "https://luge.sports.or.kr/contents/def/selectRuleInterView.do",
+      "download_url_prefix": "/common/downFile.do?selectedId=",
+      "priority_keywords": [
+        "국제루지규정",
+        "규정"
+      ],
+      "max_files": 10,
+      "max_pages": 1,
+      "enabled": true
     }
   ]
 }

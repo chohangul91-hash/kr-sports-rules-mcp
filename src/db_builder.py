@@ -58,7 +58,12 @@ NON_REG_UNCONDITIONAL_KW = (
     "협조요청사항안내", "유예안내", "공식적안내", "수정안내",
     "결과보고안내", "양식안내", "개인정보처리방침", "기본동작",
     "설명자료", "교육자료", "사례집",
+    "별지목록", "규정집목록", "올림픽스포츠를향한도전!",
 )
+RE_FORM_ONLY_HEAD = re.compile(
+    r"^\s*(?:\[\s*별지\s*제?\s*\d+호\s*서식\s*\]|\[\s*별첨\s*\d+\s*\]|\(대회명\)\s*단체전\s*대진표)"
+)
+RE_REDLINE_TABLE_HEAD = re.compile(r"\|\s*현\s*행\s*\|\s*개\s*정\s*안\s*\|")
 # 공시·공고·안내·신청서·회의록 등 비규정 문서 필터 (조항 5개 미만 문서에만 적용)
 NON_REG_STRONG_KW = (
     "경영공시", "일반현황", "예산집행내역", "예산결산총괄표", "세입세출결산서",
@@ -94,7 +99,7 @@ RE_BROKEN_TITLE = re.compile(
 RE_TRUNCATED_PARTICLE_TITLE = re.compile(r"(?:의|및|와|과|에|을|를)$")
 RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
 RE_TITLE_SUFFIX = re.compile(r"(?:규정|규약|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|기준|준칙|별지목록)$")
-RE_CORP_PREFIX = re.compile(r"^(?:\(\s*[사재]\s*\)|사단법인|재단법인)\s*")
+RE_CORP_PREFIX = re.compile(r"^(?:\(?\s*[사재]\s*\)|사단법인|재단법인)\s*")
 RE_AGENDA_PREFIX = re.compile(
     r"^\s*[\[\(（<【]?(?:심의\s*사항|보고\s*사항|의결\s*사항|심의\s*안건|의결\s*안건|보고\s*안건|회의\s*안건|안건|의안)(?:\s*\d+)?[\]\)）>】]?"
 )
@@ -294,6 +299,10 @@ def is_non_regulation_doc(
             or ("공무원 행동강령" in head and "부패방지 및 국민권익위원회" in head)
             or "접근성 품질인증서" in head
             or "Tee Times" in head
+            or bool(RE_FORM_ONLY_HEAD.search(head))
+            or bool(RE_REDLINE_TABLE_HEAD.search(head))
+            or ("폐지이유" in head and "폐지" in head[:120])
+            or "규정집 목록" in head[:120]
             or any(
                 tok in head
                 for tok in ("신구조문표", "신·구 비교표", "신·구대조표", "신․구대조표", "신구 대조표", "신구대조표")
@@ -857,13 +866,14 @@ def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]
     is_broken = bool(RE_BROKEN_TITLE.match(dt))
     is_eq_org = bool(compact_org and compact_dt == compact_org)
     is_trunc_particle = bool(RE_TRUNCATED_PARTICLE_TITLE.search(compact_dt))
+    is_unbalanced = _has_unbalanced_brackets(compact_dt)
     head_compact = re.sub(r"\s+", "", "".join(first_content.splitlines()[:3]))
     is_orphan_hall = (
         compact_org.endswith("체육회")
         and compact_dt.startswith("관")
         and (f"{compact_org}관" in head_compact or "체육회관" in head_compact)
     )
-    if not (is_broken or is_eq_org or is_trunc_particle or is_orphan_hall):
+    if not (is_broken or is_eq_org or is_trunc_particle or is_unbalanced or is_orphan_hall):
         return doc_type
 
     lines = [
@@ -1956,6 +1966,7 @@ def build_database(
             org_name = data["org_name"]
             compact_full = re.sub(r"\s+", "", "".join(str(c.get("content", "")) for c in chunks))
             full_hash = hashlib.md5(compact_full.encode("utf-8")).hexdigest() if len(compact_full) >= 100 else ""
+            prefix_hash = hashlib.md5(compact_full[:2000].encode("utf-8")).hexdigest() if len(compact_full) >= 2000 else ""
             if full_hash and not any(org_name.startswith(p) for p, _ in _REGION_PREFIXES):
                 central_full_hashes.add(full_hash)
 
@@ -1963,15 +1974,18 @@ def build_database(
                 "data": data,
                 "chunks": chunks,
                 "full_hash": full_hash,
+                "prefix_hash": prefix_hash,
             })
 
         reg_full_hashes: dict[int, str] = {}
+        reg_prefix_hashes: dict[int, str] = {}
         reg_preambles: dict[int, str] = {}
 
         for item in loaded_docs:
             data = item["data"]
             chunks = item["chunks"]
             full_hash = item["full_hash"]
+            prefix_hash = item["prefix_hash"]
             org_name = data["org_name"]
             article_count = int(data.get("article_count", 0))
             raw_doc_type = data["doc_type"]
@@ -2001,7 +2015,7 @@ def build_database(
             doc_type, effective_date = _normalize_edition_doc_type(doc_type, effective_date)
             if doc_type != raw_doc_type:
                 recovered_titles += 1
-            if is_non_regulation_doc(doc_type, article_count):
+            if is_non_regulation_doc(doc_type, article_count, chunks=chunks):
                 skipped_non_reg += 1
                 continue
 
@@ -2034,6 +2048,8 @@ def build_database(
             total_regs += 1
             if full_hash:
                 reg_full_hashes[reg_id] = full_hash
+            if prefix_hash:
+                reg_prefix_hashes[reg_id] = prefix_hash
             reg_preambles[reg_id] = re.sub(r"\s+", "", str(chunks[0].get("content", ""))[:200])
 
             for chunk in chunks:
@@ -2149,6 +2165,75 @@ def build_database(
         if dup_delete_ids:
             conn.executemany("DELETE FROM regulations WHERE id = ?;", [(rid,) for rid in dup_delete_ids])
             deduped_same_org = len(dup_delete_ids)
+
+        # 동일 기관 내 선두 2,000자(공백 제외)가 일치하는 근사 중복 중 본문 전문과 제목이 불일치하는 오표기 규정 제거
+        rem_latest_rows = conn.execute(
+            "SELECT id, org_name, doc_type, effective_date FROM regulations WHERE is_latest = 1 ORDER BY id ASC"
+        ).fetchall()
+        by_org_prefix: dict[tuple[str, str], list[tuple[int, str, str]]] = {}
+        for rid, org, dt, eff in rem_latest_rows:
+            ph = reg_prefix_hashes.get(rid, "")
+            if ph:
+                by_org_prefix.setdefault((org, ph), []).append((rid, dt, eff))
+        near_dup_delete_ids: list[int] = []
+        for (_, _), group in by_org_prefix.items():
+            if len(group) <= 1:
+                continue
+            matched = [e for e in group if e[1] and e[1] in reg_preambles.get(e[0], "")]
+            unmatched = [e for e in group if not (e[1] and e[1] in reg_preambles.get(e[0], ""))]
+            if matched and unmatched:
+                for rid, _, _ in unmatched:
+                    near_dup_delete_ids.append(rid)
+        if near_dup_delete_ids:
+            conn.executemany("DELETE FROM regulations WHERE id = ?;", [(rid,) for rid in near_dup_delete_ids])
+            deduped_same_org += len(near_dup_delete_ids)
+
+        # 동일 기관 내 두 최신 규정의 doc_type과 본문 전문(preamble)이 상호 교차된 경우 자동 교정
+        swap_rows = conn.execute(
+            "SELECT id, org_name, doc_type FROM regulations WHERE is_latest = 1 ORDER BY id ASC"
+        ).fetchall()
+        by_org_latest: dict[str, list[tuple[int, str]]] = {}
+        for rid, org, dt in swap_rows:
+            by_org_latest.setdefault(org, []).append((rid, dt))
+        swapped_ids: set[int] = set()
+        for org, items in by_org_latest.items():
+            for i in range(len(items)):
+                rid_a, dt_a = items[i]
+                if rid_a in swapped_ids or len(dt_a) < 4:
+                    continue
+                pre_a = reg_preambles.get(rid_a, "")
+                if dt_a in pre_a:
+                    continue
+                for j in range(i + 1, len(items)):
+                    rid_b, dt_b = items[j]
+                    if rid_b in swapped_ids or dt_a == dt_b or len(dt_b) < 4:
+                        continue
+                    pre_b = reg_preambles.get(rid_b, "")
+                    if dt_b in pre_b:
+                        continue
+                    if dt_b in pre_a and dt_a in pre_b:
+                        cat_a = classify_regulation_category(org, dt_b)
+                        cat_b = classify_regulation_category(org, dt_a)
+                        conn.execute(
+                            "UPDATE regulations SET doc_type = ?, category = ? WHERE id = ?;",
+                            (dt_b, cat_a, rid_a),
+                        )
+                        conn.execute(
+                            "UPDATE articles SET doc_type = ?, category = ? WHERE regulation_id = ?;",
+                            (dt_b, cat_a, rid_a),
+                        )
+                        conn.execute(
+                            "UPDATE regulations SET doc_type = ?, category = ? WHERE id = ?;",
+                            (dt_a, cat_b, rid_b),
+                        )
+                        conn.execute(
+                            "UPDATE articles SET doc_type = ?, category = ? WHERE regulation_id = ?;",
+                            (dt_a, cat_b, rid_b),
+                        )
+                        swapped_ids.add(rid_a)
+                        swapped_ids.add(rid_b)
+                        recovered_titles += 2
+                        break
 
         conn.execute(
             """

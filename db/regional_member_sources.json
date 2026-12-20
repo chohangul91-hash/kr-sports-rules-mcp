@@ -283,7 +283,7 @@
       "sport": "골프",
       "group": "시·도종목단체",
       "adapter": "regional_auto",
-      "url": "http://www.iga.or.kr/",
+      "url": "http://www.iga.or.kr/bbs/board.php?bo_table=notice_04",
       "homepage": "http://www.iga.or.kr/",
       "discover_from_homepage": false,
       "priority_keywords": [
@@ -294,7 +294,15 @@
         "규정"
       ],
       "max_files": 100,
-      "enabled": true
+      "enabled": true,
+      "title_filter_keywords": [
+        "정관",
+        "규약",
+        "규정",
+        "규칙",
+        "세칙",
+        "지침"
+      ]
     },
     {
       "org_name": "세종특별자치시골프협회",
@@ -449,7 +457,8 @@
         "규정"
       ],
       "max_files": 100,
-      "enabled": true
+      "enabled": false,
+      "note": "기존 등록 URL이 중앙 대한보디빌딩협회 사이트로 확인되어 비활성화"
     },
     {
       "org_name": "부산광역시스키협회",
@@ -468,7 +477,15 @@
         "규정"
       ],
       "max_files": 100,
-      "enabled": true
+      "enabled": true,
+      "title_filter_keywords": [
+        "정관",
+        "규약",
+        "규정",
+        "규칙",
+        "세칙",
+        "지침"
+      ]
     },
     {
       "org_name": "서울특별시야구소프트볼협회",
@@ -525,7 +542,15 @@
         "규정"
       ],
       "max_files": 100,
-      "enabled": true
+      "enabled": true,
+      "title_filter_keywords": [
+        "정관",
+        "규약",
+        "규정",
+        "규칙",
+        "세칙",
+        "지침"
+      ]
     },
     {
       "org_name": "경상남도요트협회",
@@ -631,6 +656,12 @@
       "enabled": true,
       "extra_urls": [
         "https://www.djfa.co.kr/page/spc_01"
+      ],
+      "verify_tls": false,
+      "verify_tls_reason": "대전광역시축구협회 HTTPS 인증서 검증 실패 예외",
+      "title_filter_keywords": [
+        "대전",
+        "DFA"
       ]
     },
     {
@@ -639,7 +670,7 @@
       "sport": "축구",
       "group": "시·도종목단체",
       "adapter": "regional_auto",
-      "url": "https://www.ufa.or.kr/",
+      "url": "https://www.ufa.or.kr/bbs/board.php?bo_table=rule",
       "homepage": "https://www.ufa.or.kr/",
       "discover_from_homepage": false,
       "priority_keywords": [
@@ -688,7 +719,15 @@
         "규정"
       ],
       "max_files": 100,
-      "enabled": true
+      "enabled": true,
+      "title_filter_keywords": [
+        "정관",
+        "규약",
+        "규정",
+        "규칙",
+        "세칙",
+        "지침"
+      ]
     },
     {
       "org_name": "충청남도축구협회",
@@ -696,9 +735,9 @@
       "sport": "축구",
       "group": "시·도종목단체",
       "adapter": "regional_auto",
-      "url": "http://www.cnfa.co.kr/",
+      "url": "http://www.cnfa.co.kr/communi/list.php?boardid=10",
       "homepage": "http://www.cnfa.co.kr/",
-      "discover_from_homepage": true,
+      "discover_from_homepage": false,
       "priority_keywords": [
         "규약",
         "정관",
@@ -772,7 +811,7 @@
       "sport": "탁구",
       "group": "시·도종목단체",
       "adapter": "regional_auto",
-      "url": "http://www.gntta.com/web/00main/main.php",
+      "url": "http://www.gntta.com/web/06community/02.php",
       "homepage": "http://www.gntta.com/web/00main/main.php",
       "discover_from_homepage": false,
       "priority_keywords": [
@@ -783,7 +822,15 @@
         "규정"
       ],
       "max_files": 100,
-      "enabled": true
+      "enabled": true,
+      "title_filter_keywords": [
+        "정관",
+        "규약",
+        "규정",
+        "규칙",
+        "세칙",
+        "지침"
+      ]
     },
     {
       "org_name": "부산광역시태권도협회",
@@ -810,9 +857,9 @@
       "sport": "태권도",
       "group": "시·도종목단체",
       "adapter": "regional_auto",
-      "url": "http://www.daegutkd.net/",
+      "url": "https://daegutkd.net/intro/prov.php",
       "homepage": "http://www.daegutkd.net/",
-      "discover_from_homepage": true,
+      "discover_from_homepage": false,
       "priority_keywords": [
         "규약",
         "정관",
@@ -821,7 +868,10 @@
         "규정"
       ],
       "max_files": 100,
-      "enabled": true
+      "enabled": true,
+      "extra_urls": [
+        "https://daegutkd.net/intro/prov02.php"
+      ]
     },
     {
       "org_name": "광주광역시태권도협회",

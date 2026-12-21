@@ -19,7 +19,7 @@ jobs:
   # 서드파티 패키지를 설치·실행하는 job. 토큰은 읽기 전용이고 checkout 자격증명도 남기지 않는다.
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
       PYTHONUNBUFFERED: "1"
     permissions:
@@ -51,8 +51,9 @@ jobs:
           python -m playwright install chromium
           npm install -g "kordoc@4.25.106"
 
-      - name: Restore and save converted HWPX cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore converted HWPX cache
+        id: hwpx-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: db/converted_hwpx
           key: converted-hwpx-kordoc-4.25.106-${{ hashFiles('db/crawler_state.json') }}
@@ -96,6 +97,13 @@ jobs:
 
       - name: Run crawl -> parse -> DB rebuild pipeline
         run: python run_all.py --skip-gz
+
+      - name: Save converted HWPX cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: db/converted_hwpx
+          key: converted-hwpx-kordoc-4.25.106-${{ hashFiles('db/crawler_state.json') }}-${{ github.run_id }}
 
       - name: Verify DB did not shrink unexpectedly
         id: verify
@@ -222,7 +230,7 @@ jobs:
     # 브랜치에서 수동 실행해도 main·릴리즈를 덮어쓰지 않도록 main에서만 배포
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: write
     env:
@@ -275,20 +283,6 @@ jobs:
           gh release upload db-latest /tmp/publish/db/sports_rules.db.gz /tmp/publish/db/sports_rules.db.gz.sha256 --clobber
           gh release edit db-latest --notes "$NOTES"
 
-      - name: Trigger Render redeploy if hook configured
-        if: env.RENDER_DEPLOY_HOOK_URL != ''
-        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
-
-      # 배포 훅은 비동기라, 새 DB 건수가 /health에 반영되고 MCP tools/list가
-      # 응답할 때까지 기다린다. 표준 라이브러리만 쓰는 스크립트라 설치가 없다.
-      - name: Smoke test deployed MCP server
-        if: env.RENDER_DEPLOY_HOOK_URL != ''
-        env:
-          SMOKE_EXPECT_LATEST: ${{ needs.build.outputs.latest }}
-          SMOKE_EXPECT_CHUNKS: ${{ needs.build.outputs.chunks }}
-          MCP_AUTH_TOKEN: ${{ secrets.MCP_AUTH_TOKEN }}
-        run: python3 -I scripts/smoke_mcp.py --timeout 600
-
       - name: Commit crawler metadata if changed
         run: |
           # 오염된 메타데이터가 main에 그대로 들어가지 않도록 JSON 형식과 크기를 확인
@@ -310,14 +304,37 @@ jobs:
           git add db/crawler_state.json db/sources.json db/regional_sources.json db/regional_member_sources.json
           if git diff --cached --quiet; then
             echo "No metadata changes detected."
+            echo "METADATA_PUSHED=false" >> "$GITHUB_ENV"
           else
             git commit -m "chore: sync crawler metadata ($(date -u +'%Y-%m-%d'))"
             # 갱신하는 동안 main에 다른 커밋이 올라와도 거절되지 않도록 최신 위에 다시 얹어 푸시
             for attempt in 1 2 3; do
-              if git pull --rebase --autostash origin main && git push origin HEAD:main; then exit 0; fi
+              if git pull --rebase --autostash origin main && git push origin HEAD:main; then
+                echo "METADATA_PUSHED=true" >> "$GITHUB_ENV"
+                exit 0
+              fi
               git rebase --abort 2>/dev/null || true
               sleep 10
             done
             echo "::error::수집 메타데이터를 main에 푸시하지 못했습니다."
             exit 1
+          fi
+
+      - name: Trigger Render redeploy if hook configured
+        if: env.RENDER_DEPLOY_HOOK_URL != ''
+        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+
+      # 배포 훅 또는 main 푸시 자동 배포가 비동기라, 새 DB 건수가 /health에 반영되고
+      # MCP tools/list가 응답할 때까지 기다린다. 표준 라이브러리만 쓰는 스크립트라 설치가 없다.
+      - name: Smoke test deployed MCP server
+        env:
+          NEW_LATEST: ${{ needs.build.outputs.latest }}
+          NEW_CHUNKS: ${{ needs.build.outputs.chunks }}
+          MCP_AUTH_TOKEN: ${{ secrets.MCP_AUTH_TOKEN }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ] || [ "${METADATA_PUSHED:-false}" = "true" ]; then
+            SMOKE_EXPECT_LATEST="$NEW_LATEST" SMOKE_EXPECT_CHUNKS="$NEW_CHUNKS" python3 -I scripts/smoke_mcp.py --timeout 600
+          else
+            echo "::warning::RENDER_DEPLOY_HOOK_URL 미설정 및 메타데이터 변경 없음 — 기본 헬스/도구 응답만 확인합니다."
+            python3 -I scripts/smoke_mcp.py --timeout 180
           fi

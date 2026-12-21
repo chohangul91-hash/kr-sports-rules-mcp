@@ -1,11 +1,11 @@
 # sports-rules-mcp 원격 서버 연동 및 배포 가이드
 
-국내 중앙 체육·장애인체육·반도핑 단체 90곳(대한체육회·대한장애인체육회·한국도핑방지위원회 포함), 시·도체육회·장애인체육회·종목단체 60곳, 국제연맹·기구 59곳(패럴림픽·장애인 국제연맹·WADA 포함) 공식 규정집을 SQLite FTS5 DB로 제공하는 원격 MCP 서버(`streamable-http` / `sse` / `stdio`)입니다.
+국내 중앙·공공 체육·장애인체육·반도핑 단체 94곳(국민체육진흥공단·대한체육회·대한장애인체육회·스포츠윤리센터·한국도핑방지위원회 포함), 시·도체육회·장애인체육회·종목단체 71곳, 국제연맹·기구 59곳(패럴림픽·장애인 국제연맹·WADA 포함) 공식 규정집을 SQLite FTS5 DB로 제공하는 원격 MCP 서버(`streamable-http` / `sse` / `stdio`)입니다.
 
 ## 적재 현황
-- 대상 단체: 국내 중앙 체육·반도핑 69개 + 국내 장애인체육 21개 + 시·도체육회 17개 + 시·도장애인체육회 14개 + 시·도 종목단체 29개 + 국제연맹·기구 59곳 (총 209개)
-- 적재 규정: 3,851건 (최신 규정 3,583건)
-- 총 청크: 169,963개 (조항 145,548개 · 별표 3,313개 · 표 포함 청크 8,250개)
+- 대상 단체: 국내 중앙·공공 73개 + 국내 장애인체육 21개 + 시·도체육회 17개 + 시·도장애인체육회 17개 + 시·도 종목단체 37개 + 국제연맹·기구 59곳 (총 224개)
+- 적재 규정: 4,348건 (최신 규정 4,049건)
+- 총 청크: 189,625개 (조항 160,839개 · 별표 3,613개 · 표 포함 청크 8,963개)
 
 ## 1. 로컬 HTTP 서버 실행 및 헬스체크
 
@@ -34,7 +34,7 @@ chmod +x deploy/run_local_server.sh
 - **Render**: `render.yaml` (Docker 블루프린트, `/health` 헬스체크 및 경량 호출 텔레메트리 제공 — 무료 플랜 15분 유휴 슬립 완화가 필요하면 외부 업타임 모니터로 `GET /health`를 10~14분 간격으로 호출)
 - **Google Cloud Run**: `Dockerfile` 기반 배포 (`PORT` 환경변수 및 `MCP_STATELESS_HTTP=true` 자동 지원)
 
-> `v0.5.0`부터 SQLite DB 압축본(`sports_rules.db.gz`, 약 94MB)은 Git 저장소 대신 GitHub Releases(`db-latest`) 자산으로 분리 관리됩니다. Docker 빌드(`python -m src.mcp_server --download-db`) 및 로컬 최초 실행 시 자동 다운로드되며, 커스텀 미러를 쓰려면 `SPORTS_RULES_DB_URL` 환경변수를 지정하세요. 주간 Actions 동기화 후 Render 자동 재배포가 필요하면 GitHub Secrets에 `RENDER_DEPLOY_HOOK_URL`을 등록하면 됩니다.
+> `v0.5.0`부터 SQLite DB 압축본(`sports_rules.db.gz`, 약 106MB)은 Git 저장소 대신 GitHub Releases(`db-latest`) 자산으로 분리 관리됩니다. Docker 빌드(`python -m src.mcp_server --download-db`) 및 로컬 최초 실행 시 자동 다운로드되며, 커스텀 미러를 쓰려면 `SPORTS_RULES_DB_URL` 환경변수를 지정하세요. 주간 Actions 동기화 후 Render 자동 재배포가 필요하면 GitHub Secrets에 `RENDER_DEPLOY_HOOK_URL`을 등록하면 됩니다.
 
 ## 4. 검증 및 자동 동기화
 

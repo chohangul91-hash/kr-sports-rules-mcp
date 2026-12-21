@@ -1,6 +1,6 @@
 [project]
 name = "sports-rules-mcp"
-version = "0.7.14"
+version = "0.8.0"
 requires-python = ">=3.10"
 # CI 설치 버전(3a에서 고정)과 일치시킨다. Dependabot이 주간 갱신 PR을 만든다.
 dependencies = [

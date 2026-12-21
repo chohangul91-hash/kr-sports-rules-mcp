@@ -94,15 +94,27 @@ def convert_hwp_to_hwpx(hwp_path: Path, output_hwpx: Path | None = None) -> tupl
     else:
         output_hwpx.parent.mkdir(parents=True, exist_ok=True)
 
-    # 동일 .hwp에 대한 유효한 변환 캐시가 이미 있으면 재사용
+    # 동일 .hwp에 대한 유효한 변환 캐시가 이미 있으면 재사용 (CI 복원 캐시 호환을 위해 SHA-256 사이드카 우선 확인)
+    sha_sidecar = output_hwpx.with_name(f"{output_hwpx.name}.sha256")
+    hwp_sha = hashlib.sha256(hwp_path.read_bytes()).hexdigest() if use_default_cache else ""
     if (
         use_default_cache
         and output_hwpx.exists()
         and output_hwpx.stat().st_size > 0
-        and output_hwpx.stat().st_mtime >= hwp_path.stat().st_mtime
         and zipfile.is_zipfile(output_hwpx)
     ):
-        return output_hwpx, {"cached_hwpx": True}
+        if sha_sidecar.exists():
+            try:
+                if sha_sidecar.read_text(encoding="utf-8").strip() == hwp_sha:
+                    return output_hwpx, {"cached_hwpx": True}
+            except OSError:
+                pass
+        elif output_hwpx.stat().st_mtime >= hwp_path.stat().st_mtime:
+            try:
+                sha_sidecar.write_text(hwp_sha, encoding="utf-8")
+            except OSError:
+                pass
+            return output_hwpx, {"cached_hwpx": True}
 
     node, cli = _find_node_and_kordoc_cli()
 
@@ -116,6 +128,12 @@ def convert_hwp_to_hwpx(hwp_path: Path, output_hwpx: Path | None = None) -> tupl
         raise RuntimeError(
             f"kordoc to-hwpx 변환 실패 ({hwp_path.name}): rc={proc.returncode}, stderr={proc.stderr.strip()}"
         )
+
+    if use_default_cache and hwp_sha:
+        try:
+            sha_sidecar.write_text(hwp_sha, encoding="utf-8")
+        except OSError:
+            pass
 
     meta: dict[str, Any] = {}
     try:
@@ -1268,6 +1286,16 @@ def _extract_table_from_html_elem(table_tag: Tag) -> tuple[str, bool]:
         ]
         return "\n".join(parts), False
 
+    non_empty_cells = [
+        grid.get((r, c), "").strip()
+        for r in range(max_row)
+        for c in range(max_col)
+        if grid.get((r, c), "").strip()
+    ]
+    if len(non_empty_cells) == 1:
+        lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in non_empty_cells[0].splitlines() if ln.strip()]
+        return "\n".join(lines), False
+
     matrix = [[grid.get((r, c), "") for c in range(max_col)] for r in range(max_row)]
     return rows_to_markdown_table(matrix), True
 
@@ -1348,7 +1376,12 @@ def extract_blocks_from_html(html_path: Path) -> list[tuple[str, bool]]:
             flush_inline()
             tbl_text, is_tbl = _extract_table_from_html_elem(node)
             if tbl_text:
-                blocks.append((tbl_text, is_tbl))
+                if is_tbl:
+                    blocks.append((tbl_text, True))
+                else:
+                    for ln in tbl_text.splitlines():
+                        if ln.strip():
+                            blocks.append((ln.strip(), False))
             return
         if name in _HTML_BLOCK_TAGS:
             flush_inline()

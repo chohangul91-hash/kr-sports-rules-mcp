@@ -292,3 +292,61 @@ def test_real_db_v080_aliases_and_ranking() -> None:
         assert res_hr.is_error is False
         top2 = [ln for ln in res_hr.text.splitlines() if ln.startswith("### ")][:2]
         assert any("[스포츠윤리센터]" in h for h in top2), res_hr.text[:800]
+
+
+def test_v080_convert_hwp_to_hwpx_reuses_sha256_cache_across_newer_mtime(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import hashlib
+    import os
+    import subprocess
+    import time
+    import zipfile
+
+    import src.parser as parser_mod
+
+    cache_dir = tmp_path / "converted_hwpx"
+    cache_dir.mkdir()
+    monkeypatch.setattr(parser_mod, "CONVERTED_HWPX_DIR", cache_dir)
+    monkeypatch.setattr(parser_mod, "_find_node_and_kordoc_cli", lambda: ("node", "kordoc"))
+
+    hwp_path = tmp_path / "sample.hwp"
+    original_bytes = b"HWP-SAMPLE-BYTES-V1"
+    hwp_path.write_bytes(original_bytes)
+    expected_hwpx = cache_dir / "sample.hwpx"
+    with zipfile.ZipFile(expected_hwpx, "w") as zf:
+        zf.writestr("Contents/section0.xml", "<root/>")
+    sidecar = cache_dir / "sample.hwpx.sha256"
+    sidecar.write_text(hashlib.sha256(original_bytes).hexdigest(), encoding="utf-8")
+
+    # 원본 .hwp mtime을 캐시보다 미래로 바꿔도 SHA-256이 같으면 재변환 없이 캐시를 재사용해야 함
+    future = time.time() + 3600
+    os.utime(hwp_path, (future, future))
+
+    calls = 0
+
+    def _fake_run(cmd, capture_output=True, text=True, timeout=120):
+        nonlocal calls
+        calls += 1
+        out_idx = cmd.index("-o") + 1
+        out_file = Path(cmd[out_idx])
+        with zipfile.ZipFile(out_file, "w") as zf:
+            zf.writestr("Contents/section0.xml", "<rebuilt/>")
+        return subprocess.CompletedProcess(cmd, 0, stdout="{}", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+
+    out_cached, meta_cached = parser_mod.convert_hwp_to_hwpx(hwp_path)
+    assert out_cached == expected_hwpx
+    assert meta_cached == {"cached_hwpx": True}
+    assert calls == 0
+
+    # 원본 .hwp 바이트가 바뀌면 캐시를 무효화해 kordoc 재변환을 수행하고 사이드카를 갱신해야 함
+    updated_bytes = b"HWP-SAMPLE-BYTES-V2"
+    hwp_path.write_bytes(updated_bytes)
+    out_rebuilt, meta_rebuilt = parser_mod.convert_hwp_to_hwpx(hwp_path)
+    assert out_rebuilt == expected_hwpx
+    assert "cached_hwpx" not in meta_rebuilt
+    assert calls == 1
+    assert sidecar.read_text(encoding="utf-8").strip() == hashlib.sha256(updated_bytes).hexdigest()

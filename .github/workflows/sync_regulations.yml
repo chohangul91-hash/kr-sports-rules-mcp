@@ -19,6 +19,9 @@ jobs:
   # 서드파티 패키지를 설치·실행하는 job. 토큰은 읽기 전용이고 checkout 자격증명도 남기지 않는다.
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUNBUFFERED: "1"
     permissions:
       contents: read
     outputs:
@@ -47,6 +50,14 @@ jobs:
           pip install "mcp==2.4.0" "pdfplumber==0.11.11" "httpx==0.29.0" "beautifulsoup4==4.15.0" "playwright==1.66.1" "pytest==9.2.0" "kordoc==0.2.1"
           python -m playwright install chromium
           npm install -g "kordoc@4.25.106"
+
+      - name: Restore and save converted HWPX cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: db/converted_hwpx
+          key: converted-hwpx-kordoc-4.25.106-${{ hashFiles('db/crawler_state.json') }}
+          restore-keys: |
+            converted-hwpx-kordoc-4.25.106-
 
       - name: Record baseline regulation count and preserve fallback DB
         env:
@@ -211,6 +222,7 @@ jobs:
     # 브랜치에서 수동 실행해도 main·릴리즈를 덮어쓰지 않도록 main에서만 배포
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     env:

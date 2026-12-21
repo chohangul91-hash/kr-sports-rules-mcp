@@ -317,6 +317,23 @@ ORG_ALIASES: dict[str, str] = {
     "카바디": "대한카바디협회",
     "치어리딩": "대한치어리딩협회",
     "체스": "대한체스연맹",
+    "택견": "대한택견회",
+    "택견회": "대한택견회",
+    "산악": "대한산악연맹",
+    "산악연맹": "대한산악연맹",
+    "kspo": "국민체육진흥공단",
+    "국민체육진흥공단": "국민체육진흥공단",
+    "체육진흥공단": "국민체육진흥공단",
+    "진흥공단": "국민체육진흥공단",
+    "체육공단": "국민체육진흥공단",
+    "스포츠윤리센터": "스포츠윤리센터",
+    "윤리센터": "스포츠윤리센터",
+    "ksec": "스포츠윤리센터",
+    "k-sec": "스포츠윤리센터",
+    "kusf": "한국대학스포츠협의회",
+    "한국대학스포츠협의회": "한국대학스포츠협의회",
+    "대학스포츠협의회": "한국대학스포츠협의회",
+    "대학스포츠": "한국대학스포츠협의회",
     "fiba": "국제농구연맹(FIBA)",
     "국제농구연맹": "국제농구연맹(FIBA)",
     "fivb": "국제배구연맹(FIVB)",
@@ -437,7 +454,9 @@ ORG_ALIASES: dict[str, str] = {
     "반도핑위원회": "한국도핑방지위원회",
     "fil": "국제루지연맹(FIL)",
     "국제루지연맹": "국제루지연맹(FIL)",
-    "루지": "국제루지연맹(FIL)",
+    "국제루지": "국제루지연맹(FIL)",
+    "루지": "대한루지경기연맹",
+    "루지연맹": "대한루지경기연맹",
     "isa": "국제서핑협회(ISA)",
     "국제서핑협회": "국제서핑협회(ISA)",
     "서핑": "국제서핑협회(ISA)",
@@ -531,10 +550,6 @@ DOC_ALIAS_CANDIDATES: dict[str, tuple[str, ...]] = {
 
 # 미수록 국내 단체에 대한 명시적 안내 (대체 가능한 국제연맹 포함)
 UNAVAILABLE_ORG_HINTS: dict[str, tuple[str, str]] = {
-    "대한루지경기연맹": (
-        "대한루지경기연맹 국내 사이트 접속 제한으로 국내 규정은 아직 미수록 상태입니다. 국제 루지 경기규칙은 '국제루지연맹(FIL)'에서 조회할 수 있습니다.",
-        'list_available_regulations(org_name="국제루지연맹(FIL)")',
-    ),
     "대한서핑협회": (
         "대한서핑협회 국내 규정은 아직 미수록 상태입니다. 국제 서핑 경기규칙은 '국제서핑협회(ISA)'에서 조회할 수 있습니다.",
         'list_available_regulations(org_name="국제서핑협회(ISA)")',
@@ -1246,7 +1261,24 @@ TOPIC_REGULATION_FAMILIES: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] =
     (("도핑", "금지약물", "금지물질", "치료목적", "doping"), ("도핑", "doping")),
     (("심판",), ("심판",)),
     (("선거",), ("선거",)),
+    (("인권", "갑질", "피해자"), ("인권", "조사규정", "사건조사", "갑질")),
+    (("진흥기금", "체육진흥기금"), ("국민체육진흥기금",)),
 )
+SPECIALIZED_UMBRELLA_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("스포츠윤리센터", ("조사규정", "사건조사", "인권보호", "인권윤리")),
+    ("국민체육진흥공단", ("국민체육진흥기금", "체육인공제")),
+)
+
+
+def _is_specialized_umbrella_row(org_name: str, doc_type: str, fam_lower: list[str]) -> bool:
+    if not fam_lower:
+        return False
+    dt_low = doc_type.lower()
+    for spec_org, spec_pats in SPECIALIZED_UMBRELLA_RULES:
+        if org_name == spec_org and any(sp in dt_low for sp in spec_pats):
+            if any(sp in fp or fp in sp for fp in fam_lower for sp in spec_pats):
+                return True
+    return False
 
 
 def _topic_family_patterns(query: str) -> list[str]:
@@ -1294,7 +1326,12 @@ def _rerank_search_rows(
             rel *= min(SEARCH_LENGTH_COMP_CAP, (length / SEARCH_LENGTH_REF_CHARS) ** SEARCH_LENGTH_ALPHA)
         if fam_lower and any(p in str(r["doc_type"] or "").lower() for p in fam_lower):
             rel *= 1.0 + SEARCH_FAMILY_BOOST
-        if not scoped and r["org_name"] in UMBRELLA_ORGS:
+        is_umb = (r["org_name"] in UMBRELLA_ORGS) or _is_specialized_umbrella_row(
+            str(r["org_name"] or ""),
+            str(r["doc_type"] or ""),
+            fam_lower,
+        )
+        if not scoped and is_umb:
             rel *= 1.0 + SEARCH_UMBRELLA_BOOST
         scored.append((rel, int(r["id"]), r))
     scored.sort(key=lambda x: (-x[0], x[1]))
@@ -1306,7 +1343,12 @@ def _rerank_search_rows(
     # SEARCH_UMBRELLA_FAMILY_SLOT위 안에 보장합니다 (긴 징계기준표가 bm25 길이 정규화로 밀리는 문제 보완, v0.7.14)
     if not scoped and fam_lower and SEARCH_UMBRELLA_FAMILY_SLOT > 0:
         for idx, r in enumerate(ordered):
-            if r["org_name"] in UMBRELLA_ORGS and any(p in str(r["doc_type"] or "").lower() for p in fam_lower):
+            is_umb = (r["org_name"] in UMBRELLA_ORGS) or _is_specialized_umbrella_row(
+                str(r["org_name"] or ""),
+                str(r["doc_type"] or ""),
+                fam_lower,
+            )
+            if is_umb and any(p in str(r["doc_type"] or "").lower() for p in fam_lower):
                 if idx >= SEARCH_UMBRELLA_FAMILY_SLOT:
                     ordered.insert(SEARCH_UMBRELLA_FAMILY_SLOT - 1, ordered.pop(idx))
                 break
@@ -1554,6 +1596,22 @@ def _hybrid_search_rows_inner(
                     SEARCH_UMBRELLA_FAMILY_POOL_SIZE,
                 )
             )
+            fam_low = [p.lower() for p in family_pats]
+            for spec_org, spec_pats in SPECIALIZED_UMBRELLA_RULES:
+                if any(sp in fp or fp in sp for fp in fam_low for sp in spec_pats):
+                    sp_where = (
+                        extra_where
+                        + " AND a.org_name = ? AND ("
+                        + " OR ".join("a.doc_type LIKE ?" for _ in spec_pats)
+                        + ")"
+                    )
+                    pools.append(
+                        (
+                            sp_where,
+                            [*base_params, spec_org, *(f"%{p}%" for p in spec_pats)],
+                            SEARCH_UMBRELLA_FAMILY_POOL_SIZE,
+                        )
+                    )
 
     for op in ("AND", "OR"):
         if len(results) >= limit:

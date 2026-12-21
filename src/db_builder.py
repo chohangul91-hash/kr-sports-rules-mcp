@@ -37,6 +37,9 @@ PARSED_JSON_DIR = BASE_DIR / "parsed_json"
 DB_PATH = BASE_DIR / "db" / "sports_rules.db"
 
 INTL_SOURCES_PATH = BASE_DIR / "db" / "intl_sources.json"
+SOURCES_PATH = BASE_DIR / "db" / "sources.json"
+REGIONAL_SOURCES_PATH = BASE_DIR / "db" / "regional_sources.json"
+REGIONAL_MEMBER_SOURCES_PATH = BASE_DIR / "db" / "regional_member_sources.json"
 CRAWLER_STATE_PATH = BASE_DIR / "db" / "crawler_state.json"
 
 RE_INTL_ORG = re.compile(
@@ -96,7 +99,7 @@ RE_BROKEN_TITLE = re.compile(
     r"|^[a-z]{1,10}[_\-]?(?:rule|doc|reg|file|board|bbs)[_\-]?\d+$",
     re.IGNORECASE,
 )
-RE_TRUNCATED_PARTICLE_TITLE = re.compile(r"(?:의|및|와|과|에|을|를)$")
+RE_TRUNCATED_PARTICLE_TITLE = re.compile(r"(?:의|및|와|과|에|을|를|(?:에관한|관한)규)$")
 RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
 RE_TITLE_SUFFIX = re.compile(r"(?:규정|규약|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|기준|준칙|별지목록)$")
 RE_CORP_PREFIX = re.compile(r"^(?:\(?\s*[사재]\s*\)|사단법인|재단법인)\s*")
@@ -161,7 +164,7 @@ def sanitize_chunk_text(text: str) -> str:
 
 
 RE_UI_TRAILING_LABEL = re.compile(
-    r"(?:자세히\s*보기|바로\s*보기|미리\s*보기|원문\s*보기|다운로드|파일다운"
+    r"(?:자세히\s*보기|바로\s*보기|미리\s*보기|원문\s*보기|다운로드(?:\s*하기)?|파일다운(?:\s*하기)?"
     r"|[\s_]*H?인기글"
     r"|[\s_]*[\(\[［]?\s*(?:HWPX?|PDF|DOCX?|XLSX?)\s*\d+(?:\.\d+)?\s*[KMGT]?B\s*[\)\]］]?)+$",
     re.IGNORECASE,
@@ -240,7 +243,10 @@ def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
     # 300조 이상 초대형 합본 규정집은 동일 doc_type('규정집')으로 통일해 최신 판본만 활성화
     if article_count >= 300:
         short_org = re.sub(r"(특별시|광역시|특별자치시|특별자치도|도)", "", org_name)
-        if dt in {"규정", "규정집", org_name, f"{org_name}규정", f"{org_name}규정집", short_org, f"{short_org}규정", f"{short_org}규정집"}:
+        if dt in {
+            "규정", "규정집", "정관,규정", "정관,규정전문", "정관및규정", "정관및규정전문",
+            org_name, f"{org_name}규정", f"{org_name}규정집", short_org, f"{short_org}규정", f"{short_org}규정집",
+        }:
             return "규정집"
     return dt or doc_type
 
@@ -457,15 +463,41 @@ def _org_stem(org: str) -> str:
     return text
 
 
-def _assign_source_urls(conn: sqlite3.Connection, url_map: dict[str, str]) -> int:
+def _load_org_board_url_map(paths: Iterable[Path]) -> dict[str, str]:
+    """소스 레지스트리 JSON들에서 단체명 -> 게시판 기본 URL 매핑을 로드합니다."""
+    board_urls: dict[str, str] = {}
+    for p in paths:
+        if not p.exists():
+            continue
+        try:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        items = raw.get("sources", []) if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            org = unicodedata.normalize("NFC", str(item.get("org_name") or "").strip())
+            clean = clean_source_url(item.get("url") or item.get("homepage") or "")
+            if org and clean and org not in board_urls:
+                board_urls[org] = clean
+    return board_urls
+
+
+def _assign_source_urls(
+    conn: sqlite3.Connection,
+    url_map: dict[str, str],
+    org_board_urls: dict[str, str] | None = None,
+) -> int:
     """원문 URL이 비어 있는 규정에 수집 기록의 URL을 채우고 채운 건수를 반환합니다.
 
     파일명이 정확히 같지 않으면, 같은 종목의 다른 단체(예: 대한보디빌딩협회 ↔ 전라남도보디빌딩협회)가
     같은 게시판을 공유해 수집 기록이 그 단체 이름으로 덮어써진 경우에 한해, 단체명 접두어를 뺀
     나머지(분류번호·규정명·날짜)가 같고 URL이 하나로만 이어질 때 그 URL을 씁니다.
     종목이 다른 단체의 우연히 같은 규정명·날짜 파일(예: 정관_20260415)은 잇지 않습니다.
+    org_board_urls가 주어지면 위 매칭이 모두 실패한 레거시 파일에 한해 단체 공식 규정 게시판 URL로 폴백합니다.
     """
-    if not url_map:
+    if not url_map and not org_board_urls:
         return 0
     suffix_cands: dict[str, set[tuple[str, str]]] = {}
     for fn, url in url_map.items():
@@ -483,6 +515,9 @@ def _assign_source_urls(conn: sqlite3.Connection, url_map: dict[str, str]) -> in
                 urls = {u for s_stem, u in suffix_cands.get(sf.split("_", 1)[1], set()) if s_stem == stem}
                 if len(urls) == 1:
                     url = next(iter(urls))
+        if not url and org_board_urls:
+            norm_org = unicodedata.normalize("NFC", str(org_name or "").strip())
+            url = org_board_urls.get(norm_org, "")
         if url:
             conn.execute("UPDATE regulations SET source_url = ? WHERE id = ?", [url, rid])
             assigned += 1
@@ -1439,7 +1474,13 @@ RE_EDITION_REV_SUFFIX = re.compile(
     r"_?(?:일부|전부|전면)?개정안(?:_?전문)?(?:_?문체부_?승인)?[\d.\-_]*)$"
 )
 RE_EDITION_AMEND_CHARTER = re.compile(r"^개정(정관)_?전문[\d.\-_]*$")
-RE_LEADING_YEAR_PREFIX = re.compile(r"^(?:19|20)\d{2}(?:년도?)?(?=[가-힣])")
+RE_LEADING_YEAR_PREFIX = re.compile(r"^(?:(?:19|20)\d{2}(?:년도?)?|[‘’'＇]\d{2}년(?:도)?)(?=[가-힣])")
+RE_EDITION_LEADING_KO_DATE = re.compile(
+    r"^((?:19|20)\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일[\s._\-]*(?=[가-힣]{2})"
+)
+RE_EDITION_LEADING_MD_PREFIX = re.compile(
+    r"^(?:1[0-2]|0?[1-9])\.(?:3[01]|[12]\d|0?[1-9])[\s._\-]*(?=(?:협회|연맹|체육회)?(?:정관|규약|규정|규칙|세칙|지침|내규))"
+)
 RE_EDITION_BRACKET_HIST = re.compile(
     r"[\s_]*[\(\[［][^()\[\]［］]*(?:제정|개정|시행|승인|공포|수정|확정|현행|\d{2,4}[.\-/]\d{1,2}[.\-/]\d{1,2})[^()\[\]［］]*[\)\]］]$"
 )
@@ -1483,6 +1524,25 @@ def _normalize_edition_doc_type(doc_type: str, effective_date: str) -> tuple[str
     stripped_ord_prefix = RE_EDITION_ORDINAL_PREFIX.sub("", dt).strip(" _-")
     if stripped_ord_prefix and len(stripped_ord_prefix) >= 2:
         dt = stripped_ord_prefix
+
+    m_lead_ko_date = RE_EDITION_LEADING_KO_DATE.match(dt)
+    if m_lead_ko_date:
+        rest = dt[m_lead_ko_date.end():].strip(" _-")
+        if len(rest) >= 2:
+            parsed_eff = _valid_yyyymmdd(
+                int(m_lead_ko_date.group(1)),
+                int(m_lead_ko_date.group(2)),
+                int(m_lead_ko_date.group(3)),
+            )
+            dt = rest
+            if parsed_eff and eff == "00000000":
+                eff = parsed_eff
+
+    m_lead_md = RE_EDITION_LEADING_MD_PREFIX.match(dt)
+    if m_lead_md:
+        rest = dt[m_lead_md.end():].strip(" _-")
+        if len(rest) >= 2:
+            dt = rest
 
     for _ in range(6):
         prev = dt
@@ -1548,6 +1608,12 @@ def _org_sport_stem(org: str) -> str:
     return s.strip()
 
 
+_ANNUAL_SERIES_ALIASES: tuple[tuple[str, str], ...] = (
+    ("기금지원사업성과평가편람", "국민체육진흥기금지원사업성과평가편람"),
+    ("법인예산및기금운용계획안편성지침", "법인예산및기금운용계획편성지침"),
+)
+
+
 def _merge_edition_year_prefixed_docs(
     conn: sqlite3.Connection,
     state_meta: dict[str, dict[str, str]] | None = None,
@@ -1555,8 +1621,14 @@ def _merge_edition_year_prefixed_docs(
     """같은 단체에 표준 기본 규정명이 이미 있을 때 선두 연도·구명칭 접두·구두점 변형 판본을 하나로 통합합니다 (R01/R02/R05)."""
     rows = conn.execute("SELECT id, org_name, doc_type, source_file FROM regulations").fetchall()
     existing_by_org: dict[str, set[str]] = {}
+    year_base_counts: dict[tuple[str, str], int] = {}
     for _, org_name, doc_type, _ in rows:
         existing_by_org.setdefault(org_name, set()).add(doc_type)
+        m_yr = RE_LEADING_YEAR_PREFIX.match(doc_type)
+        if m_yr:
+            base_yr = doc_type[m_yr.end():].strip(" _-")
+            if base_yr and base_yr != doc_type and len(base_yr) >= 4:
+                year_base_counts[(org_name, base_yr)] = year_base_counts.get((org_name, base_yr), 0) + 1
     meta_map = state_meta or {}
 
     merged = 0
@@ -1564,12 +1636,17 @@ def _merge_edition_year_prefixed_docs(
         org_docs = existing_by_org.get(org_name, set())
         target_doc: str | None = None
 
-        # 1) 선두 연도 판본 ('2024가맹기구규약준수국제표준' -> '가맹기구규약준수국제표준')
+        # 1) 선두 연도 판본 ('2024가맹기구규약준수국제표준' -> '가맹기구규약준수국제표준', 다년도 연례 편람·지침 포함)
         m = RE_LEADING_YEAR_PREFIX.match(doc_type)
         if m:
             base_doc = doc_type[m.end():].strip(" _-")
-            if base_doc and base_doc != doc_type and base_doc in org_docs:
+            if (
+                base_doc
+                and base_doc != doc_type
+                and (base_doc in org_docs or (len(base_doc) >= 4 and year_base_counts.get((org_name, base_doc), 0) >= 2))
+            ):
                 target_doc = base_doc
+                org_docs.add(base_doc)
 
         # 2) 동일 단체의 구 명칭/종목 접두 판본 통합 (정관 및 일반 규정 공통; 세계/국제/시군구 규정은 제외) (R05)
         if target_doc is None:
@@ -1672,6 +1749,27 @@ def _merge_edition_year_prefixed_docs(
                 [target_doc, new_cat, r_id],
             )
             merged += 1
+
+    # 2차 패스: 동일 단체 내 연례 시리즈 약식 명칭을 대표 시리즈명으로 통합
+    alias_rows = conn.execute("SELECT id, org_name, doc_type FROM regulations").fetchall()
+    alias_docs_by_org: dict[str, set[str]] = {}
+    for _, org_name, doc_type in alias_rows:
+        alias_docs_by_org.setdefault(org_name, set()).add(doc_type)
+    for r_id, org_name, doc_type in alias_rows:
+        org_docs = alias_docs_by_org.get(org_name, set())
+        for short_name, full_name in _ANNUAL_SERIES_ALIASES:
+            if doc_type == short_name and full_name in org_docs:
+                new_cat = classify_regulation_category(org_name, full_name)
+                conn.execute(
+                    "UPDATE regulations SET doc_type = ?, category = ? WHERE id = ?",
+                    [full_name, new_cat, r_id],
+                )
+                conn.execute(
+                    "UPDATE articles SET doc_type = ?, category = ? WHERE regulation_id = ?",
+                    [full_name, new_cat, r_id],
+                )
+                merged += 1
+                break
     return merged
 
 
@@ -2009,6 +2107,17 @@ def build_database(
                 recovered_dates += 1
             is_repealed = is_repealed_regulation(raw_doc_type, data["source_file"]) or is_repealed_regulation(cleaned_doc)
             doc_type = recover_doc_title(org_name, cleaned_doc, chunks)
+            if not RE_TITLE_SUFFIX.search(doc_type) and len(cleaned_doc) >= 35:
+                state_title = _clean_reg_title_candidate(
+                    state_meta.get(data["source_file"], {}).get("title", ""),
+                    org_name,
+                )
+                if (
+                    RE_DOC_PUNCT.sub("", state_title).startswith(RE_DOC_PUNCT.sub("", cleaned_doc))
+                    and RE_TITLE_SUFFIX.search(state_title)
+                    and len(state_title) <= 65
+                ):
+                    doc_type = state_title
             if is_repealed_regulation(doc_type):
                 is_repealed = True
             doc_type = normalize_doc_type(org_name, doc_type, article_count)
@@ -2245,9 +2354,19 @@ def build_database(
         )
 
         # 원문 출처 URL 부여 (폴백 복사본 중 URL이 비어 있는 규정 포함)
+        use_org_board_fallback = (
+            crawler_state_path is None
+            and parsed_json_dir.resolve() == PARSED_JSON_DIR.resolve()
+        )
+        org_board_urls = (
+            _load_org_board_url_map((SOURCES_PATH, REGIONAL_SOURCES_PATH, REGIONAL_MEMBER_SOURCES_PATH))
+            if use_org_board_fallback
+            else None
+        )
         source_url_count = _assign_source_urls(
             conn,
             _load_source_url_map(eff_state_path, INTL_SOURCES_PATH if eff_state_path else None),
+            org_board_urls=org_board_urls,
         )
 
         # 모든 규정(폴백 복사 포함) 적재 완료 후 evidence_id 일괄 부여 및 유일성 검증

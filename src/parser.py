@@ -1268,6 +1268,16 @@ def _extract_table_from_html_elem(table_tag: Tag) -> tuple[str, bool]:
         ]
         return "\n".join(parts), False
 
+    non_empty_cells = [
+        grid.get((r, c), "").strip()
+        for r in range(max_row)
+        for c in range(max_col)
+        if grid.get((r, c), "").strip()
+    ]
+    if len(non_empty_cells) == 1:
+        lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in non_empty_cells[0].splitlines() if ln.strip()]
+        return "\n".join(lines), False
+
     matrix = [[grid.get((r, c), "") for c in range(max_col)] for r in range(max_row)]
     return rows_to_markdown_table(matrix), True
 
@@ -1348,7 +1358,12 @@ def extract_blocks_from_html(html_path: Path) -> list[tuple[str, bool]]:
             flush_inline()
             tbl_text, is_tbl = _extract_table_from_html_elem(node)
             if tbl_text:
-                blocks.append((tbl_text, is_tbl))
+                if is_tbl:
+                    blocks.append((tbl_text, True))
+                else:
+                    for ln in tbl_text.splitlines():
+                        if ln.strip():
+                            blocks.append((ln.strip(), False))
             return
         if name in _HTML_BLOCK_TAGS:
             flush_inline()

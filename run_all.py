@@ -185,6 +185,7 @@ def main(argv: list[str] | None = None) -> None:
             fallback_db_path=fallback_db,
             failed_source_files=combined_failed_files,
             failed_orgs=dl_failed_orgs,
+            source_files=[str(p.get("source_file") or "") for p in parsed_results],
         )
 
         logger.info("4/4. DB 구조·회귀 Diff 점검 및 압축본 동기화")

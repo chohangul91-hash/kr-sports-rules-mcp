@@ -9,5 +9,7 @@ db/converted_hwpx/
 db/sports_rules.db
 db/sports_rules.db.gz
 db/sports_rules.db.gz.sha256
+db/sports_rules.db.sha256
+db/sports_rules.previous.db.gz
 scripts/pdf_vision_extract
 .DS_Store

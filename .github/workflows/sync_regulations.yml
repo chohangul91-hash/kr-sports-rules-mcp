@@ -95,8 +95,30 @@ jobs:
               env_f.write(f"FALLBACK_DB_PATH={fallback_path}\n")
           PY
 
+      # 특정 규정의 실제 수록 내용을 고정해 둔 테스트가 있어, 새로 수집한 DB로 돌리면 규정이 정상 개정돼도 실패한다
+      # (2026-12-13·12-14 실행이 1시간 수집 뒤 이 이유로 중단). 코드 검증은 기준 DB로 수집 전에 끝낸다.
+      - name: Run code gate and automated tests against baseline DB
+        run: |
+          python gates/project_gate.py
+          SPORTS_RULES_DB_PATH="$FALLBACK_DB_PATH" pytest -q
+
+      - name: Restore parsed document cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: parsed_json
+          key: parsed-json-${{ hashFiles('src/parser.py') }}-${{ github.run_id }}
+          restore-keys: |
+            parsed-json-${{ hashFiles('src/parser.py') }}-
+
       - name: Run crawl -> parse -> DB rebuild pipeline
         run: python run_all.py --skip-gz
+
+      - name: Save parsed document cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: parsed_json
+          key: parsed-json-${{ hashFiles('src/parser.py') }}-${{ github.run_id }}
 
       - name: Save converted HWPX cache
         if: always()
@@ -183,11 +205,15 @@ jobs:
           print("Verified compressed DB:", json.dumps(info, ensure_ascii=False))
           PY
 
-      - name: Run code gate and automated tests
+      - name: Run search quality evaluation on the new DB
+        run: python -m tests.eval_harness
+
+      # 규정 개정으로 고정 테스트와 달라진 부분을 알리기만 하고 배포는 막지 않는다
+      - name: Report data-pinned tests that differ on the new DB
         run: |
-          python gates/project_gate.py
-          pytest -v
-          python -m tests.eval_harness
+          if ! pytest -q; then
+            echo "::warning::새 DB에서 고정 데이터 테스트가 달라졌습니다. 규정 개정인지 파싱 회귀인지 확인하세요."
+          fi
 
       # 게이트에서 실패해도 1시간짜리 파이프라인 산출물을 남겨 재실행 없이 진단할 수 있게 한다
       - name: Upload DB artifacts on failure for diagnosis

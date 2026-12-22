@@ -20,6 +20,7 @@ import re
 import shutil
 import sqlite3
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -27,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import anyio.to_thread
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -72,7 +74,19 @@ READONLY_ANNOTATIONS = ToolAnnotations(
     openWorldHint=False,
 )
 
-mcp = FastMCP("sports-rules-mcp", instructions=SERVER_INSTRUCTIONS)
+# pyproject.toml의 version과 같아야 합니다 (tests/test_senior_review_2026_12_22.py에서 확인)
+SERVER_VERSION = "0.8.0"
+_USER_AGENT = f"sports-rules-mcp/{SERVER_VERSION}"
+
+
+def _create_mcp() -> Any:
+    try:
+        return FastMCP("sports-rules-mcp", instructions=SERVER_INSTRUCTIONS, version=SERVER_VERSION)
+    except TypeError:  # version 인자가 없는 구버전 SDK
+        return FastMCP("sports-rules-mcp", instructions=SERVER_INSTRUCTIONS)
+
+
+mcp = _create_mcp()
 
 
 _TELEMETRY_TOTAL: dict[str, int] = {"calls": 0, "errors": 0, "not_found": 0}
@@ -103,6 +117,7 @@ def _to_call_tool_result(
     )
 
 
+_HEALTH_DB_LOCK = threading.Lock()
 _HEALTH_DB_CACHE: dict[str, Any] = {"key": None, "stats": None}
 
 
@@ -149,8 +164,39 @@ def _verify_fts_populated(conn: sqlite3.Connection) -> None:
             raise ValueError(f"articles_fts 인덱스 MATCH 검증 실패 (token={tok!r}).")
 
 
+def _db_sha256_sidecar(db_path: Path) -> Path:
+    return db_path.with_name(f"{db_path.name}.sha256")
+
+
+def _write_db_sha256_sidecar(db_path: Path) -> None:
+    """검증을 마친 DB의 체크섬을 기록해, 서버가 뜰 때마다 DB 전체를 다시 읽지 않게 합니다."""
+    try:
+        st = db_path.stat()
+        _db_sha256_sidecar(db_path).write_text(
+            f"{_sha256_file(db_path)} {st.st_size} {int(st.st_mtime)}\n", encoding="utf-8"
+        )
+    except OSError:
+        logger.warning("DB 체크섬 사이드카를 기록하지 못했습니다: %s", db_path)
+
+
+def _db_file_sha256(db_path: Path, st: os.stat_result) -> str:
+    """크기·수정 시각이 일치하는 사이드카가 있으면 그 값을, 없으면 직접 계산한 SHA-256을 반환합니다."""
+    try:
+        sha, size, mtime = _db_sha256_sidecar(db_path).read_text(encoding="utf-8").split()
+        if int(size) == st.st_size and int(mtime) == int(st.st_mtime):
+            return _parse_sha256_text(sha)
+    except (OSError, ValueError):
+        pass
+    return _sha256_file(db_path)
+
+
 def _read_db_stats(db_path: Path) -> dict[str, Any]:
     """DB 메타 통계·버전·FTS5 동작을 읽기 전용으로 조회하고 mtime/size 기준으로 캐시합니다."""
+    with _HEALTH_DB_LOCK:
+        return _read_db_stats_locked(db_path)
+
+
+def _read_db_stats_locked(db_path: Path) -> dict[str, Any]:
     st = db_path.stat()
     cache_key = (str(db_path), st.st_mtime_ns, st.st_size)
     if _HEALTH_DB_CACHE["key"] == cache_key and _HEALTH_DB_CACHE["stats"] is not None:
@@ -171,7 +217,7 @@ def _read_db_stats(db_path: Path) -> dict[str, Any]:
         _verify_fts_populated(conn)
     finally:
         conn.close()
-    file_sha256 = _sha256_file(db_path)[:12]
+    file_sha256 = _db_file_sha256(db_path, st)[:12]
     db_version = meta_map.get("db_version") or file_sha256
     db_built_at = meta_map.get("built_at") or datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     stats: dict[str, Any] = {
@@ -233,7 +279,8 @@ def _get_health_payload() -> tuple[dict[str, Any], int]:
 @mcp.custom_route("/health", methods=["GET"])
 async def health_check(_request: Request) -> JSONResponse:
     """컨테이너·클라우드 로드밸런서용 헬스체크 엔드포인트."""
-    payload, status_code = _get_health_payload()
+    # 첫 호출은 DB 집계·체크섬 계산이 있어 이벤트 루프 밖에서 실행합니다.
+    payload, status_code = await anyio.to_thread.run_sync(_get_health_payload)
     return JSONResponse(payload, status_code=status_code)
 
 
@@ -366,8 +413,9 @@ class _BearerAuthASGI:
             method = scope.get("method", "")
             if path != "/health" and method != "OPTIONS":
                 headers = {k.lower(): v for k, v in scope.get("headers", [])}
-                auth_header = headers.get(b"authorization", b"").decode("latin-1").strip()
-                expected = f"Bearer {self.token}"
+                # 비ASCII 문자가 섞인 str을 compare_digest에 넘기면 TypeError(500)가 나므로 바이트로 비교합니다.
+                auth_header = headers.get(b"authorization", b"").strip()
+                expected = f"Bearer {self.token}".encode()
                 if not hmac.compare_digest(auth_header, expected):
                     resp = JSONResponse(
                         {"error": "Unauthorized", "detail": "Valid Bearer token required"},
@@ -441,6 +489,7 @@ def _decompress_and_validate_sqlite(gz_path: Path, db_path: Path, expected_sha25
             shutil.copyfileobj(src_f, dst_f)
         _validate_sqlite_db(tmp_path)
         tmp_path.replace(db_path)
+        _write_db_sha256_sidecar(db_path)
     except Exception:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
@@ -453,7 +502,7 @@ def _fetch_remote_sha256(db_url: str) -> str | None:
         return _parse_sha256_text(env_sha)
     sha_url = db_url + ".sha256"
     try:
-        req = urllib.request.Request(sha_url, headers={"User-Agent": "sports-rules-mcp/0.8.0"})
+        req = urllib.request.Request(sha_url, headers={"User-Agent": _USER_AGENT})
         with urllib.request.urlopen(req, timeout=30) as resp:
             return _parse_sha256_text(resp.read().decode("utf-8", errors="replace"))
     except (urllib.error.URLError, OSError):
@@ -488,7 +537,7 @@ def _ensure_db_ready(force_download: bool = False) -> Path:
     logger.info("규정 DB를 다운로드합니다: %s -> %s", db_url, db_path)
     try:
         expected_sha = _fetch_remote_sha256(db_url)
-        req = urllib.request.Request(db_url, headers={"User-Agent": "sports-rules-mcp/0.8.0"})
+        req = urllib.request.Request(db_url, headers={"User-Agent": _USER_AGENT})
         with urllib.request.urlopen(req, timeout=180) as resp, open(tmp_gz, "wb") as out_f:
             shutil.copyfileobj(resp, out_f)
         _decompress_and_validate_sqlite(tmp_gz, db_path, expected_sha256=expected_sha)
@@ -665,6 +714,15 @@ def create_http_app(
     return app
 
 
+def _warm_up() -> None:
+    """첫 사용자 요청이 콜드 디스크 읽기를 떠안지 않도록 통계·규정 색인표·FTS 색인을 미리 읽습니다."""
+    try:
+        _get_health_payload()
+        svc_search_regulations(query="징계", limit=1)
+    except Exception:
+        logger.exception("DB 예열에 실패했습니다 (서비스는 계속 동작합니다).")
+
+
 def main() -> None:
     if "--download-db" in sys.argv[1:]:
         logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -682,6 +740,7 @@ def main() -> None:
         import uvicorn
 
         app = create_http_app(transport=transport, host=host)
+        threading.Thread(target=_warm_up, name="db-warm-up", daemon=True).start()
         uvicorn.run(app, host=host, port=port, log_level=os.environ.get("MCP_LOG_LEVEL", "info").lower())
     else:
         raise ValueError(f"지원하지 않는 MCP_TRANSPORT 값입니다: {transport}")

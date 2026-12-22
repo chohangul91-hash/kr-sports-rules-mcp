@@ -9,9 +9,11 @@
 from __future__ import annotations
 
 import concurrent.futures
+import concurrent.futures.process
 import hashlib
 import json
 import logging
+import multiprocessing
 import os
 import re
 import shutil
@@ -20,7 +22,9 @@ import tempfile
 import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
-from dataclasses import asdict, dataclass, field
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +42,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-17.2"
+PARSER_VERSION = "2026-12-22.2"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -599,6 +603,21 @@ RE_TITLE_PAGE_NUM = re.compile(r"^(Law|Rule|Article|Chapter)\s+(\d{1,3})(?:\s+\2
 RE_KO_TITLE_NUM = re.compile(r"^제\d{1,3}조$")
 
 
+def _iter_pages_releasing_cache(pages: list[Any]) -> Iterator[tuple[int, Any]]:
+    """(순번, 페이지)를 차례로 내고 다음으로 넘어갈 때 글자·표 캐시를 비웁니다.
+
+    pdfplumber는 한 번 읽은 페이지의 글자 객체를 문서가 닫힐 때까지 들고 있어, 600쪽대 규칙집 하나가 약 4GB를
+    차지했습니다(CI 러너 중단 원인). 페이지마다 비우면 같은 결과를 약 180MB로 얻습니다.
+    """
+    for i, page in enumerate(pages):
+        try:
+            yield i, page
+        finally:
+            close = getattr(page, "close", None)
+            if callable(close):
+                close()
+
+
 def _large_text(
     page: Any,
     min_size: float,
@@ -628,13 +647,16 @@ def _large_text(
     return _normalize_line_chars(" ".join(w["text"] for w in words)).strip()
 
 
-def _find_title_page_headings(pages: list[Any]) -> dict[int, tuple[str, str]]:
+def _find_title_page_headings(
+    pages: list[Any], big: dict[int, str] | None = None
+) -> dict[int, tuple[str, str]]:
     """조항마다 표지 페이지('Law' + 초대형 숫자)를 둔 규정집의 {페이지 순번: (번호, 제목)}을 찾습니다.
 
     1번부터 빠짐없이 이어지는 표지가 5개 이상일 때만 적용해 다른 문서에는 영향을 주지 않습니다.
     영한 대역본('Law 11 11' + '규칙 | 제11조')도 함께 인식합니다.
     """
-    big = {i: text for i, page in enumerate(pages) if (text := _large_text(page, 40))}
+    if big is None:
+        big = {i: text for i, page in _iter_pages_releasing_cache(pages) if (text := _large_text(page, 40))}
     numbered = {i: m for i, text in big.items() if (m := RE_TITLE_PAGE_NUM.match(text))}
     if len(numbered) < 5 or [int(m.group(2)) for m in numbered.values()] != list(range(1, len(numbered) + 1)):
         return {}
@@ -1120,6 +1142,78 @@ def _is_pdf_layout_container_table(
     return False
 
 
+def _extract_page_blocks(page: Any, clip_to_page: bool) -> list[tuple[str, bool]]:
+    """PDF 한 쪽의 표와 텍스트를 시각적 읽기 순서로 추출합니다."""
+    blocks: list[tuple[str, bool]] = []
+    table_items: list[tuple[float, float, float, str, bool]] = []
+    try:
+        tables = page.find_tables() or []
+    except Exception:
+        tables = []
+    all_table_bboxes = [t.bbox for t in tables]
+    table_bboxes: list[tuple[float, float, float, float]] = []
+
+    for tbl in tables:
+        try:
+            raw_rows = tbl.extract() or []
+        except Exception:
+            continue
+        clean_rows = [[_normalize_line_chars((c or "").strip()) for c in row] for row in raw_rows]
+        if _is_pdf_layout_container_table(tbl.bbox, clean_rows, all_table_bboxes):
+            # 외곽 테두리/1열 컨테이너 표는 table_bboxes에서도 제외하여
+            # 내부 일반 텍스트는 extract_words로, 중첩된 실제 표는 마크다운 표로 추출
+            continue
+        banner = _flatten_header_banner_table(clean_rows)
+        if banner:
+            table_bboxes.append(tbl.bbox)
+            table_items.append((tbl.bbox[1], tbl.bbox[0], tbl.bbox[2], banner, False))
+        else:
+            md = rows_to_markdown_table(clean_rows)
+            if md:
+                table_bboxes.append(tbl.bbox)
+                table_items.append((tbl.bbox[1], tbl.bbox[0], tbl.bbox[2], md, True))
+
+    def not_inside_tables(obj: dict[str, Any]) -> bool:
+        if "x0" not in obj or "top" not in obj:
+            return True
+        cx = (obj["x0"] + obj.get("x1", obj["x0"])) / 2.0
+        cy = (obj["top"] + obj.get("bottom", obj["top"])) / 2.0
+        for x0, top, x1, bottom in table_bboxes:
+            if x0 - 1 <= cx <= x1 + 1 and top - 1 <= cy <= bottom + 1:
+                return False
+        return True
+
+    fallback_items: list[tuple[float, str, bool]] = []
+    try:
+        filtered_page = page.filter(not_inside_tables) if table_bboxes else page
+        # use_text_flow=False로 시각적 (top, x0) 순서를 유지하여 한컴 PDF 숫자 꼬임('제 조 목적 1') 방지
+        words = filtered_page.extract_words(use_text_flow=False, keep_blank_chars=False) or []
+        if clip_to_page:  # 펼침면 PDF에서 화면 밖에 겹쳐 있는 옆 페이지 글자 제외
+            words = [w for w in words if 0 <= (w["x0"] + w["x1"]) / 2 <= page.width]
+    except Exception:
+        fallback_txt = _normalize_line_chars(page.extract_text() or "")
+        for idx, ln in enumerate(fallback_txt.splitlines()):
+            ln = ln.strip()
+            if ln:
+                fallback_items.append((float(idx), ln, False))
+        words = []
+
+    gutters = _detect_column_gutters(words, float(page.width), table_bboxes) if words else []
+    if gutters:
+        blocks.extend(_order_multicolumn_page(words, table_items, gutters, float(page.width)))
+    else:
+        page_items: list[tuple[float, str, bool]] = [
+            (top, text, is_tbl) for top, _, _, text, is_tbl in table_items
+        ]
+        page_items.extend(fallback_items)
+        for top, line_str in _words_to_lines(words):
+            page_items.append((top, line_str, False))
+        page_items.sort(key=lambda item: item[0])
+        for _, text, is_tbl in page_items:
+            blocks.append((text, is_tbl))
+    return blocks
+
+
 def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
     """PDF 파일에서 표와 일반 텍스트를 시각적 (y, x) 읽기 순서대로 추출합니다."""
     # 스캔 이미지 PDF 또는 본문 이미지·윤곽선 PDF는 db/ocr_cache(SHA-256 매칭) 우선 사용 (CI/Linux 호환)
@@ -1137,84 +1231,31 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
         if cached_blocks:
             return cached_blocks
 
-    blocks: list[tuple[str, bool]] = []
     try:
         with pdfplumber.open(pdf_path) as pdf:
-            try:
-                headings = _find_title_page_headings(pdf.pages)
-            except Exception:  # 일부 손상 페이지 때문에 기존 추출 경로까지 막히지 않도록 함
-                headings = {}
-            for page_index, page in enumerate(pdf.pages):
-                if page_index in headings:
-                    num, title = headings[page_index]
-                    blocks.append((f"{HEADING_MARK}{num}{HEADING_SEP}{title}", False))
-                    continue
-                table_items: list[tuple[float, float, float, str, bool]] = []
-                try:
-                    tables = page.find_tables() or []
-                except Exception:
-                    tables = []
-                all_table_bboxes = [t.bbox for t in tables]
-                table_bboxes: list[tuple[float, float, float, float]] = []
-
-                for tbl in tables:
+            # 조항 표지가 있는 규정집은 드물어, 큰 글자 수집과 본문 추출을 한 번에 마치고 표지가 확인될 때만 다시 읽음
+            per_page: list[list[tuple[str, bool]]] = []
+            big_text: dict[int, str] | None = {}
+            for page_index, page in _iter_pages_releasing_cache(pdf.pages):
+                if big_text is not None:
                     try:
-                        raw_rows = tbl.extract() or []
-                    except Exception:
-                        continue
-                    clean_rows = [[_normalize_line_chars((c or "").strip()) for c in row] for row in raw_rows]
-                    if _is_pdf_layout_container_table(tbl.bbox, clean_rows, all_table_bboxes):
-                        # 외곽 테두리/1열 컨테이너 표는 table_bboxes에서도 제외하여
-                        # 내부 일반 텍스트는 extract_words로, 중첩된 실제 표는 마크다운 표로 추출
-                        continue
-                    banner = _flatten_header_banner_table(clean_rows)
-                    if banner:
-                        table_bboxes.append(tbl.bbox)
-                        table_items.append((tbl.bbox[1], tbl.bbox[0], tbl.bbox[2], banner, False))
+                        if text := _large_text(page, 40):
+                            big_text[page_index] = text
+                    except Exception:  # 일부 손상 페이지 때문에 기존 추출 경로까지 막히지 않도록 함
+                        big_text = None
+                per_page.append(_extract_page_blocks(page, clip_to_page=False))
+            try:
+                headings = _find_title_page_headings(pdf.pages, big_text) if big_text else {}
+            except Exception:
+                headings = {}
+            if headings:
+                for page_index, page in _iter_pages_releasing_cache(pdf.pages):
+                    if page_index in headings:
+                        num, title = headings[page_index]
+                        per_page[page_index] = [(f"{HEADING_MARK}{num}{HEADING_SEP}{title}", False)]
                     else:
-                        md = rows_to_markdown_table(clean_rows)
-                        if md:
-                            table_bboxes.append(tbl.bbox)
-                            table_items.append((tbl.bbox[1], tbl.bbox[0], tbl.bbox[2], md, True))
-
-                def not_inside_tables(obj: dict[str, Any]) -> bool:
-                    if "x0" not in obj or "top" not in obj:
-                        return True
-                    cx = (obj["x0"] + obj.get("x1", obj["x0"])) / 2.0
-                    cy = (obj["top"] + obj.get("bottom", obj["top"])) / 2.0
-                    for x0, top, x1, bottom in table_bboxes:
-                        if x0 - 1 <= cx <= x1 + 1 and top - 1 <= cy <= bottom + 1:
-                            return False
-                    return True
-
-                fallback_items: list[tuple[float, str, bool]] = []
-                try:
-                    filtered_page = page.filter(not_inside_tables) if table_bboxes else page
-                    # use_text_flow=False로 시각적 (top, x0) 순서를 유지하여 한컴 PDF 숫자 꼬임('제 조 목적 1') 방지
-                    words = filtered_page.extract_words(use_text_flow=False, keep_blank_chars=False) or []
-                    if headings:  # 펼침면 PDF에서 화면 밖에 겹쳐 있는 옆 페이지 글자 제외
-                        words = [w for w in words if 0 <= (w["x0"] + w["x1"]) / 2 <= page.width]
-                except Exception:
-                    fallback_txt = _normalize_line_chars(page.extract_text() or "")
-                    for idx, ln in enumerate(fallback_txt.splitlines()):
-                        ln = ln.strip()
-                        if ln:
-                            fallback_items.append((float(idx), ln, False))
-                    words = []
-
-                gutters = _detect_column_gutters(words, float(page.width), table_bboxes) if words else []
-                if gutters:
-                    blocks.extend(_order_multicolumn_page(words, table_items, gutters, float(page.width)))
-                else:
-                    page_items: list[tuple[float, str, bool]] = [
-                        (top, text, is_tbl) for top, _, _, text, is_tbl in table_items
-                    ]
-                    page_items.extend(fallback_items)
-                    for top, line_str in _words_to_lines(words):
-                        page_items.append((top, line_str, False))
-                    page_items.sort(key=lambda item: item[0])
-                    for _, text, is_tbl in page_items:
-                        blocks.append((text, is_tbl))
+                        per_page[page_index] = _extract_page_blocks(page, clip_to_page=True)
+            blocks = [blk for page_blocks in per_page for blk in page_blocks]
     except Exception:
         return _extract_blocks_via_pdfkit(pdf_path)
 
@@ -1306,6 +1347,10 @@ _HTML_CHROME_ID_CLASS_RE = re.compile(
 )
 
 
+# 브라우저에서는 '제13조'로 보이지만 HTML 원문에는 '제⏎13⏎조'로 줄이 나뉜 조항 번호
+_RE_HTML_SPLIT_ARTICLE_NUM = re.compile(r"제(?=[^\S\n]*\n|[^\S\n]*\d+[^\S\n]*\n)\s*(\d+)\s*조")
+
+
 def extract_blocks_from_html(html_path: Path) -> list[tuple[str, bool]]:
     """규정관리시스템 및 시·도 단체 HTML 파일에서 웹 껍데기를 제거하고 본문 문단·표를 추출합니다."""
     raw_bytes = html_path.read_bytes()
@@ -1350,7 +1395,7 @@ def extract_blocks_from_html(html_path: Path) -> list[tuple[str, bool]]:
     def flush_inline() -> None:
         if not inline_buf:
             return
-        joined = _normalize_line_chars("".join(inline_buf))
+        joined = _RE_HTML_SPLIT_ARTICLE_NUM.sub(r"제\1조", _normalize_line_chars("".join(inline_buf)))
         for raw_ln in joined.splitlines():
             ln = re.sub(r"[ \t]+", " ", raw_ln).strip()
             if not ln or ln.lower().startswith("oncontextmenu"):
@@ -1815,6 +1860,22 @@ def _detect_chunk_header(line: str) -> tuple[str, str, str] | None:
     return None
 
 
+_RE_DOUBLE_PAREN_TITLE = re.compile(r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?\s*\([^()\n]{1,60}\))\)(?=\s*$|\s+[①가-힣A-Za-z0-9])(.*)$")
+
+
+def _detect_double_paren_header(line: str, prev_ord: tuple[int, int] | None) -> tuple[str, str, str] | None:
+    """'제4조(위원회의 설치))'처럼 닫는 괄호가 하나 더 찍힌 오타 제목을 직전 조항의 다음 번호일 때만 인정합니다."""
+    if prev_ord is None:
+        return None
+    m = _RE_DOUBLE_PAREN_TITLE.match(_normalize_line_chars(line).strip())
+    if not m or RE_TITLE_SPACED_REF_SUFFIX.match(m.group(2).strip()):
+        return None
+    header = _detect_chunk_header(m.group(1))
+    if header is None or _parse_ko_article_ord(header[1]) != (prev_ord[0] + 1, 0):
+        return None
+    return header
+
+
 def _is_toc_gap_line(ln: str) -> bool:
     """목차 항목 사이에 끼어 있는 짧은 하위항목·장제목·쪽번호·구분선·머리글 줄인지 판정합니다."""
     if re.fullmatch(r"[\s_\-=—–·.*]+", ln):
@@ -2251,6 +2312,7 @@ class _ChunkerState:
     active_en_num_tuple: tuple[int, ...] | None = None
     seen_en_num_majors_in_scope: set[int] = field(default_factory=set)
     seen_en_num_articles_in_scope: set[str] = field(default_factory=set)
+    ord_before_addendum_chapter: tuple[int, int] | None = None
 
     def flush(self) -> None:
         text = "\n".join(self.cur_lines).strip()
@@ -2472,7 +2534,9 @@ def _handle_chapter_line(state: _ChunkerState, line: str) -> bool:
     state.comparison_saw_new_reg_cue = False
     state.in_attached_form = False
     if RE_CHAPTER_ADDENDUM.search(line):
+        last_ord = state.cur_ko_ord if state.cur_type == "article" else None
         state.enter_addendum(line, line, reset_en=False)
+        state.ord_before_addendum_chapter = last_ord
         return True
     if state.in_annex_or_addendum:
         state.in_annex_or_addendum = False
@@ -2704,6 +2768,24 @@ def _handle_addendum_article_transition(
     lookahead_lines: list[str],
 ) -> bool:
     """부칙(addendum) 상태에서 조항 헤더를 만났을 때 흡수/전환을 처리합니다. 흡수 시 True 반환."""
+    # '제10장 부 칙'(보칙의 오기)처럼 장 제목 바로 뒤에 본문의 다음 조항 번호가 제목과 함께 이어지면 본문으로 되돌립니다.
+    before, state.ord_before_addendum_chapter = state.ord_before_addendum_chapter, None
+    new_ord = _parse_ko_article_ord(new_num)
+    if (
+        before is not None
+        and new_ord is not None
+        and new_title
+        and len(state.cur_lines) == 1
+        and new_ord > before
+        and new_ord[0] - before[0] <= 1
+        and not _is_addendum_article_header(new_title, line, strict=False)
+    ):
+        state.in_annex_or_addendum = False
+        state.cur_ko_ord = before
+        state.cur_type = "article"
+        state.cur_lines.clear()
+        return False
+
     form_ctx = (
         state.in_attached_form
         or _has_attached_form_context(state.cur_lines)
@@ -2959,7 +3041,11 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                 state.cur_lines.append(line)
                 continue
 
-            header = promoted_rules.get((bi, li)) or _detect_chunk_header(line)
+            header = (
+                promoted_rules.get((bi, li))
+                or _detect_chunk_header(line)
+                or _detect_double_paren_header(line, state.cur_ko_ord)
+            )
             if (
                 header
                 and header[0] == "article"
@@ -2995,7 +3081,328 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                 state.cur_lines.append(line)
 
     state.flush()
-    return _drop_header_only_duplicate_stubs(state.chunks)
+    return _split_oversized_articles(_drop_header_only_duplicate_stubs(state.chunks))
+
+
+# ---- 초대형 조항 재분리 ----
+# 국제연맹 규칙집은 부록(APPENDIX)과 문장형 번호 조항('16.8.027 Races shall be for:')이 조항 머리로 인식되지 않아
+# 마지막으로 인식된 조항 하나에 수만~수십만 자가 붙는 일이 있습니다. 이 단계는 비정상적으로 긴 조항에만 적용해
+# 다른 문서의 청킹 결과를 바꾸지 않습니다.
+OVERSIZED_ARTICLE_CHARS = 15_000
+_MIN_ANNEX_SEGMENT_CHARS = 120
+_MIN_RESTART_CHAIN = 8
+_MIN_CLAUSE_MEDIAN_CHARS = 45
+_RE_APPENDIX_HEADING = re.compile(
+    r"^(APPENDIX|ANNEX|Appendix|Annex|부\s*록)\s*[-–—]?\s*"
+    r"(\d{1,2}(?:[A-Z]\d{0,2})?|[IVX]{1,5}|[A-Z]\d{0,2}|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten)"
+    r"(?![A-Za-z0-9가-힣.)\]])\s*(.*)$"
+)
+_RE_APPENDIX_TITLE_REJECT = re.compile(
+    r"^(?:[,;)\]]|(?:and|or|of|to|in|for|is|are|shall|must|may|will|the|which|that|as|on|at|by|with|has|have|does|do)\b|"
+    r"(?:은|는|의|에|를|을|이|가|과|와|로|으로|및|또는|참조)(?:\s|$)|에\s*따)"
+)
+_RE_CLAUSE_LINE = re.compile(r"^(\d{1,3}(?:\.\d{1,3})+)\.?(?:\s+(.*))?$")
+_Clause = tuple[int, str, tuple[int, ...], str]  # (줄 번호, 번호 문자열, 번호 튜플, 나머지 글자)
+_RE_PAGE_MARK = re.compile(r"^[\s․·∙•|\-–—]*\d{1,4}[\s․·∙•|\-–—]*$")
+_MIN_RUNNING_HEADERS = 3
+_RE_CLAUSE_REST_REJECT = re.compile(
+    r"^(?:[,;:)\]–\-~%]|(?:and|or|of|to|above|below|mm|cm|m|kg|g|km|sec|seconds?|points?|for)\b|"
+    r"(?:은|는|의|에|를|을|이|가|과|와|로|으로|및|또는|항|호|점|초|분|미터)(?:\s|$))"
+)
+
+
+def _appendix_heading(line: str) -> tuple[str, str] | None:
+    """줄이 부록 제목이면 (표시 번호, 제목)을 반환합니다. 본문 속 부록 언급·목차 줄은 None."""
+    s = _normalize_line_chars(line).strip()
+    if len(s) > 110 or RE_TOC_LINE.search(s):
+        return None
+    m = _RE_APPENDIX_HEADING.match(s)
+    if not m:
+        return None
+    label = "부록" if m.group(1).startswith("부") else m.group(1).capitalize()
+    title = re.sub(r"^[:.\-–—]\s*", "", m.group(3)).strip()
+    if _RE_APPENDIX_TITLE_REJECT.match(title) or re.search(r"[,;]$|다\.?$", title):
+        return None
+    if len(title) > 60 and title.endswith("."):
+        return None
+    if re.fullmatch(r"\d{1,3}", title):  # 'Appendix I 12' 같은 쪽 머리글
+        title = ""
+    return f"[{label} {m.group(2)}]", title
+
+
+def _split_at_appendices(lines: list[str]) -> list[tuple[int, str, str]]:
+    """부록 시작 줄 목록 [(줄 번호, 표시 번호, 제목)]을 찾습니다.
+
+    같은 부록 제목은 쪽 머리글·목록·상호 참조로 여러 번 나오므로, 번호별로 뒤에 가장 긴 본문이 이어지는
+    묶음 하나만 실제 시작 위치로 봅니다.
+    """
+    groups: list[tuple[int, str, str]] = []
+    for i, ln in enumerate(lines):
+        hit = _appendix_heading(ln)
+        if hit and (not groups or groups[-1][1] != hit[0]):
+            groups.append((i, *hit))
+        elif hit and hit[1] and not groups[-1][2]:
+            groups[-1] = (groups[-1][0], hit[0], hit[1])
+    best: dict[str, tuple[int, tuple[int, str, str]]] = {}
+    for k, g in enumerate(groups):
+        end = groups[k + 1][0] if k + 1 < len(groups) else len(lines)
+        size = sum(len(x) + 1 for x in lines[g[0] + 1 : end])
+        if size >= _MIN_ANNEX_SEGMENT_CHARS and size > best.get(g[1], (0, g))[0]:
+            best[g[1]] = (size, g)
+    return sorted(g for _, g in best.values())
+
+
+def _follows_page_mark(lines: list[str], i: int) -> bool:
+    prev = next((t for ln in reversed(lines[max(0, i - 3) : i]) if (t := ln.strip())), "")
+    return bool(_RE_PAGE_MARK.match(prev))
+
+
+def _find_running_headers(lines: list[str], cands: list[_Clause]) -> frozenset[str]:
+    """쪽마다 맨 위에 되풀이 인쇄되는 조항 제목(예: 야구규칙의 '5.10 선수교체·마운드 방문')을 찾습니다.
+
+    머리글은 그 쪽 중간에서 시작하는 조항을 미리 적어 두므로, 조항 시작으로 보면 앞 조항의 본문이 다음 조항
+    번호로 잘못 붙습니다. 쪽 번호 바로 뒤에 같은 줄이 여러 번 나오는 문서에만 적용합니다.
+    """
+    top = [c for c in cands if _follows_page_mark(lines, c[0])]
+    repeats = Counter((c[1], c[3]) for c in top)
+    if not any(n >= _MIN_RUNNING_HEADERS for n in repeats.values()):
+        return frozenset()
+    top_lines = {c[0] for c in top}
+    in_body = {c[1] for c in cands if c[0] not in top_lines}
+    return frozenset(lines[c[0]].strip() for c in top if c[1] in in_body)
+
+
+def _drop_running_headers(lines: list[str], cands: list[_Clause], headers: frozenset[str]) -> list[_Clause]:
+    return [c for c in cands if not (lines[c[0]].strip() in headers and _follows_page_mark(lines, c[0]))]
+
+
+def _is_next_clause(prev: tuple[int, ...], cur: tuple[int, ...], max_depth: int) -> bool:
+    """cur가 prev 바로 다음 순번의 조항 번호인지 판정합니다 (한 칸 건너뜀까지 허용, 하위 번호는 1부터)."""
+    if not 2 <= len(cur) <= max_depth:
+        return False
+    for k in range(min(len(prev), len(cur))):
+        if cur[k] != prev[k]:
+            return cur[k] - prev[k] in (1, 2) and all(x == 1 for x in cur[k + 1 :])
+    return False
+
+
+def _clause_candidates(lines: list[str]) -> list[_Clause]:
+    """번호 조항으로 볼 수 있는 줄 [(줄 번호, 번호 문자열, 번호 튜플, 나머지 글자)]을 모읍니다."""
+    out: list[_Clause] = []
+    for i, ln in enumerate(lines):
+        hit = _RE_CLAUSE_LINE.match(_normalize_line_chars(ln).strip())
+        if not hit:
+            continue
+        rest = (hit.group(2) or "").strip()
+        if _RE_CLAUSE_REST_REJECT.match(rest) or RE_TOC_LINE.search(rest) or RE_TOC_PLAIN_PAGE.search(rest):
+            continue
+        out.append((i, hit.group(1), tuple(int(x) for x in hit.group(1).split(".")), rest))
+    return out
+
+
+def _follow_clauses(
+    cands: list[_Clause],
+    prev: tuple[int, ...],
+    max_depth: int,
+) -> list[_Clause]:
+    chain: list[_Clause] = []
+    for cand in cands:
+        new_part = cand[1].endswith(".00") and cand[2][0] - prev[0] in (1, 2)  # 야구규칙의 '2.00 용어의 정의'
+        if new_part or _is_next_clause(prev, cand[2], max_depth):
+            chain.append(cand)
+            prev = cand[2]
+    return chain
+
+
+def _restart_chain(
+    cands: list[_Clause], after: int
+) -> list[_Clause] | None:
+    """after 줄 뒤에서 충분히 길게 이어지는 첫 'N.N' 번호 연쇄를 찾습니다.
+
+    시작 번호가 다시 나오면 목차가 끝나고 본문이 시작되었거나 새 편이 시작된 것이므로 거기서 끊습니다.
+    """
+    tail = [c for c in cands if c[0] > after]
+    for k, c in enumerate(tail):
+        if len(c[2]) != 2:
+            continue
+        stop = next((n for n in range(k + 1, len(tail)) if tail[n][2] == c[2]), len(tail))
+        run = [c, *_follow_clauses(tail[k + 1 : stop], c[2], 2)]
+        if len(run) >= _MIN_RESTART_CHAIN:
+            return run
+    return None
+
+
+def _split_at_clauses(
+    lines: list[str], article_num: str, headers: frozenset[str] = frozenset()
+) -> list[tuple[int, str, str]]:
+    """'Rule 16.8.026' 뒤에 이어지는 '16.8.027 …'처럼 순번이 이어지는 번호 조항의 시작 줄을 찾습니다.
+
+    새 편(PART)이 시작되거나 중간 번호가 빠져 연쇄가 끊기면, 뒤의 번호가 충분히 길게 이어질 때만 새 연쇄로 받아들입니다.
+    """
+    m = re.fullmatch(r"(.*?)(\d+(?:\.\d+)*)", article_num)
+    if not m or article_num.startswith("제"):
+        return []
+    own = tuple(int(x) for x in m.group(2).split("."))
+    prefix = m.group(1) if len(own) >= 2 else "Rule "
+    cands = [c for c in _clause_candidates(lines) if c[0] > 0]
+    cands = _drop_running_headers(lines, cands, headers or _find_running_headers(lines, cands))
+    chain = _follow_clauses(cands, own, max(len(own), 2)) if len(own) >= 2 else []
+    while restart := _restart_chain(cands, chain[-1][0] if chain else 0):
+        chain.extend(restart)
+    if not chain and len(own) >= 2:  # 형제 조항이 없으면 하위 번호(22.3 → 22.3.1, 22.3.2 …)로 나눔
+        chain = _follow_clauses(cands, (*own, 0), len(own) + 1)
+    return [(i, f"{prefix}{num}", _clause_title(rest)) for i, num, _, rest in chain]
+
+
+def _clause_title(rest: str) -> str:
+    return rest if 2 <= len(rest) <= 70 and not rest.endswith((".", ",", ";")) else ""
+
+
+_RE_LETTERED_RULE = re.compile(r"^([A-Z])(\d{1,2})\.\s+(\S.{1,70})$")
+
+
+def _split_at_lettered_rules(lines: list[str]) -> list[tuple[int, str, str]]:
+    """컬링 규칙의 'R1. SHEET', 'C1. GENERAL'처럼 글자+번호로 이어지는 조항의 시작 줄을 찾습니다."""
+    marks: list[tuple[int, str, str]] = []
+    run: list[tuple[int, str, str]] = []
+    prev: tuple[str, int] | None = None
+    for i, ln in enumerate(lines):
+        s = _normalize_line_chars(ln).strip()
+        m = _RE_LETTERED_RULE.match(s)
+        if not m or RE_TOC_LINE.search(s) or RE_TOC_PLAIN_PAGE.search(s):
+            continue
+        cur = (m.group(1), int(m.group(2)))
+        if prev and cur[0] == prev[0] and cur[1] - prev[1] in (1, 2):
+            run.append((i, f"{cur[0]}{cur[1]}", m.group(3).strip()))
+        elif cur[1] == 1:
+            if len(run) >= _MIN_RESTART_CHAIN:
+                marks.extend(run)
+            run = [(i, f"{cur[0]}{cur[1]}", m.group(3).strip())]
+        else:
+            continue
+        prev = cur
+    if len(run) >= _MIN_RESTART_CHAIN:
+        marks.extend(run)
+    return marks
+
+
+_RE_GLOSSARY_HEADING = re.compile(r"^(?:용어의정의|용어해설|glossary(?:ofterms)?|definitions?(?:ofterms)?)$", re.IGNORECASE)
+_MIN_GLOSSARY_CHARS = 1_000
+
+
+def _split_rulebook_tail(c: ParsedChunk, headers: frozenset[str]) -> list[ParsedChunk]:
+    """마지막 규칙 뒤에 이어지는 용어집·부록을 떼어 냅니다. 그대로 두면 용어 정의가 마지막 규칙 번호로 인용됩니다."""
+    lines = c.content.split("\n")
+    marks = [(i, num, title) for i, num, title in _split_at_appendices(lines) if i > 0]
+    for i, ln in enumerate(lines[1:], start=1):
+        if _RE_GLOSSARY_HEADING.match(re.sub(r"[\s<>〈〉《》\[\]【】「」『』]+", "", ln)) and sum(map(len, lines[i:])) >= _MIN_GLOSSARY_CHARS:
+            label = "[용어의 정의]" if re.search(r"[가-힣]", ln) else "[Glossary]"
+            marks = sorted([*marks, (i, label, "")])
+            break
+    if not marks:
+        return _split_oversized_article(c, 1, headers) if len(c.content) > OVERSIZED_ARTICLE_CHARS else [c]
+    out: list[ParsedChunk] = []
+    head = "\n".join(lines[: marks[0][0]]).strip()
+    body = replace(c, content=head, has_table="| --- |" in head)
+    out.extend(_split_oversized_article(body, 1, headers) if len(head) > OVERSIZED_ARTICLE_CHARS else [body])
+    for k, (start, num, title) in enumerate(marks):
+        text = "\n".join(lines[start : marks[k + 1][0] if k + 1 < len(marks) else len(lines)]).strip()
+        out.append(
+            replace(c, chunk_type="annex", article_num=num, article_title=title, content=text, has_table="| --- |" in text)
+        )
+    return out
+
+
+def _precedes_toc_lines(lines: list[str], i: int) -> bool:
+    """바로 다음 두 줄이 점선·쪽번호 목차 줄이면 이 줄도 목차 속 편 제목입니다."""
+    following = [t for ln in lines[i + 1 : i + 6] if (t := _normalize_line_chars(ln).strip())][:2]
+    return len(following) == 2 and all(RE_TOC_LINE.search(t) for t in following)
+
+
+def _split_numbered_preamble(c: ParsedChunk) -> list[ParsedChunk]:
+    """'제N조'가 없고 '5.10', 'R5.'처럼 번호로만 된 경기규칙이 전문 한 덩어리로 남은 것을 조항으로 나눕니다."""
+    lines = c.content.split("\n")
+    cands = [x for x in _clause_candidates(lines) if not _precedes_toc_lines(lines, x[0])]
+    headers = _find_running_headers(lines, cands)
+    cands = _drop_running_headers(lines, cands, headers)
+    chain: list[_Clause] = []
+    after = -1
+    while restart := _restart_chain(cands, after):
+        after = restart[-1][0]
+        gaps = sorted(sum(map(len, lines[a[0] : b[0]])) for a, b in zip(restart, restart[1:]))
+        if gaps[len(gaps) // 2] >= _MIN_CLAUSE_MEDIAN_CHARS:  # 제목만 이어지는 목차 구간은 나누지 않음
+            chain.extend(restart)
+    marks = [(i, f"Rule {num}", _clause_title(rest)) for i, num, _, rest in chain] or _split_at_lettered_rules(lines)
+    if not marks:
+        return [c]
+    out: list[ParsedChunk] = []
+    head = "\n".join(lines[: marks[0][0]]).strip()
+    if head:
+        out.append(replace(c, content=head, has_table="| --- |" in head))
+    for k, (start, num, title) in enumerate(marks):
+        text = "\n".join(lines[start : marks[k + 1][0] if k + 1 < len(marks) else len(lines)]).strip()
+        piece = ParsedChunk(
+            chunk_type="article",
+            article_num=num,
+            article_title=title,
+            chapter=c.chapter,
+            content=text,
+            has_table="| --- |" in text,
+        )
+        if k + 1 == len(marks):
+            out.extend(_split_rulebook_tail(piece, headers))
+        else:
+            out.extend(_split_oversized_article(piece, 1, headers) if len(text) > OVERSIZED_ARTICLE_CHARS else [piece])
+    return out
+
+
+def _split_oversized_articles(chunks: list[ParsedChunk]) -> list[ParsedChunk]:
+    """비정상적으로 긴 조항을 부록과 후속 번호 조항으로 다시 나눕니다. 본문은 한 글자도 버리지 않습니다."""
+    out: list[ParsedChunk] = []
+    for c in chunks:
+        if c.chunk_type == "article" and len(c.content) > OVERSIZED_ARTICLE_CHARS:
+            out.extend(_split_oversized_article(c))
+        elif c.chunk_type == "preamble" and len(c.content) > OVERSIZED_ARTICLE_CHARS:
+            out.extend(_split_numbered_preamble(c))
+        else:
+            out.append(c)
+    return out
+
+
+def _split_oversized_article(
+    c: ParsedChunk, depth: int = 0, headers: frozenset[str] = frozenset()
+) -> list[ParsedChunk]:
+    lines = c.content.split("\n")
+    annexes = [a for a in _split_at_appendices(lines) if a[0] > 0]
+    body_end = annexes[0][0] if annexes else len(lines)
+    marks = [(0, c.article_num, c.article_title, "article")]
+    marks += [(i, num, title, "article") for i, num, title in _split_at_clauses(lines[:body_end], c.article_num, headers)]
+    marks += [(i, num, title, "annex") for i, num, title in annexes]
+    if len(marks) == 1:
+        return [c]
+    # 앞부분에 조항 번호만 남으면 빈 조항이 되므로 뒤 조각에 붙인다 (예: 'Article 25' 바로 다음 줄이 'APPENDIX 1')
+    head = re.sub(r"\s+", " ", "\n".join(lines[: marks[1][0]])).strip()
+    if head.lower() == re.sub(r"\s+", " ", c.article_num).lower():
+        marks = [(0, *marks[1][1:]), *marks[2:]]
+    out: list[ParsedChunk] = []
+    for k, (start, num, title, kind) in enumerate(marks):
+        end = marks[k + 1][0] if k + 1 < len(marks) else len(lines)
+        text = "\n".join(lines[start:end]).strip()
+        if not text:
+            continue
+        piece = ParsedChunk(
+            chunk_type=kind,
+            article_num=num,
+            article_title=title,
+            chapter=c.chapter,
+            content=text,
+            has_table="| --- |" in text,
+        )
+        if kind == "article" and len(text) > OVERSIZED_ARTICLE_CHARS and depth < 2:
+            out.extend(_split_oversized_article(piece, depth + 1, headers))
+        else:
+            out.append(piece)
+    return out
 
 
 _RE_STUB_BODY_WORD = re.compile(
@@ -3044,6 +3451,14 @@ def _drop_header_only_duplicate_stubs(chunks: list[ParsedChunk]) -> list[ParsedC
                 seen_short_stubs.add(stub_key)
         cleaned.append(c)
     return cleaned
+
+
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def parse_filename_metadata(filepath: Path) -> tuple[str, str, str]:
@@ -3103,6 +3518,7 @@ def parse_single_file(filepath: Path, parsed_json_dir: Path = PARSED_JSON_DIR) -
         "doc_type": doc_type,
         "effective_date": effective_date,
         "source_file": filepath.name,
+        "source_sha256": _file_sha256(filepath),
         "file_format": ext,
         "kordoc_converted": kordoc_converted,
         "kordoc_meta": kordoc_meta,
@@ -3148,10 +3564,35 @@ def parse_single_file(filepath: Path, parsed_json_dir: Path = PARSED_JSON_DIR) -
     return result
 
 
+def _summarize_parsed(result: dict[str, Any]) -> dict[str, Any]:
+    """조항 본문을 뺀 파싱 요약. 수천 건의 본문을 메모리에 쌓지 않도록 결과 목록에는 요약만 담습니다."""
+    return {k: v for k, v in result.items() if k != "chunks"}
+
+
+def _load_reusable_summary(raw_path: Path, out_path: Path) -> dict[str, Any] | None:
+    """원본과 파서 버전이 그대로인 기존 파싱 결과의 요약을 반환합니다.
+
+    수정 시각이 원본보다 앞서도(CI에서 원본을 새로 내려받은 경우) 원본 SHA-256이 같으면 재사용합니다.
+    """
+    if not out_path.exists():
+        return None
+    try:
+        cached = json.loads(out_path.read_text(encoding="utf-8"))
+        if cached.get("parser_version") != PARSER_VERSION:
+            return None
+        if out_path.stat().st_mtime >= raw_path.stat().st_mtime:
+            return _summarize_parsed(cached)
+        if cached.get("source_file") == raw_path.name and cached.get("source_sha256") == _file_sha256(raw_path):
+            return _summarize_parsed(cached)
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def _parse_worker(args: tuple[Path, Path]) -> dict[str, Any]:
     f, parsed_json_dir = args
     try:
-        return parse_single_file(f, parsed_json_dir)
+        return _summarize_parsed(parse_single_file(f, parsed_json_dir))
     except Exception as exc:
         logger.error("파싱 실패 (%s): %s", f.name, exc)
         return {
@@ -3164,33 +3605,74 @@ def _parse_worker(args: tuple[Path, Path]) -> dict[str, Any]:
         }
 
 
+_PROCESS_POOL_MIN_FILES = 20
+_PROCESS_POOL_BATCH = 400
+
+
+def _group_by_output(items: list[tuple[Path, Path]]) -> list[list[tuple[Path, Path]]]:
+    """같은 JSON에 쓰는 동일 이름의 .hwp/.pdf는 한 작업으로 묶어 동시에 쓰지 않게 합니다."""
+    groups: dict[str, list[tuple[Path, Path]]] = {}
+    for item in items:
+        groups.setdefault(item[0].stem, []).append(item)
+    return list(groups.values())
+
+
+def _parse_group(group: list[tuple[Path, Path]]) -> list[dict[str, Any]]:
+    return [_parse_worker(item) for item in group]
+
+
+def _parse_in_processes(items: list[tuple[Path, Path]], workers: int) -> list[dict[str, Any]]:
+    """묶음마다 프로세스 풀을 새로 만들어 파싱합니다.
+
+    작업 프로세스 교체에 max_tasks_per_child를 쓰면 Python 3.12에서 상한에 닿은 뒤 풀이 멈추므로(전체 재파싱에서
+    6개 프로세스 × 100건 = 600건째에 정지 확인), 풀 자체를 주기적으로 새로 만들어 메모리를 돌려줍니다.
+    """
+    groups = _group_by_output(items)
+    results: list[dict[str, Any]] = []
+    for start in range(0, len(groups), _PROCESS_POOL_BATCH):
+        batch = groups[start : start + _PROCESS_POOL_BATCH]
+        done: list[list[dict[str, Any]] | None] = [None] * len(batch)
+        try:
+            with concurrent.futures.ProcessPoolExecutor(
+                max_workers=workers, mp_context=multiprocessing.get_context("spawn")
+            ) as pool:
+                futures = {pool.submit(_parse_group, g): i for i, g in enumerate(batch)}
+                for fut in concurrent.futures.as_completed(futures):
+                    done[futures[fut]] = fut.result()
+        except concurrent.futures.process.BrokenProcessPool:
+            logger.warning("파싱 작업 프로세스가 비정상 종료되어 이 묶음의 남은 문서는 한 건씩 처리합니다.")
+        for i, group in enumerate(batch):
+            finished = done[i]
+            results.extend(finished if finished is not None else _parse_group(group))
+        logger.info("파싱 진행: %d/%d묶음", min(start + _PROCESS_POOL_BATCH, len(groups)), len(groups))
+    return results
+
+
 def parse_all_raw_docs(
     raw_docs_dir: Path = RAW_DOCS_DIR,
     parsed_json_dir: Path = PARSED_JSON_DIR,
     force: bool = False,
-    max_workers: int = 6,
+    max_workers: int | None = None,
 ) -> list[dict[str, Any]]:
+    """raw_docs의 모든 문서를 파싱해 parsed_json에 저장하고 문서별 요약(본문 제외)을 반환합니다.
+
+    PDF 파싱은 CPU 작업이라 프로세스로 나눠 처리하고, 작업 프로세스는 주기적으로 새로 띄워 메모리를 돌려줍니다.
+    """
     results: list[dict[str, Any]] = []
     supported = {".hwp", ".hwpx", ".pdf", ".html", ".htm"}
     files = sorted(p for p in raw_docs_dir.iterdir() if p.is_file() and p.suffix.lower() in supported)
     to_parse: list[tuple[Path, Path]] = []
     for f in files:
         out_path = parsed_json_dir / f"{f.stem}.json"
-        if not force and out_path.exists() and out_path.stat().st_mtime >= f.stat().st_mtime:
-            try:
-                cached = json.loads(out_path.read_text(encoding="utf-8"))
-                if cached.get("parser_version") == PARSER_VERSION:
-                    results.append(cached)
-                    continue
-            except Exception:
-                pass
+        if not force and (summary := _load_reusable_summary(f, out_path)) is not None:
+            results.append(summary)
+            continue
         to_parse.append((f, parsed_json_dir))
 
     if to_parse:
-        if max_workers > 1 and len(to_parse) > 4:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
-                for res in pool.map(_parse_worker, to_parse):
-                    results.append(res)
+        workers = max_workers if max_workers is not None else min(4, os.cpu_count() or 1)
+        if workers > 1 and len(to_parse) >= _PROCESS_POOL_MIN_FILES:
+            results.extend(_parse_in_processes(to_parse, workers))
         else:
             for item in to_parse:
                 results.append(_parse_worker(item))

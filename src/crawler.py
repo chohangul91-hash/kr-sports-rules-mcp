@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import logging
+import os
 import re
 import ssl
 import threading
@@ -850,7 +851,7 @@ def _extract_board_detail_candidates_from_html(
         is_explicit_view = any(
             k in hlow
             for k in (
-                "wr_id=", "uid=", "idx=", "nid=", "vid=", "mode=view", "mod=document",
+                "wr_id=", "uid=", "idx=", "nid=", "vid=", "mode=view", "flag=read", "mod=document",
                 "bmode=view", "com_board_idx=", "content.php?no=", "view", "detail",
             )
         )
@@ -1309,7 +1310,8 @@ def crawl_mangboard_org(source: dict[str, Any], client: httpx.Client) -> list[Re
         try:
             fp = ar.json().get("data", {}).get("file_path", "")
             dec_path = base64.b64decode(unquote(fp)).decode("utf-8", errors="replace")
-        except Exception:
+        except Exception as exc:
+            _record_partial_list_error(source, f"mangboard ajax 응답 해석 {type(exc).__name__}")
             continue
         if not dec_path:
             continue
@@ -2318,15 +2320,19 @@ def _collect_html_body_candidates(
     org_name: str,
     client: httpx.Client,
     max_posts: int = 10,
+    source: dict[str, Any] | None = None,
 ) -> list[RegulationCandidate]:
     """단일 규정 페이지 또는 게시판 상세글에서 HTML 본문형 규정을 수집합니다."""
     out: list[RegulationCandidate] = []
     try:
         r = client.get(page_url, timeout=15.0)
         if r.status_code >= 400:
+            if r.status_code >= 500:
+                _record_partial_list_error(source, f"html_body HTTP {r.status_code} on {page_url}")
             return []
         final_u, html = _follow_html_redirects(r, client, max_hops=1)
-    except Exception:
+    except Exception as exc:
+        _record_partial_list_error(source, f"html_body {type(exc).__name__} on {page_url}")
         return []
 
     tabbed = _extract_tabbed_html_article_candidates(html, final_u, org_name)
@@ -2363,12 +2369,15 @@ def _collect_html_body_candidates(
         try:
             pr = client.get(post_url, headers={"Referer": final_u}, timeout=12.0)
             if pr.status_code >= 400:
+                if pr.status_code >= 500:
+                    _record_partial_list_error(source, f"html_body HTTP {pr.status_code} on {post_url}")
                 continue
             p_final, p_html = _follow_html_redirects(pr, client, max_hops=1)
             cand = _extract_html_article_candidate(p_html, p_final, org_name, fallback_title=post_title)
             if cand:
                 out.append(cand)
-        except Exception:
+        except Exception as exc:
+            _record_partial_list_error(source, f"html_body {type(exc).__name__} on {post_url}")
             continue
     return out
 
@@ -2422,10 +2431,13 @@ def crawl_regional_auto(source: dict[str, Any], client: httpx.Client) -> list[Re
                     partial_errors.append(str(sub_err))
             if not cands:
                 try:
-                    cands = _collect_html_body_candidates(target_url, source["org_name"], client)
+                    cands = _collect_html_body_candidates(target_url, source["org_name"], client, source=sub_src)
                 except Exception as exc:
                     url_errors.append(f"html_body {type(exc).__name__} on {target_url}")
                     logger.debug("regional_auto html_body 실패 (%s): %s", target_url, exc)
+                sub_err = sub_src.pop("_partial_list_error", None)
+                if sub_err:
+                    partial_errors.append(str(sub_err))
             if not cands and url_errors:
                 partial_errors.append(url_errors[-1])
             for c in cands:
@@ -2965,9 +2977,12 @@ def load_state(state_path: Path = STATE_PATH) -> dict[str, Any]:
 
 
 def save_state(state: dict[str, Any], state_path: Path = STATE_PATH) -> None:
+    """수집 상태를 임시 파일에 쓴 뒤 교체합니다 (중단돼도 기존 상태 파일이 깨지지 않음)."""
     state["updated_at"] = datetime.now().isoformat(timespec="seconds")
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp_path = state_path.with_name(f"{state_path.name}.tmp")
+    tmp_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp_path, state_path)
 
 
 def _encode_url_cp949(url: str) -> str:
@@ -2992,6 +3007,26 @@ def _decode_zip_member_name(name: str) -> str:
     return name
 
 
+_RE_MEMBER_YEAR_MONTH = re.compile(r"((?:19|20)\d{2})\s*년도?\s*(\d{1,2})\s*월")
+
+
+def _zip_member_date(member_name: str, zip_name: str, zip_date: str) -> str:
+    """ZIP에 함께 든 판본별 시행일을 정합니다.
+
+    '공시운영지침(2021년도 6월 개정).pdf'처럼 연·월만 적힌 이전 판본에 ZIP 전체의 시행일을 주면 현행판과 파일명이
+    같아져 덮어쓰게 됩니다. ZIP과 이름이 같은 파일만 현행판으로 보고, 나머지는 파일명의 연·월 1일을 씁니다.
+    """
+    if exact := extract_date_yyyymmdd(member_name):
+        return exact
+    stem = Path(member_name).stem.strip()
+    if stem == Path(zip_name or "").stem.strip():
+        return zip_date
+    m = _RE_MEMBER_YEAR_MONTH.search(stem)
+    if m and 1 <= int(m.group(2)) <= 12:
+        return f"{m.group(1)}{int(m.group(2)):02d}01"
+    return zip_date
+
+
 def _is_html_payload(data: bytes) -> bool:
     head = data[:256].lstrip().lower()
     return head.startswith((b"<!doctype", b"<html", b"<script", b"<meta", b"<?xml"))
@@ -3008,7 +3043,7 @@ def _strip_leading_php_warning(data: bytes) -> bytes:
     return data
 
 
-_VOLATILE_STATE_QUERY_KEYS = frozenset({"nonce", "_wpnonce", "kboard-file-download-nonce"})
+_VOLATILE_STATE_QUERY_KEYS = frozenset({"phpsessid", "jsessionid", "nonce", "_wpnonce", "kboard-file-download-nonce"})
 
 
 def _normalize_state_key_url(url: str) -> str:
@@ -3023,6 +3058,33 @@ def _normalize_state_key_url(url: str) -> str:
         and not k.lower().endswith(("-nonce", "_nonce"))
     ]
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment))
+
+
+def _request_limited(
+    client: httpx.Client,
+    method: str,
+    url: str,
+    *,
+    headers: dict[str, str],
+    data: Any = None,
+    max_bytes: int = MAX_FILE_SIZE_BYTES,
+) -> httpx.Response:
+    """본문을 상한까지만 읽습니다. 초과하면 전부 내려받지 않고 바로 중단합니다."""
+    if not isinstance(client, httpx.Client):  # 테스트용 대역 클라이언트
+        return client.post(url, data=data, headers=headers) if method == "POST" else client.get(url, headers=headers)
+    with client.stream(method, url, headers=headers, data=data) as resp:
+        body = bytearray()
+        for part in resp.iter_bytes():
+            body += part
+            if len(body) > max_bytes:
+                raise ValueError(f"파일 크기 상한 초과로 스킵 (> {max_bytes // (1024 * 1024)}MB)")
+        # 첨부파일명이 한글(EUC-KR/UTF-8)인 헤더는 문자열로 넘기면 ASCII 인코딩 오류가 나므로 원시 바이트를 그대로 옮긴다
+        out_headers = [
+            (k, v)
+            for k, v in resp.headers.raw
+            if k.lower() not in (b"content-encoding", b"content-length", b"transfer-encoding")
+        ]
+        return httpx.Response(resp.status_code, headers=out_headers, content=bytes(body), request=resp.request)
 
 
 def download_candidate(
@@ -3051,14 +3113,14 @@ def download_candidate(
             ext = ".html"
         else:
             if cand.post_data:
-                resp = client.post(cand.download_url, data=cand.post_data, headers=req_headers)
+                resp = _request_limited(client, "POST", cand.download_url, data=cand.post_data, headers=req_headers)
             else:
-                resp = client.get(cand.download_url, headers=req_headers)
+                resp = _request_limited(client, "GET", cand.download_url, headers=req_headers)
             content = resp.content
             if (not is_html_doc) and (not cand.post_data) and (resp.status_code >= 400 or len(content) < 200 or _is_html_payload(content)) and re.search(r"[가-힣]", unquote(cand.download_url)):
                 cp949_url = _encode_url_cp949(cand.download_url)
                 if cp949_url != cand.download_url:
-                    resp2 = client.get(cp949_url, headers={"Referer": cand.referer})
+                    resp2 = _request_limited(client, "GET", cp949_url, headers={"Referer": cand.referer})
                     if resp2.status_code < 400 and len(resp2.content) >= 200 and not _is_html_payload(resp2.content):
                         resp = resp2
                         content = resp2.content
@@ -3094,20 +3156,29 @@ def download_candidate(
         # 일반 ZIP 압축 파일(HWPX 제외) 자동 해제
         if ext == ".bin" and content.startswith(b"PK\x03\x04"):
             extracted_files: list[str] = []
+            written: dict[str, str] = {}
             with zipfile.ZipFile(io.BytesIO(content)) as zf:
                 for info in zf.infolist():
                     if info.is_dir():
+                        continue
+                    if info.file_size > MAX_FILE_SIZE_BYTES:
+                        logger.warning("ZIP 내부 파일이 크기 상한을 넘어 건너뜁니다: %s", info.filename)
                         continue
                     member_name = _decode_zip_member_name(info.filename)
                     member_bytes = zf.read(info)
                     m_ext = detect_extension_from_bytes(member_bytes, member_name)
                     if m_ext not in (".hwp", ".hwpx", ".pdf"):
                         continue
-                    m_date = extract_date_yyyymmdd(member_name) or effective_date
+                    m_date = _zip_member_date(member_name, orig_name, effective_date)
                     m_title = Path(member_name).stem
                     m_filename = normalize_filename(cand.org_name, m_title, m_date, m_ext)
+                    m_digest = sha256_bytes(member_bytes)
+                    if written.setdefault(m_filename, m_digest) != m_digest:  # 같은 달에 두 번 개정된 판본 등
+                        m_filename = f"{Path(m_filename).stem}_{m_digest[:6]}{m_ext}"
+                        written[m_filename] = m_digest
                     (raw_docs_dir / m_filename).write_bytes(member_bytes)
-                    extracted_files.append(m_filename)
+                    if m_filename not in extracted_files:
+                        extracted_files.append(m_filename)
             if not extracted_files:
                 raise ValueError("ZIP 압축 파일 내부에 지원하는 규정 문서(.hwp/.hwpx/.pdf)가 없습니다.")
             rec = {
@@ -3396,7 +3467,7 @@ def _update_org_failures(
                 "adapter": str(src.get("adapter") or ""),
                 "updated_at": now_iso,
             }
-        elif any(r.status in ("downloaded", "skipped") for r in org_res):
+        elif any(r.status in ("downloaded", "updated", "skipped") for r in org_res):
             org_failures.pop(org_name, None)
 
 

@@ -19,9 +19,10 @@ import pdfplumber
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
-from src.db_builder import build_database, is_non_regulation_doc  # noqa: E402
+from src.db_builder import RE_TITLE_SUFFIX, build_database, is_non_regulation_doc  # noqa: E402
 from src.parser import (  # noqa: E402
     OCR_CACHE_DIR,
+    PARSED_JSON_DIR,
     RAW_DOCS_DIR,
     find_ocr_cache_file,
     parse_single_file,
@@ -58,6 +59,33 @@ def _pdf_empty_page_ratio(pdf_path: Path) -> float:
             return visual_empty / total
     except Exception:
         return 0.0
+
+
+def _collect_unindexed_scans(
+    parsed_dir: Path = PARSED_JSON_DIR, raw_dir: Path = RAW_DOCS_DIR
+) -> list[tuple[str, str, str]]:
+    """본문이 비어 DB에 아예 실리지 못한 스캔 PDF [(단체, 규정명, 원본 파일명)]을 찾습니다.
+
+    DB 구축은 0청크 문서를 건너뛰므로 DB만 보고 대상을 고르면 이런 문서는 영원히 OCR되지 않습니다
+    (경상북도야구소프트볼협회 규정 등 2026-12-22 확인). 규정명으로 볼 수 있는 문서만 고르고 공고·공시류는 뺍니다.
+    """
+    found: list[tuple[str, str, str]] = []
+    for path in sorted(parsed_dir.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        source_file = str(data.get("source_file") or "")
+        if data.get("file_format") != ".pdf" or not (raw_dir / source_file).exists():
+            continue
+        if sum(len(str(c.get("content", "")).strip()) for c in data.get("chunks", [])) >= 50:
+            continue
+        if _CRAWL_DATE_DUP_RE.search(source_file):
+            continue
+        doc_type = str(data.get("doc_type") or "")
+        if RE_TITLE_SUFFIX.search(doc_type) and not is_non_regulation_doc(doc_type, 0, orig_filename=source_file):
+            found.append((str(data.get("org_name") or ""), doc_type, source_file))
+    return found
 
 
 def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool, bool]]:
@@ -165,6 +193,8 @@ def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool, bool]]:
 
     for r in zero_rows:
         _add(r["org_name"], r["doc_type"], r["source_file"], False)
+    for org, doc, sf in _collect_unindexed_scans():
+        _add(org, doc, sf, False)
     for r in newer_zero_rows:
         sf = r["source_file"]
         if _CRAWL_DATE_DUP_RE.search(sf):

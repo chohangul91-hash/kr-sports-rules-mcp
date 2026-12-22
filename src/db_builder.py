@@ -91,6 +91,9 @@ RE_BROKEN_TITLE = re.compile(
     r"^(?:PDF|HWPX?|DOCX?|FILE|DOCUMENT|DOWNLOAD|ATTACHMENT|한글\s*File|한글\s*다운|"
     r"파일|첨부|첨부파일|다운로드|문서|해당문서|원문|본문|자료|게시물|미상규정)(?:\s*\d+)?$"
     r"|^(?:.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$"
+    r"|^(?:인사총무팀|각종위원회|사무처|위원회|현행규정|규정|복지|상벌)$"  # 게시판 메뉴·부서명이 제목으로 들어온 경우
+    r"|^이사회\s*제정.*개정$"
+    r"|.*강습회.*공고\.*$"  # 강습회 공고 글에 규칙 전문이 첨부된 경우 (조문이 없으면 앞 단계에서 이미 제외됨)
     r"|^\d{4}년\s*\d{1,2}월\s*\d{1,2}일$"
     r"|^\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}\.?$"
     r"|^(?:\d+(?:-\d+)?\.)?\s*\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}\.?\s*"
@@ -100,6 +103,7 @@ RE_BROKEN_TITLE = re.compile(
     re.IGNORECASE,
 )
 RE_TRUNCATED_PARTICLE_TITLE = re.compile(r"(?:의|및|와|과|에|을|를|(?:에관한|관한)규)$")
+RE_COVER_NOISE = re.compile(r"!|https?://|www\.", re.IGNORECASE)  # 표지의 구호·홈페이지 주소
 RE_DATE_ONLY_LINE = re.compile(r"^[\d.\-\s/]+$")
 RE_TITLE_SUFFIX = re.compile(r"(?:규정|규약|정관|세칙|지침|규칙|내규|강령|요강|요령|매뉴얼|기준|준칙|별지목록)$")
 RE_CORP_PREFIX = re.compile(r"^(?:\(?\s*[사재]\s*\)|사단법인|재단법인)\s*")
@@ -121,7 +125,9 @@ _SUB_REG_DISAMBIG_KEYWORDS = ("소프트볼", "별칙", "출장정지", "강화�
 RE_TRAILING_EXT = re.compile(r"\.(?:hwpx?|pdf|docx?)$", re.IGNORECASE)
 RE_CTRL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 RE_PUA_CHARS = re.compile(r"[\uE000-\uF8FF\U000F0000-\U000FFFFD]")
-RE_ASCII_FFFD_LIGATURE = re.compile(r"(?<=[A-Za-z])\ufffd(?=[a-z])")
+# 글꼴에 대응표가 없는 합자: 소문자 앞은 ti(time, competition), 영단어 끝은 ft(left)
+RE_ASCII_FFFD_LIGATURE = re.compile(r"(?<![^\sA-Za-z\ufffd(\"'“‘\-])\ufffd(?=\ufffd*[a-z])")
+RE_ASCII_FFFD_WORD_END = re.compile(r"(?<=[a-z])\ufffd(?![A-Za-z\ufffd])")
 RE_EVENT_NONREG = re.compile(r"^제\d+회.*대회$")
 
 _REGION_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -160,6 +166,7 @@ def sanitize_chunk_text(text: str) -> str:
     cleaned = RE_PUA_CHARS.sub("•", cleaned)
     if "\ufffd" in cleaned:
         cleaned = RE_ASCII_FFFD_LIGATURE.sub("ti", cleaned)
+        cleaned = RE_ASCII_FFFD_WORD_END.sub("ft", cleaned)
     return cleaned
 
 
@@ -179,6 +186,14 @@ RE_UI_TRAILING_BOARD_NOTICE = re.compile(
     r"(?<=(?:규정|규약|정관|규칙|세칙|지침|내규|강령|요강|요령|기준|준칙))"
     r"(?:[\s._\-]*(?:\d{2,4}년도?)?[\s._\-]*(?:안내(?!서)|공지용|공지|게시용|게시|알림))+$"
 )
+_TITLE_KIND = r"(?:규정|규약|정관|규칙|세칙|지침|내규|강령|요강|요령|기준|준칙)"
+# '정관_현행', '경기인등록규정전문251211', '정관+1', '심판위원회규정260730_수정', '회장선거관리규정241028체육회승인'
+RE_TRAILING_EDITION_TAG = re.compile(
+    rf"^(.*{_TITLE_KIND})(?:전문)?"
+    r"(?:[\s_]*(?:현행|수정본?|최종본?|개정판|\+\d{1,2}|(?:20)?\d{6}(?:개정분?|수정)?|(?:시|도)?체육회승인(?:규정)?))+$"
+)
+RE_LEADING_CATEGORY_NO = re.compile(rf"^(?:기본규정|위원회규정)_?\d{{3}}_?(?=.{{2,}}{_TITLE_KIND}$)")
+RE_CATEGORY_WRAPPED_TITLE = re.compile(rf"^제규정_*\.*\((.{{2,}}{_TITLE_KIND})\)$")
 RE_REPEALED_SUFFIX = re.compile(
     r"(?:[\s_]+폐지|[\s_]*[\(\[［]\s*폐지\s*[\)\]］])+$"
 )
@@ -211,6 +226,18 @@ def _repealed_warning_text(effective_date: str) -> str:
     return f"폐지된 규정입니다{date_part}. 현행 규정이 아니므로 적용 시 주의하세요."
 
 
+def _strip_edition_tags(org_name: str, title: str) -> str:
+    """제목 앞뒤에 붙은 판본·분류 표시를 떼어 같은 규정의 여러 판이 한 제목으로 묶이게 합니다."""
+    if m := RE_CATEGORY_WRAPPED_TITLE.match(title):
+        title = m.group(1)
+    title = RE_LEADING_CATEGORY_NO.sub("", title)
+    if org_name and title.endswith("_" + org_name):
+        title = title[: -len(org_name) - 1]
+    if m := RE_TRAILING_EDITION_TAG.match(title):
+        title = m.group(1)
+    return title
+
+
 def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
     """확장자 잔존·선행 밑줄·웹페이지 UI/게시판 문구·폐지 표기·대형 합본 규정집 변형 제목을 정규화합니다."""
     dt = unicodedata.normalize("NFC", doc_type or "").strip()
@@ -240,6 +267,7 @@ def normalize_doc_type(org_name: str, doc_type: str, article_count: int) -> str:
     stripped_repealed = RE_REPEALED_SUFFIX.sub("", dt).strip(" _-")
     if len(stripped_repealed) >= 2:
         dt = stripped_repealed
+    dt = _strip_edition_tags(org_name, dt)
     # 300조 이상 초대형 합본 규정집은 동일 doc_type('규정집')으로 통일해 최신 판본만 활성화
     if article_count >= 300:
         short_org = re.sub(r"(특별시|광역시|특별자치시|특별자치도|도)", "", org_name)
@@ -906,6 +934,7 @@ def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]
     is_orphan_hall = (
         compact_org.endswith("체육회")
         and compact_dt.startswith("관")
+        and not compact_dt.startswith("관리단체")  # '체육회 관리단체…'를 '체육회관 …'의 절단으로 오인하지 않도록
         and (f"{compact_org}관" in head_compact or "체육회관" in head_compact)
     )
     if not (is_broken or is_eq_org or is_trunc_particle or is_unbalanced or is_orphan_hall):
@@ -917,6 +946,8 @@ def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]
         if line.strip()
     ]
 
+    # 조문이 없는 홍보물은 구호가 제목에 남아야 뒤 단계에서 비규정으로 걸러지므로, 조문이 있을 때만 구호 줄을 건너뛴다
+    has_articles = any(c.get("chunk_type") == "article" for c in chunks)
     if first.get("chunk_type") == "preamble":
         candidates: list[str] = []
         for line in lines[:6]:
@@ -935,9 +966,11 @@ def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]
                     continue
             elif line.startswith("|"):
                 continue
-            if RE_DATE_ONLY_LINE.match(line) or RE_AGENDA_PREFIX.match(line):
+            if RE_DATE_ONLY_LINE.match(line) or RE_AGENDA_PREFIX.match(line) or (has_articles and RE_COVER_NOISE.search(line)):
                 continue
-            if line.startswith(("제정", "개정", "전면개정", "전부개정", "목 차", "목차", "(명칭개정")):
+            if line.startswith(("제정", "개정", "전면개정", "전부개정", "(명칭개정")):
+                break
+            if re.sub(r"[\W_]+", "", line).startswith("목차"):  # '목 차', '◇ 목차 ◇'
                 break
             compact = re.sub(r"\s+", "", line)
             compact = RE_CORP_PREFIX.sub("", compact)
@@ -969,6 +1002,16 @@ def recover_doc_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]
     if "전국대회에 관한 권리" in head_text:
         return "전국대회운영규정"
 
+    return doc_type
+
+
+def _fix_language_label(doc_type: str, chunks: list[dict[str, Any]]) -> str:
+    """영문 원문에 '한글판' 제목이 붙은 경우 '영문판'으로 고칩니다. 한글판과 제목이 같으면 한쪽이 구판으로 표시됩니다."""
+    if "한글판" not in doc_type:
+        return doc_type
+    text = "".join(str(c.get("content") or "") for c in chunks)
+    if len(text) >= 1_000 and len(re.findall(r"[가-힣]", text)) < len(text) * 0.02:
+        return doc_type.replace("한글판", "영문판")
     return doc_type
 
 
@@ -1159,7 +1202,7 @@ def _extract_future_effective_dates(
 
 def _extract_dates_from_text(text: str, max_date: str | None = None) -> list[str]:
     """텍스트에서 유효한 YYYYMMDD 날짜 후보를 추출합니다."""
-    effective_max = max_date or datetime.now().strftime("%Y%m%d")
+    effective_max = max_date or _today_kst_yyyymmdd()
     max_year = int(effective_max[:4])
     found: list[str] = []
     for y_s, m_s, d_s in RE_KO_DATE.findall(text):
@@ -1989,6 +2032,60 @@ def backfill_evidence_ids(db_path: Path = DB_PATH) -> int:
         conn.close()
 
 
+def _tag_latest_editions(conn: sqlite3.Connection, ref_date: str) -> None:
+    """(단체, 규정명)마다 본문이 있고 이미 시행된 판본 중 가장 새것 하나에 is_latest=1을 매깁니다."""
+    conn.execute("UPDATE regulations SET is_latest = 0;")
+    conn.execute(
+        """
+        UPDATE regulations
+        SET is_latest = 1
+        WHERE id IN (
+            SELECT id FROM (
+                SELECT r.id,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY r.org_name, r.doc_type
+                           ORDER BY
+                               CASE WHEN EXISTS (SELECT 1 FROM articles a WHERE a.regulation_id = r.id) THEN 1 ELSE 0 END DESC,
+                               CASE WHEN r.effective_date != '00000000' AND r.effective_date <= ? THEN 1 ELSE 0 END DESC,
+                               r.effective_date DESC,
+                               r.article_count DESC,
+                               r.id DESC
+                       ) AS rn
+                FROM regulations r
+            )
+            WHERE rn = 1
+        );
+        """,
+        [ref_date],
+    )
+
+
+def _reassign_orphan_editions(
+    conn: sqlite3.Connection,
+    removed_to_kept: dict[int, int],
+    preambles: dict[int, str],
+) -> int:
+    """중복으로 지울 최신본과 같은 규정명을 쓰는 구판본의 규정명을 남는 규정의 이름으로 옮깁니다.
+
+    최신본만 지우면 구판본이 '최신본 없는 규정'으로 남아 목록·검색에서 사라집니다. 구판본 전문에 자기 규정명이
+    실제로 적혀 있으면 독립 규정이므로 이름을 두고, 이후 최신본 재판정에서 최신본이 됩니다.
+    """
+    moved = 0
+    for removed_id, kept_id in removed_to_kept.items():
+        org, doc_type = conn.execute("SELECT org_name, doc_type FROM regulations WHERE id = ?", [removed_id]).fetchone()
+        kept_doc, kept_cat = conn.execute("SELECT doc_type, category FROM regulations WHERE id = ?", [kept_id]).fetchone()
+        siblings = conn.execute(
+            "SELECT id FROM regulations WHERE org_name = ? AND doc_type = ? AND id != ?", [org, doc_type, removed_id]
+        ).fetchall()
+        for (rid,) in siblings:
+            if rid in removed_to_kept or doc_type in preambles.get(rid, ""):
+                continue
+            conn.execute("UPDATE regulations SET doc_type = ?, category = ? WHERE id = ?", [kept_doc, kept_cat, rid])
+            conn.execute("UPDATE articles SET doc_type = ?, category = ? WHERE regulation_id = ?", [kept_doc, kept_cat, rid])
+            moved += 1
+    return moved
+
+
 def build_database(
     parsed_json_dir: Path = PARSED_JSON_DIR,
     db_path: Path = DB_PATH,
@@ -1997,8 +2094,14 @@ def build_database(
     failed_orgs: Iterable[str] = (),
     as_of: str | None = None,
     crawler_state_path: Path | None = None,
+    source_files: Iterable[str] | None = None,
 ) -> dict[str, Any]:
-    """parsed_json 디렉터리의 모든 JSON을 읽어 SQLite(FTS5) DB를 재구축합니다."""
+    """parsed_json 디렉터리의 JSON을 읽어 SQLite(FTS5) DB를 재구축합니다.
+
+    source_files를 주면 그 원본에서 나온 JSON만 적재합니다. 파싱 결과를 캐시해 재사용할 때, 공식 사이트에서
+    내려간 문서의 옛 JSON이 다시 실리는 것을 막습니다.
+    """
+    allowed_sources = set(source_files) if source_files is not None else None
     db_path.parent.mkdir(parents=True, exist_ok=True)
     json_files = sorted(parsed_json_dir.glob("*.json"))
     eff_state_path = (
@@ -2045,6 +2148,8 @@ def build_database(
         central_full_hashes: set[str] = set()
         for jf in json_files:
             data = json.loads(jf.read_text(encoding="utf-8"))
+            if allowed_sources is not None and data.get("source_file") not in allowed_sources:
+                continue
             article_count = int(data.get("article_count", 0))
             raw_doc_type = data["doc_type"]
             chunks = data.get("chunks", [])
@@ -2068,9 +2173,9 @@ def build_database(
             if full_hash and not any(org_name.startswith(p) for p, _ in _REGION_PREFIXES):
                 central_full_hashes.add(full_hash)
 
+            # 본문은 2차 적재 때 파일에서 다시 읽어, 수천 건의 본문을 한꺼번에 메모리에 올리지 않습니다.
             loaded_docs.append({
-                "data": data,
-                "chunks": chunks,
+                "path": jf,
                 "full_hash": full_hash,
                 "prefix_hash": prefix_hash,
             })
@@ -2080,8 +2185,8 @@ def build_database(
         reg_preambles: dict[int, str] = {}
 
         for item in loaded_docs:
-            data = item["data"]
-            chunks = item["chunks"]
+            data = json.loads(item["path"].read_text(encoding="utf-8"))
+            chunks = [c for c in data.get("chunks", []) if str(c.get("content", "")).strip()]
             full_hash = item["full_hash"]
             prefix_hash = item["prefix_hash"]
             org_name = data["org_name"]
@@ -2120,7 +2225,7 @@ def build_database(
                     doc_type = state_title
             if is_repealed_regulation(doc_type):
                 is_repealed = True
-            doc_type = normalize_doc_type(org_name, doc_type, article_count)
+            doc_type = _fix_language_label(normalize_doc_type(org_name, doc_type, article_count), chunks)
             doc_type, effective_date = _normalize_edition_doc_type(doc_type, effective_date)
             if doc_type != raw_doc_type:
                 recovered_titles += 1
@@ -2223,30 +2328,7 @@ def build_database(
 
         # 동일 (org_name, doc_type) 중 본문 청크가 존재하고 이미 시행된(effective_date <= 기준일) 최신 판본을 우선 is_latest=1 태깅
         ref_date = _today_kst_yyyymmdd(as_of)
-        conn.execute("UPDATE regulations SET is_latest = 0;")
-        conn.execute(
-            """
-            UPDATE regulations
-            SET is_latest = 1
-            WHERE id IN (
-                SELECT id FROM (
-                    SELECT r.id,
-                           ROW_NUMBER() OVER (
-                               PARTITION BY r.org_name, r.doc_type
-                               ORDER BY
-                                   CASE WHEN EXISTS (SELECT 1 FROM articles a WHERE a.regulation_id = r.id) THEN 1 ELSE 0 END DESC,
-                                   CASE WHEN r.effective_date != '00000000' AND r.effective_date <= ? THEN 1 ELSE 0 END DESC,
-                                   r.effective_date DESC,
-                                   r.article_count DESC,
-                                   r.id DESC
-                           ) AS rn
-                    FROM regulations r
-                )
-                WHERE rn = 1
-            );
-            """,
-            [ref_date],
-        )
+        _tag_latest_editions(conn, ref_date)
 
         # 동일 기관 내 서로 다른 doc_type으로 중복 적재된 완전 동일 전문(100% 해시 일치) 정리
         latest_rows = conn.execute(
@@ -2257,7 +2339,7 @@ def build_database(
             fh = reg_full_hashes.get(rid, "")
             if fh:
                 by_org_hash.setdefault((org, fh), []).append((rid, dt, eff))
-        dup_delete_ids: list[int] = []
+        dup_delete_ids: dict[int, int] = {}  # 지울 id → 남길 id
         for (_, _), group in by_org_hash.items():
             if len(group) <= 1:
                 continue
@@ -2270,8 +2352,9 @@ def build_database(
                 return (title_in_pre, has_digits, len(dt), eff_num, rid)
             ranked = sorted(group, key=_rank_canonical)
             for rid, _, _ in ranked[1:]:
-                dup_delete_ids.append(rid)
+                dup_delete_ids[rid] = ranked[0][0]
         if dup_delete_ids:
+            _reassign_orphan_editions(conn, dup_delete_ids, reg_preambles)
             conn.executemany("DELETE FROM regulations WHERE id = ?;", [(rid,) for rid in dup_delete_ids])
             deduped_same_org = len(dup_delete_ids)
 
@@ -2284,7 +2367,7 @@ def build_database(
             ph = reg_prefix_hashes.get(rid, "")
             if ph:
                 by_org_prefix.setdefault((org, ph), []).append((rid, dt, eff))
-        near_dup_delete_ids: list[int] = []
+        near_dup_delete_ids: dict[int, int] = {}
         for (_, _), group in by_org_prefix.items():
             if len(group) <= 1:
                 continue
@@ -2292,8 +2375,9 @@ def build_database(
             unmatched = [e for e in group if not (e[1] and e[1] in reg_preambles.get(e[0], ""))]
             if matched and unmatched:
                 for rid, _, _ in unmatched:
-                    near_dup_delete_ids.append(rid)
+                    near_dup_delete_ids[rid] = matched[0][0]
         if near_dup_delete_ids:
+            _reassign_orphan_editions(conn, near_dup_delete_ids, reg_preambles)
             conn.executemany("DELETE FROM regulations WHERE id = ?;", [(rid,) for rid in near_dup_delete_ids])
             deduped_same_org += len(near_dup_delete_ids)
 
@@ -2343,6 +2427,9 @@ def build_database(
                         swapped_ids.add(rid_b)
                         recovered_titles += 2
                         break
+
+        # 중복 제거·규정명 교정으로 판본 묶음이 바뀌었으므로 최신본을 다시 판정
+        _tag_latest_editions(conn, ref_date)
 
         conn.execute(
             """

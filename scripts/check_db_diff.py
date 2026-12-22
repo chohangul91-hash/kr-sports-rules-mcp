@@ -412,6 +412,14 @@ def diff_databases(
                 },
             )
 
+    # 새 DB에서 사라진 최신 규정. 공식 사이트에서 내려갔거나 중복 정리된 경우도 있어 차단하지 않고 목록으로 알립니다.
+    new_files = {sf for _, sf in new_snap["by_source"]}
+    missing_latest = [
+        {"org_name": org, "doc_type": doc, "source_file": reg["source_file"], "effective_date": reg["effective_date"]}
+        for (org, doc), reg in sorted(old_snap["latest_by_doc"].items())
+        if (org, doc) not in new_snap["latest_by_doc"] and reg["source_file"] not in new_files
+    ]
+
     unexpected_total = sum(len(v) for v in regressions.values())
     allowed_total = sum(len(v) for v in allowed_hits.values())
     return {
@@ -424,6 +432,7 @@ def diff_databases(
         "allowed": allowed_hits,
         "info_count": len(info_notes),
         "info": info_notes[:30],
+        "missing_latest": missing_latest,
     }
 
 
@@ -461,6 +470,14 @@ def _print_report(result: dict[str, Any], max_items: int) -> None:
             print("  -", json.dumps(item, ensure_ascii=False))
         if len(items) > max_items:
             print(f"  ... 외 {len(items) - max_items}건 생략")
+
+    missing = result.get("missing_latest", [])
+    if missing:
+        print(f"\n[MISSING LATEST] 새 DB에서 사라진 최신 규정 ({len(missing)}건, 차단하지 않음)")
+        for item in missing[:max_items]:
+            print("  -", json.dumps(item, ensure_ascii=False))
+        if len(missing) > max_items:
+            print(f"  ... 외 {len(missing) - max_items}건 생략")
 
     if result["allowed_total"] > 0:
         print(f"\n[ALLOWED CHANGES] ({result['allowed_total']}건)")

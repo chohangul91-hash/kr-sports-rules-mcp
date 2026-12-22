@@ -73,7 +73,10 @@ def test_parser_version_invalidates_stale_cache(tmp_path: Path) -> None:
     assert len(results) == 1
     assert results[0].get("parser_version") == parser.PARSER_VERSION
     assert results[0]["article_count"] == 1
-    assert all(c["content"] != "장" for c in results[0]["chunks"])
+    # 반환값은 본문을 뺀 요약이고, 본문은 저장된 JSON에서 확인
+    assert "chunks" not in results[0]
+    saved = json.loads(stale_json.read_text(encoding="utf-8"))
+    assert all(c["content"] != "장" for c in saved["chunks"])
 
 
 def test_kumdo_annex2_row_alignment() -> None:

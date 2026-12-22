@@ -10,12 +10,15 @@ MCP 전송/등록 계층(`src/mcp_server.py`)과 분리된 순수 비즈니스 �
 from __future__ import annotations
 
 import base64
+import heapq
 import json
 import os
 import re
 import sqlite3
 import time
+from bisect import bisect_right
 from collections.abc import Iterable
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -872,7 +875,8 @@ def _connect(db_path: Path | None = None) -> sqlite3.Connection:
     path = db_path or get_db_path()
     if not path.exists():
         raise FileNotFoundError(f"규정 DB 파일을 찾을 수 없습니다: {path}")
-    conn = sqlite3.connect(str(path))
+    # 서비스 계층은 조회 전용이므로 mode=ro로 열어 실수로도 DB가 바뀌지 않게 합니다.
+    conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -890,6 +894,10 @@ def _error_result(code: str, message: str, next_hint: str | None = None) -> Serv
 
 class _QueryTimeoutError(Exception):
     """검색 쿼리가 시간 예산(QUERY_TIME_BUDGET_SECONDS)을 초과해 중단됐음을 알립니다."""
+
+
+class _LikeScanTimeoutError(_QueryTimeoutError):
+    """색인 검색은 끝났고(0건) LIKE 전수 스캔만 배정 시간을 넘겼음을 알립니다."""
 
 
 def _query_tokens(text: str) -> list[str]:
@@ -936,6 +944,10 @@ def _validate_query_input(
     return None
 
 
+# '</DATA>', '</data >', '< data foo>' 같은 변형까지 경계 태그로 간주
+_DATA_TAG_RE = re.compile(r"<\s*/?\s*data\b[^<>]*>?", re.IGNORECASE)
+
+
 def wrap_external_data(text: str) -> str:
     """외부 DB 규정 원문을 프롬프트 인젝션 완화 경계(`<data>`)로 감쌉니다.
 
@@ -943,8 +955,19 @@ def wrap_external_data(text: str) -> str:
     포함되어 있어도 일반 문자로 치환하여 모델이 지시문으로 오인하지 않게 합니다.
     """
     sanitized = (text or "").replace(HINT_PREFIX, "[다음]")
-    sanitized = sanitized.replace("</data>", "&lt;/data&gt;").replace("<data>", "&lt;data&gt;")
+    sanitized = _DATA_TAG_RE.sub(lambda m: m.group(0).replace("<", "&lt;").replace(">", "&gt;"), sanitized)
     return f"<data>\n{sanitized}\n</data>"
+
+
+def _inline_external(text: Any) -> str:
+    """`<data>` 밖 제목 줄에 놓이는 수집 문자열(조항 제목 등)을 한 줄짜리 안전한 문자열로 바꿉니다."""
+    flat = re.sub(r"\s*[\r\n]+\s*", " ", str(text or "")).strip().replace(HINT_PREFIX, "[다음]")
+    return _DATA_TAG_RE.sub(lambda m: m.group(0).replace("<", "&lt;").replace(">", "&gt;"), flat)
+
+
+def _article_title_part(row: sqlite3.Row) -> str:
+    title = _inline_external(row["article_title"])
+    return f"({title})" if title else ""
 
 
 def _truncate_text(text: str, max_chars: int) -> tuple[str, bool]:
@@ -1385,6 +1408,21 @@ def _normalize_article_num(article_num: str) -> list[str]:
         else:
             candidates.extend(["[별표]", "별표"])
 
+    m_app = re.fullmatch(r"[\[【<〈]?(부록|appendix|annex)([0-9A-Za-z]{1,5})[\]】>〉]?", compact, re.IGNORECASE)
+    if m_app:
+        label_num = m_app.group(2) if m_app.group(2).istitle() and len(m_app.group(2)) > 2 else m_app.group(2).upper()
+        own = "부록" if m_app.group(1) == "부록" else m_app.group(1).capitalize()
+        candidates.extend(f"[{kw} {label_num}]" for kw in dict.fromkeys([own, "부록", "Appendix", "Annex"]))
+
+    if re.fullmatch(r"[\[<]?(?:용어의?정의|용어집|glossary)[\]>]?", compact, re.IGNORECASE):  # 규칙집 끝의 용어집
+        candidates.extend(["[용어의 정의]", "[Glossary]"])
+
+    if re.fullmatch(r"\d{1,3}(?:\.\d{1,3})+", compact):  # '5.10'처럼 번호로만 된 경기규칙
+        candidates.extend(f"{kw} {compact}" for kw in ("Rule", "Article", "Section", "Law"))
+    m_letter = re.fullmatch(r"(?:rule|규칙)?([a-z])(\d{1,2})", compact, re.IGNORECASE)  # 컬링 'R5', 'C9'
+    if m_letter:
+        candidates.append(f"{m_letter.group(1).upper()}{m_letter.group(2)}")
+
     m_en = re.fullmatch(r"(law|article|rule|section)\s*(\d+(?:[.:]\d+)*)", raw, re.IGNORECASE)
     if m_en:
         kw = m_en.group(1).capitalize()
@@ -1501,6 +1539,205 @@ def _resolve_exact_org(
     return "not_found", _suggest_orgs(conn, cleaned, limit=3)
 
 
+@dataclass(frozen=True)
+class _RegulationIndex:
+    """articles.id 구간 → 규정 속성 표. FTS 일치 행을 본문을 읽지 않고 메모리에서 거르는 데 씁니다."""
+
+    starts: tuple[int, ...]
+    ends: tuple[int, ...]
+    reg_ids: tuple[int, ...]
+    orgs: tuple[str, ...]
+    doc_types: tuple[str, ...]
+    categories: tuple[str, ...]
+    is_latest: tuple[bool, ...]
+
+    def locate(self, article_id: int) -> int:
+        pos = bisect_right(self.starts, article_id) - 1
+        return pos if pos >= 0 and article_id <= self.ends[pos] else -1
+
+
+_REGULATION_INDEX_CACHE: dict[tuple[str, int, int], _RegulationIndex | None] = {}
+
+
+def _load_regulation_index(conn: sqlite3.Connection) -> _RegulationIndex | None:
+    """규정별 조항 id 구간표를 만들어 캐시합니다. 구간이 연속이 아니면 None(기존 JOIN 경로 사용)."""
+    cache_key: tuple[str, int, int] | None = None
+    db_file = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    if db_file:
+        try:
+            st = os.stat(db_file)
+            cache_key = (str(db_file), st.st_size, st.st_mtime_ns)
+        except OSError:
+            cache_key = None
+        if cache_key is not None and cache_key in _REGULATION_INDEX_CACHE:
+            return _REGULATION_INDEX_CACHE[cache_key]
+
+    index: _RegulationIndex | None = None
+    try:
+        spans = conn.execute(
+            "SELECT regulation_id, MIN(id), MAX(id), COUNT(*) FROM articles GROUP BY regulation_id"
+        ).fetchall()
+        regs = {
+            r[0]: r[1:]
+            for r in conn.execute("SELECT id, org_name, doc_type, category, is_latest FROM regulations")
+        }
+        spans.sort(key=lambda r: r[1])
+        if spans and all(r[0] in regs and r[2] - r[1] + 1 == r[3] for r in spans):
+            index = _RegulationIndex(
+                starts=tuple(r[1] for r in spans),
+                ends=tuple(r[2] for r in spans),
+                reg_ids=tuple(r[0] for r in spans),
+                orgs=tuple(str(regs[r[0]][0] or "") for r in spans),
+                doc_types=tuple(str(regs[r[0]][1] or "").lower() for r in spans),
+                categories=tuple(str(regs[r[0]][2] or "") for r in spans),
+                is_latest=tuple(bool(regs[r[0]][3]) for r in spans),
+            )
+    except sqlite3.OperationalError as exc:
+        if "interrupted" in str(exc).lower():
+            raise
+        index = None  # 구버전 스키마
+    if cache_key is not None:
+        if len(_REGULATION_INDEX_CACHE) > 16:
+            _REGULATION_INDEX_CACHE.clear()
+        _REGULATION_INDEX_CACHE[cache_key] = index
+    return index
+
+
+@dataclass(frozen=True)
+class _SearchPool:
+    """재정렬 전에 따로 모으는 후보군 하나의 조건(None이면 제한 없음)과 상한."""
+
+    size: int
+    orgs: tuple[str, ...] | None = None
+    doc_patterns: tuple[str, ...] | None = None
+
+
+def _build_search_pools(family_pats: list[str], org_name: str | None) -> list[_SearchPool]:
+    """주 검색 + 주제 규정군 + 상위 기구 후보군을 정의합니다 (v0.7.13/v0.7.14)."""
+    fam = tuple(family_pats)
+    pools = [_SearchPool(SEARCH_POOL_SIZE)]
+    if fam:
+        pools.append(_SearchPool(SEARCH_FAMILY_POOL_SIZE, doc_patterns=fam))
+    if org_name:
+        return pools
+    pools.append(_SearchPool(SEARCH_UMBRELLA_POOL_SIZE, orgs=UMBRELLA_ORGS))
+    # 상위 기구의 주제 관할 규정(예: 대한체육회 스포츠공정위원회규정 징계기준표)은 긴 표라 bm25가 크게 깎여
+    # 위 후보군에 못 드는 경우가 있어, 교집합을 따로 소수 수집합니다 (v0.7.14)
+    if fam and SEARCH_UMBRELLA_FAMILY_POOL_SIZE > 0:
+        pools.append(_SearchPool(SEARCH_UMBRELLA_FAMILY_POOL_SIZE, orgs=UMBRELLA_ORGS, doc_patterns=fam))
+        fam_low = [p.lower() for p in fam]
+        for spec_org, spec_pats in SPECIALIZED_UMBRELLA_RULES:
+            if any(sp in fp or fp in sp for fp in fam_low for sp in spec_pats):
+                pools.append(
+                    _SearchPool(SEARCH_UMBRELLA_FAMILY_POOL_SIZE, orgs=(spec_org,), doc_patterns=spec_pats)
+                )
+    return pools
+
+
+def _fts_candidates_by_index(
+    conn: sqlite3.Connection,
+    index: _RegulationIndex,
+    fts_expr: str,
+    pools: list[_SearchPool],
+    *,
+    org_name: str | None,
+    exact_org: bool,
+    category: str | None,
+    only_latest: bool,
+    latest_overrides: tuple[frozenset[int], frozenset[int]] | None,
+) -> list[sqlite3.Row]:
+    """FTS 색인을 한 번만 훑어 (id, 점수)를 얻고, 후보군별 상위 행만 본문을 읽어 반환합니다.
+
+    후보군마다 articles를 JOIN하면 일치 행 수만큼 본문 페이지를 읽어 콜드 스타트 첫 검색이 느려집니다.
+    """
+    org_low = org_name.strip().lower() if org_name else ""
+
+    def base_ok(i: int) -> bool:
+        if only_latest and not _is_reg_latest(index.is_latest[i], index.reg_ids[i], latest_overrides):
+            return False
+        if org_name:
+            if exact_org:
+                if index.orgs[i] != org_name.strip():
+                    return False
+            elif org_low not in index.orgs[i].lower():
+                return False
+        return not category or index.categories[i] == category
+
+    # 규정 단위로 소속 후보군을 미리 계산
+    membership: list[tuple[int, ...]] = []
+    pool_pats = [None if p.doc_patterns is None else [d.lower() for d in p.doc_patterns] for p in pools]
+    for i in range(len(index.starts)):
+        if not base_ok(i):
+            membership.append(())
+            continue
+        doc = index.doc_types[i]
+        membership.append(
+            tuple(
+                k
+                for k, pool in enumerate(pools)
+                if (pool.orgs is None or index.orgs[i] in pool.orgs)
+                and (pool_pats[k] is None or any(d in doc for d in pool_pats[k] or ()))
+            )
+        )
+
+    hits: list[list[tuple[float, int]]] = [[] for _ in pools]
+    for rowid, score in conn.execute(
+        f"SELECT rowid, {_BM25_WEIGHTED} FROM articles_fts WHERE articles_fts MATCH ?", [fts_expr]
+    ):
+        pos = index.locate(rowid)
+        if pos < 0:
+            continue
+        for k in membership[pos]:
+            hits[k].append((score, rowid))
+
+    chosen: dict[int, float] = {}
+    for k, pool in enumerate(pools):
+        for score, rowid in heapq.nsmallest(pool.size, hits[k]):
+            chosen[rowid] = score
+    if not chosen:
+        return []
+    return conn.execute(
+        """
+        SELECT a.*, CAST(j.value AS REAL) AS rank_score
+        FROM json_each(?) AS j
+        CROSS JOIN articles AS a ON a.id = CAST(j.key AS INTEGER)
+        """,
+        [json.dumps({str(k): v for k, v in chosen.items()})],
+    ).fetchall()
+
+
+def _fts_candidates_by_join(
+    conn: sqlite3.Connection,
+    fts_expr: str,
+    pools: list[_SearchPool],
+    extra_where: str,
+    base_params: list[Any],
+) -> list[sqlite3.Row]:
+    """조항 id 구간이 연속이 아닌 DB용 기존 JOIN 경로."""
+    candidates: dict[int, sqlite3.Row] = {}
+    for pool in pools:
+        where_sql, params = extra_where, list(base_params)
+        if pool.orgs is not None:
+            where_sql += f" AND a.org_name IN ({','.join('?' * len(pool.orgs))})"
+            params.extend(pool.orgs)
+        if pool.doc_patterns is not None:
+            where_sql += " AND (" + " OR ".join("a.doc_type LIKE ?" for _ in pool.doc_patterns) + ")"
+            params.extend(f"%{p}%" for p in pool.doc_patterns)
+        for row in conn.execute(
+            f"""
+            SELECT a.*, {_BM25_WEIGHTED} AS rank_score
+            FROM articles_fts
+            JOIN articles a ON a.id = articles_fts.rowid
+            WHERE articles_fts MATCH ? {where_sql}
+            ORDER BY rank_score ASC
+            LIMIT ?
+            """,
+            [fts_expr, *params, pool.size],
+        ).fetchall():
+            candidates[row["id"]] = row
+    return list(candidates.values())
+
+
 def _hybrid_search_rows(
     conn: sqlite3.Connection,
     query: str,
@@ -1511,11 +1748,13 @@ def _hybrid_search_rows(
     exact_org: bool = False,
     latest_overrides: tuple[frozenset[int], frozenset[int]] | None = None,
     deadline: float | None = None,
+    like_budget: float | None = None,
 ) -> list[sqlite3.Row]:
     """시간 예산(progress handler)을 적용해 하이브리드 검색을 실행합니다.
 
     deadline은 도구 호출 단위로 공유되는 monotonic 마감 시각입니다. 초과 시
     sqlite가 쿼리를 중단하고 _QueryTimeoutError로 변환됩니다.
+    like_budget을 주면 LIKE 전수 스캔에만 그 시간(초)을 배정하고, 초과 시 _LikeScanTimeoutError를 냅니다.
     """
     effective_deadline = deadline if deadline is not None else time.monotonic() + QUERY_TIME_BUDGET_SECONDS
     conn.set_progress_handler(lambda: 1 if time.monotonic() > effective_deadline else 0, 10000)
@@ -1530,6 +1769,7 @@ def _hybrid_search_rows(
             exact_org=exact_org,
             latest_overrides=latest_overrides,
             deadline=effective_deadline,
+            like_budget=like_budget,
         )
     except sqlite3.OperationalError as exc:
         if "interrupted" in str(exc).lower():
@@ -1549,6 +1789,7 @@ def _hybrid_search_rows_inner(
     exact_org: bool = False,
     latest_overrides: tuple[frozenset[int], frozenset[int]] | None = None,
     deadline: float | None = None,
+    like_budget: float | None = None,
 ) -> list[sqlite3.Row]:
     """FTS5 전문 검색 + 한국어 합성어 대응 LIKE 하이브리드 검색."""
     q_clean = query.strip()
@@ -1578,40 +1819,8 @@ def _hybrid_search_rows_inner(
 
     # 후보군(주 검색 + 주제 규정군 + 상위 기구)을 모은 뒤 _rerank_search_rows로 재정렬 (v0.7.13)
     family_pats = _topic_family_patterns(q_clean)
-    pools: list[tuple[str, list[Any], int]] = [(extra_where, list(base_params), SEARCH_POOL_SIZE)]
-    if family_pats:
-        fam_where = extra_where + " AND (" + " OR ".join("a.doc_type LIKE ?" for _ in family_pats) + ")"
-        pools.append((fam_where, [*base_params, *(f"%{p}%" for p in family_pats)], SEARCH_FAMILY_POOL_SIZE))
-    if not org_name:
-        umb_where = extra_where + f" AND a.org_name IN ({','.join('?' * len(UMBRELLA_ORGS))})"
-        pools.append((umb_where, [*base_params, *UMBRELLA_ORGS], SEARCH_UMBRELLA_POOL_SIZE))
-        # 상위 기구의 주제 관할 규정(예: 대한체육회 스포츠공정위원회규정 징계기준표)은 긴 표라 bm25가 크게 깎여
-        # 위 후보군에 못 드는 경우가 있어, 교집합을 따로 소수 수집합니다 (v0.7.14)
-        if family_pats and SEARCH_UMBRELLA_FAMILY_POOL_SIZE > 0:
-            uf_where = umb_where + " AND (" + " OR ".join("a.doc_type LIKE ?" for _ in family_pats) + ")"
-            pools.append(
-                (
-                    uf_where,
-                    [*base_params, *UMBRELLA_ORGS, *(f"%{p}%" for p in family_pats)],
-                    SEARCH_UMBRELLA_FAMILY_POOL_SIZE,
-                )
-            )
-            fam_low = [p.lower() for p in family_pats]
-            for spec_org, spec_pats in SPECIALIZED_UMBRELLA_RULES:
-                if any(sp in fp or fp in sp for fp in fam_low for sp in spec_pats):
-                    sp_where = (
-                        extra_where
-                        + " AND a.org_name = ? AND ("
-                        + " OR ".join("a.doc_type LIKE ?" for _ in spec_pats)
-                        + ")"
-                    )
-                    pools.append(
-                        (
-                            sp_where,
-                            [*base_params, spec_org, *(f"%{p}%" for p in spec_pats)],
-                            SEARCH_UMBRELLA_FAMILY_POOL_SIZE,
-                        )
-                    )
+    pools = _build_search_pools(family_pats, org_name)
+    index = _load_regulation_index(conn)
 
     for op in ("AND", "OR"):
         if len(results) >= limit:
@@ -1619,26 +1828,28 @@ def _hybrid_search_rows_inner(
         fts_expr = _build_fts_query(q_clean, operator=op)
         if not fts_expr:
             break
-        candidates: dict[int, sqlite3.Row] = {}
-        for where_sql, where_params, pool_size in pools:
-            sql_fts = f"""
-                SELECT a.*, {_BM25_WEIGHTED} AS rank_score
-                FROM articles_fts
-                JOIN articles a ON a.id = articles_fts.rowid
-                WHERE articles_fts MATCH ? {where_sql}
-                ORDER BY rank_score ASC
-                LIMIT ?
-            """
-            try:
-                for row in conn.execute(sql_fts, [fts_expr, *where_params, pool_size]).fetchall():
-                    if row["id"] not in seen_ids:
-                        candidates[row["id"]] = row
-            except sqlite3.OperationalError:
-                # 시간 예산 초과로 중단된 경우 삼키지 않고 상위로 전파한다
-                if deadline is not None and time.monotonic() > deadline:
-                    raise
-                pass
-        for row in _rerank_search_rows(list(candidates.values()), family_pats, scoped=bool(org_name)):
+        try:
+            if index is not None:
+                candidates = _fts_candidates_by_index(
+                    conn,
+                    index,
+                    fts_expr,
+                    pools,
+                    org_name=org_name,
+                    exact_org=exact_org,
+                    category=category,
+                    only_latest=only_latest,
+                    latest_overrides=latest_overrides,
+                )
+            else:
+                candidates = _fts_candidates_by_join(conn, fts_expr, pools, extra_where, base_params)
+        except sqlite3.OperationalError:
+            # 시간 예산 초과로 중단된 경우 삼키지 않고 상위로 전파한다
+            if deadline is not None and time.monotonic() > deadline:
+                raise
+            candidates = []
+        candidates = [r for r in candidates if r["id"] not in seen_ids]
+        for row in _rerank_search_rows(candidates, family_pats, scoped=bool(org_name)):
             seen_ids.add(row["id"])
             results.append(row)
 
@@ -1667,10 +1878,21 @@ def _hybrid_search_rows_inner(
                 a.id ASC
             LIMIT ?
         """
-        for row in conn.execute(
-            sql_like,
-            [*like_params, *base_params, esc_q, esc_q, limit * 2],
-        ).fetchall():
+        if like_budget is not None:
+            like_deadline = time.monotonic() + like_budget
+            if deadline is not None:
+                like_deadline = min(like_deadline, deadline)
+            conn.set_progress_handler(lambda: 1 if time.monotonic() > like_deadline else 0, 10000)
+        try:
+            like_rows = conn.execute(
+                sql_like,
+                [*like_params, *base_params, esc_q, esc_q, limit * 2],
+            ).fetchall()
+        except sqlite3.OperationalError as exc:
+            if like_budget is not None and "interrupted" in str(exc).lower():
+                raise _LikeScanTimeoutError(str(exc)) from exc
+            raise
+        for row in like_rows:
             if row["id"] not in seen_ids:
                 seen_ids.add(row["id"])
                 results.append(row)
@@ -1763,7 +1985,7 @@ def svc_list_available_regulations(
             'list_available_regulations(keyword="정관") 처럼 유효한 키워드를 입력하세요.',
         )
 
-    with _connect(db_path) as conn:
+    with closing(_connect(db_path)) as conn:
         latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date)
 
         # 1) 필터 없이 호출된 경우: 컨텍스트 폭주 방지를 위해 단체별 요약만 반환
@@ -1953,7 +2175,7 @@ def svc_list_available_regulations(
                     return _error_result(
                         "NOT_FOUND",
                         f"조건에 일치하는 규정이 없습니다 (단체: {org_name}, 키워드: {keyword or '없음'}, 분류: {category or '전체'}).",
-                        f'list_available_regulations(org_name="{suggestions[0]}") (유사 단체: {", ".join(suggestions)})',
+                        f"list_available_regulations(org_name={_q(suggestions[0])}) (유사 단체: {', '.join(suggestions)})",
                     )
             return _error_result(
                 "NOT_FOUND",
@@ -2143,7 +2365,7 @@ def _svc_search_regulations_impl(
     db_ver = _db_fingerprint(db_path)
     deadline = time.monotonic() + QUERY_TIME_BUDGET_SECONDS
 
-    with _connect(db_path) as conn:
+    with closing(_connect(db_path)) as conn:
         latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date)
         search_overrides = latest_overrides if only_latest else None
         if org_input:
@@ -2179,21 +2401,28 @@ def _svc_search_regulations_impl(
                 )
             resolved_org = str(org_resolved)
 
-        rows = _hybrid_search_rows(
-            conn,
-            query=effective_query,
-            org_name=resolved_org,
-            category=resolved_cat,
-            only_latest=only_latest,
-            limit=clamped_limit,
-            exact_org=bool(resolved_org),
-            latest_overrides=search_overrides,
-            deadline=deadline,
-        )
+        # 재시도할 확장어가 있으면 LIKE 전수 스캔이 예산을 모두 쓰지 못하게 절반만 배정합니다.
+        expanded = _expand_query_alias(effective_query)
+        has_retry = bool((expanded and expanded != effective_query) or _expand_ko_to_en_query(effective_query))
+        scan_timeout: _LikeScanTimeoutError | None = None
+        try:
+            rows = _hybrid_search_rows(
+                conn,
+                query=effective_query,
+                org_name=resolved_org,
+                category=resolved_cat,
+                only_latest=only_latest,
+                limit=clamped_limit,
+                exact_org=bool(resolved_org),
+                latest_overrides=search_overrides,
+                deadline=deadline,
+                like_budget=QUERY_TIME_BUDGET_SECONDS / 2 if has_retry else None,
+            )
+        except _LikeScanTimeoutError as exc:
+            rows, scan_timeout = [], exc
 
         # 0건 시 약칭/동의어 확장 및 한영 교차 검색 자동 재시도
         if not rows:
-            expanded = _expand_query_alias(effective_query)
             if expanded and expanded != effective_query:
                 rows = _hybrid_search_rows(
                     conn,
@@ -2228,6 +2457,8 @@ def _svc_search_regulations_impl(
                     retry_note = f" (한영 교차 확장: '{effective_query}' -> '{en_expanded}')"
                     effective_query = en_expanded
 
+        if not rows and scan_timeout is not None:
+            raise scan_timeout  # 끝까지 찾아보지 못했으므로 '없음'으로 단정하지 않음
         if not rows:
             if resolved_org:
                 return _error_result(
@@ -2267,7 +2498,7 @@ def _svc_search_regulations_impl(
     blocks = [f"검색어 '{effective_query}' 결과 {len(rows)}건{scope}{retry_note}:\n"]
     shown_url_regs: set[int] = set()
     for idx, r in enumerate(rows, start=1):
-        title_part = f"({r['article_title']})" if r["article_title"] else ""
+        title_part = _article_title_part(r)
         ev_id = _row_evidence_id(r)
         ev_part = f" [evidence_id: {ev_id}]" if ev_id else ""
         snippet, _ = _extract_keyword_snippet(r["content"], effective_query, SNIPPET_MAX_CHARS)
@@ -2435,7 +2666,7 @@ def _format_exact_article_rows(
     next_page_hint: str | None = None
     first_child_row: sqlite3.Row | None = None
     for r in rows:
-        title_part = f"({r['article_title']})" if r["article_title"] else ""
+        title_part = _article_title_part(r)
         ev_id = _row_evidence_id(r)
         ev_part = f" [evidence_id: {ev_id}]" if ev_id else ""
         range_note = ""
@@ -2489,7 +2720,7 @@ def _format_exact_article_rows(
                 first_child_row = row_children[0]
             child_lines = ["※ 이 항목은 상위 제목(표제) 행입니다. 하위 세부 조항:"]
             for ch in row_children:
-                ch_title = f"({ch['article_title']})" if ch["article_title"] else ""
+                ch_title = _article_title_part(ch)
                 ch_ev = _row_evidence_id(ch)
                 ch_ev_part = f" [evidence_id: {ch_ev}]" if ch_ev else ""
                 child_lines.append(f"- {ch['article_num']}{ch_title}{ch_ev_part}")
@@ -2507,7 +2738,7 @@ def _format_exact_article_rows(
             extra_items: list[str] = []
             for tr in truncated_rows[1:]:
                 tr_ev = _row_evidence_id(tr)
-                tr_title = f"({tr['article_title']})" if tr["article_title"] else ""
+                tr_title = _article_title_part(tr)
                 if tr_ev:
                     extra_items.append(
                         f"{tr['article_num']}{tr_title}: get_exact_article(evidence_id={_q(tr_ev)}, full=True)"
@@ -2567,7 +2798,7 @@ def _format_ambiguous_candidates(
     preferred_row: sqlite3.Row | None = None
     for idx, r in enumerate(shown, start=offset + 1):
         ev_id = _row_evidence_id(r)
-        title_part = f"({r['article_title']})" if r["article_title"] else ""
+        title_part = _article_title_part(r)
         preview_raw = re.sub(r"\s+", " ", (r["content"] or "").strip())
         preview_clean = preview_raw.replace(HINT_PREFIX, "[다음]")[:80]
         if len(preview_raw) > 80:
@@ -2779,7 +3010,7 @@ def svc_get_exact_article(
                     notes[reg_id] = _superseded_warning_text(tr["effective_date"], lat_date)
         return notes
 
-    with _connect(db_path) as conn:
+    with closing(_connect(db_path)) as conn:
         has_ev_col = _has_evidence_id_column(conn)
         latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date)
 
@@ -2987,7 +3218,7 @@ def svc_get_exact_article(
             return _error_result(
                 "NOT_FOUND",
                 f"'{exact_org}'에서 규정 '{doc_clean}'을(를) 찾을 수 없습니다. (보유 예시: {', '.join(sample_docs)})",
-                f'list_available_regulations(org_name="{exact_org}") 로 정확한 규정명을 확인하세요.',
+                f"list_available_regulations(org_name={_q(exact_org)}) 로 정확한 규정명을 확인하세요.",
             )
 
         best_tier = min(t for t, _ in scored_regs)
@@ -3031,7 +3262,7 @@ def svc_get_exact_article(
             return _error_result(
                 "NOT_FOUND",
                 f"'{primary_reg['org_name']} {primary_reg['doc_type']}'에서 '{num_clean}'을(를) 찾을 수 없습니다. (일부 조항 예시: {', '.join(sample_nums)})",
-                f'search_regulations(query="{num_clean}", org_name="{primary_reg["org_name"]}") 로 관련 조항을 검색하세요.',
+                f"search_regulations(query={_q(num_clean)}, org_name={_q(primary_reg['org_name'])}) 로 관련 조항을 검색하세요.",
             )
 
         fnotes_b: dict[tuple[str, str, str], str] = {}
@@ -3166,7 +3397,7 @@ def _svc_compare_provisions_impl(
         return _error_result(
             "INVALID_INPUT",
             f"한 번에 비교할 수 있는 단체 수는 최대 {MAX_COMPARE_ORGS}개입니다 (요청: {len(org_list)}개).",
-            f'compare_provisions(topic="{topic.strip()}", org_list={org_list[:MAX_COMPARE_ORGS]!r}) 처럼 나누어 호출하세요.',
+            f"compare_provisions(topic={_q(topic.strip())}, org_list={org_list[:MAX_COMPARE_ORGS]!r}) 처럼 나누어 호출하세요.",
         )
     for raw_org in org_list:
         org_err = _validate_length(
@@ -3189,7 +3420,7 @@ def _svc_compare_provisions_impl(
     ambiguous_entries: list[tuple[str, list[str]]] = []
     missing_entries: list[str] = []
 
-    with _connect(db_path) as conn:
+    with closing(_connect(db_path)) as conn:
         latest_overrides = _get_dynamic_latest_overrides(conn, db_ver, ref_date)
         search_overrides = latest_overrides if only_latest else None
         for raw_org in org_list:
@@ -3274,7 +3505,7 @@ def _svc_compare_provisions_impl(
             cmp_urls = _collect_source_urls(conn, rows)
             cmp_url_regs: set[int] = set()
             for r in rows:
-                title_part = f"({r['article_title']})" if r["article_title"] else ""
+                title_part = _article_title_part(r)
                 ev_id = _row_evidence_id(r)
                 ev_part = f" [evidence_id: {ev_id}]" if ev_id else ""
                 excerpt, _ = _extract_keyword_snippet(r["content"], snippet_query, COMPARE_EXCERPT_MAX_CHARS)
@@ -3310,12 +3541,12 @@ def _svc_compare_provisions_impl(
             return _error_result(
                 "AMBIGUOUS_ORG",
                 f"단체명이 모호하여 비교할 수 없습니다: {amb_summary}.",
-                f'compare_provisions(topic="{effective_topic}", org_list=["{first_cand}"]) 처럼 정식 명칭으로 다시 호출하세요.',
+                f"compare_provisions(topic={_q(effective_topic)}, org_list=[{_q(first_cand)}]) 처럼 정식 명칭으로 다시 호출하세요.",
             )
         return _error_result(
             "NOT_FOUND",
             f"지정한 단체({', '.join(org_list)}) 모두에서 '{effective_topic}' 관련 조항을 찾지 못했습니다.",
-            f'search_regulations(query="{effective_topic}") 로 전체 단체에서 먼저 검색하세요.',
+            f"search_regulations(query={_q(effective_topic)}) 로 전체 단체에서 먼저 검색하세요.",
         )
 
     if ambiguous_entries or missing_entries:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import concurrent.futures
+import contextlib
 import hashlib
 import io
 import json
@@ -650,7 +651,7 @@ GENERIC_SKIP_LABELS = {
 }
 
 
-_LINKED_REG_TITLE_RE = re.compile(r"[가-힣].*(?:규정|규약|정관|규칙|세칙|지침|내규)\s*(?:\([\d.\s]+\))?$")
+_LINKED_REG_TITLE_RE = re.compile(r"[가-힣].*(?:규정|규약|정관|규칙|세칙|지침|내규)\s*(?:\([\d.\s]+(?:제정|개정)?\))?$")
 
 
 def _linked_regulations(dl_elems: list[tuple[Any, str]], chosen_href: str) -> list[tuple[str, str]]:
@@ -660,7 +661,7 @@ def _linked_regulations(dl_elems: list[tuple[Any, str]], chosen_href: str) -> li
     """
     found: list[tuple[str, str]] = []
     for el, href in dl_elems:
-        text = el.get_text(" ", strip=True).lstrip("●○■□◆◇▶▷•·-* ").strip()
+        text = re.sub(r"^\d+\)\s*", "", el.get_text(" ", strip=True).lstrip("●○■□◆◇▶▷•·-* ")).strip()
         is_document = urlsplit(href).path.lower().endswith((".pdf", ".hwp", ".hwpx"))
         if href != chosen_href and is_document and _LINKED_REG_TITLE_RE.search(text) and len(text) <= 60:
             found.append((text, href))
@@ -3292,7 +3293,8 @@ def download_candidate(
             prev_rec = files_map.get(state_key)
             if prev_rec and prev_rec.get("sha256") == digest and prev_rec.get("saved_filename"):
                 prev_fp = raw_docs_dir / prev_rec["saved_filename"]
-                if prev_fp.exists():
+                # 빈 폴더에서 시작하면 다른 문서가 먼저 같은 이름을 차지할 수 있으므로 내용까지 확인한다
+                if prev_fp.exists() and sha256_bytes(prev_fp.read_bytes()) == digest:
                     return prev_rec, prev_rec["saved_filename"], prev_fp
             # 서로 다른 state_key가 동일 파일명에 다른 바이너리를 쓰려는 경우 충돌 방지:
             # Content-Disposition 원본 파일명(orig_name)이 있으면 별도 규정명으로 저장해 병합·은폐 차단 (R02)
@@ -3316,13 +3318,13 @@ def download_candidate(
                     fp = raw_docs_dir / fn
             return prev_rec, fn, fp
 
-        if state_lock:
-            with state_lock:
-                prev, filename, filepath = _check_and_resolve()
-        else:
+        with state_lock or contextlib.nullcontext():  # 이름을 정하고 쓰기까지 한 번에 해야 병렬 수집에서 서로 덮어쓰지 않는다
             prev, filename, filepath = _check_and_resolve()
+            unchanged = bool(prev and prev.get("sha256") == digest and filepath.exists())
+            if not unchanged:
+                filepath.write_bytes(content)
 
-        if prev and prev.get("sha256") == digest and filepath.exists():
+        if unchanged:
             logger.debug("변경 없음(스킵): %s", filename)
             return CrawlResult(
                 org_name=cand.org_name,
@@ -3336,7 +3338,6 @@ def download_candidate(
             )
 
         status = "updated" if prev else "downloaded"
-        filepath.write_bytes(content)
         rec = {
             "org_name": cand.org_name,
             "title": cand.title,

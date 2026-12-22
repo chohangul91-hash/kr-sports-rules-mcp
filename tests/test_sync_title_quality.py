@@ -62,6 +62,23 @@ def test_colliding_titles_still_use_meaningful_filename(tmp_path):
     assert names[1] == "대한태권도협회_여비규정_00000000.pdf"
 
 
+def test_document_is_not_skipped_when_another_file_took_its_name(tmp_path):
+    """저장 기록 두 개가 같은 파일명을 가리켜도, 빈 폴더에서 다시 받을 때 둘 다 저장되어야 한다."""
+    name = "대한주짓수회_자격검정규정_20201103.pdf"
+    files = {"https://e.kr/a": (PDF + b"A" * 60, ""), "https://e.kr/b": (PDF + b"B" * 60, "")}
+    state = {"files": {u: {"sha256": crawler.sha256_bytes(b), "saved_filename": name} for u, (b, _) in files.items()}}
+    with _client(files) as client:
+        results = [
+            crawler.download_candidate(RegulationCandidate("대한주짓수회", "자격검정규정", u, "r", date_str="20201103"), client, state, tmp_path)
+            for u in files
+        ]
+        again = crawler.download_candidate(
+            RegulationCandidate("대한주짓수회", "자격검정규정", "https://e.kr/b", "r", date_str="20201103"), client, state, tmp_path
+        )
+    assert len({r.filename for r in results}) == 2 and len(list(tmp_path.iterdir())) == 2
+    assert [r.status for r in results] == ["updated", "updated"] and again.status == "skipped"
+
+
 @pytest.mark.parametrize(
     "name, expected",
     [
@@ -101,9 +118,13 @@ def test_state_key_keeps_paging_outside_board_download():
 def test_regulation_links_in_post_body_are_collected():
     html = """<a href="/files/39039">사무처 여비규정230623개정.pdf</a>
       <a href="https://cdn.kr/a.pdf">● 복무규정(20200212) </a><a href="https://cdn.kr/b.hwp">여비규정.hwp</a>
-      <a href="https://cdn.kr/c.pdf">참가 신청 안내</a>"""
+      <a href="https://cdn.kr/c.pdf">참가 신청 안내</a>
+      <a href="https://cdn.kr/d.pdf">200) 주짓수사범 자격검정 관리운영규정(20201103제정)</a>"""
     elems = crawler._extract_download_elements(crawler.BeautifulSoup(html, "html.parser"))
-    assert crawler._linked_regulations(elems, "/files/39039") == [("복무규정(20200212)", "https://cdn.kr/a.pdf")]
+    assert crawler._linked_regulations(elems, "/files/39039") == [
+        ("복무규정(20200212)", "https://cdn.kr/a.pdf"),
+        ("주짓수사범 자격검정 관리운영규정(20201103제정)", "https://cdn.kr/d.pdf"),
+    ]
 
 
 def test_zip_skips_macos_resource_files(tmp_path):

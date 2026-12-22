@@ -773,9 +773,9 @@
       "sport": "축구",
       "group": "시·도종목단체",
       "adapter": "regional_auto",
-      "url": "https://www.gbfa.co.kr/",
+      "url": "https://www.gbfa.co.kr/bbs/board.php?tb=rule",
       "homepage": "https://www.gbfa.co.kr/",
-      "discover_from_homepage": true,
+      "discover_from_homepage": false,
       "priority_keywords": [
         "규약",
         "정관",

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import concurrent.futures
+import contextlib
 import hashlib
 import io
 import json
@@ -20,7 +21,7 @@ import ssl
 import threading
 import unicodedata
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -466,6 +467,7 @@ def _select_prioritized(
     priority_keywords: list[str],
     max_files: int,
 ) -> list[RegulationCandidate]:
+    items = _merge_duplicate_candidates(items)  # 검색 화면에서 되풀이된 같은 첨부가 수집 한도를 채우지 않게 한다
     selected: list[RegulationCandidate] = []
     used_keys: set[str] = set()
 
@@ -647,6 +649,23 @@ GENERIC_SKIP_LABELS = {
     "다운로드", "다운받기", "자세히보기", "바로보기", "download", "보기", "열기", "규정",
     "korean", "english", "한글", "pdf", "hwp", "hwpx", "file", "파일", "첨부파일",
 }
+
+
+_LINKED_REG_TITLE_RE = re.compile(r"[가-힣].*(?:규정|규약|정관|규칙|세칙|지침|내규)\s*(?:\([\d.\s]+(?:제정|개정)?\))?$")
+
+
+def _linked_regulations(dl_elems: list[tuple[Any, str]], chosen_href: str) -> list[tuple[str, str]]:
+    """게시글 본문에 규정명으로 걸린 문서 링크('● 복무규정(20200212)')를 (제목, 주소)로 돌려줍니다.
+
+    같은 규정을 HWP·PDF로 함께 올린 첨부 목록은 파일명이 그대로 보이므로 제외합니다.
+    """
+    found: list[tuple[str, str]] = []
+    for el, href in dl_elems:
+        text = re.sub(r"^\d+\)\s*", "", el.get_text(" ", strip=True).lstrip("●○■□◆◇▶▷•·-* ")).strip()
+        is_document = urlsplit(href).path.lower().endswith((".pdf", ".hwp", ".hwpx"))
+        if href != chosen_href and is_document and _LINKED_REG_TITLE_RE.search(text) and len(text) <= 60:
+            found.append((text, href))
+    return found
 
 
 def _decode_html(resp: httpx.Response) -> str:
@@ -924,6 +943,19 @@ def _extract_board_detail_candidates_from_html(
                     date_str=post_date or extract_date_yyyymmdd(pr_html[:2000]),
                 )
             )
+            for link_title, href in _linked_regulations(dl_elems, chosen_href):
+                link_url = urljoin(str(pr.url), href)
+                if link_url not in seen_dl:
+                    seen_dl.add(link_url)
+                    candidates.append(
+                        RegulationCandidate(
+                            org_name=org_name,
+                            title=link_title,
+                            download_url=link_url,
+                            referer=str(pr.url),
+                            date_str=extract_date_yyyymmdd(link_title),
+                        )
+                    )
         except Exception as exc:
             _record_partial_list_error(source, f"detail {type(exc).__name__} on {post_url}")
             logger.debug("상세 게시글 조회 실패 (%s): %s", post_url, exc)
@@ -3046,16 +3078,22 @@ def _strip_leading_php_warning(data: bytes) -> bytes:
 _VOLATILE_STATE_QUERY_KEYS = frozenset({"phpsessid", "jsessionid", "nonce", "_wpnonce", "kboard-file-download-nonce"})
 
 
+# 그누보드 첨부 주소에 따라붙는 목록·검색 화면 정보. 같은 파일을 여러 번 받지 않도록 키에서 뺀다
+_BOARD_LIST_QUERY_KEYS = frozenset({"sfl", "stx", "sop", "sst", "sod", "spt", "page"})
+
+
 def _normalize_state_key_url(url: str) -> str:
     """일회성 보안 토큰(nonce 등) 쿼리 파라미터를 제거해 crawler_state 중복 키 생성을 방지합니다."""
     parts = urlsplit(url)
     if not parts.query:
         return url
+    is_board_download = parts.path.lower().endswith("/bbs/download.php")
     filtered = [
         (k, v)
         for k, v in parse_qsl(parts.query, keep_blank_values=True)
         if k.lower() not in _VOLATILE_STATE_QUERY_KEYS
         and not k.lower().endswith(("-nonce", "_nonce"))
+        and not (is_board_download and k.lower() in _BOARD_LIST_QUERY_KEYS)
     ]
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment))
 
@@ -3085,6 +3123,35 @@ def _request_limited(
             if k.lower() not in (b"content-encoding", b"content-length", b"transfer-encoding")
         ]
         return httpx.Response(resp.status_code, headers=out_headers, content=bytes(body), request=resp.request)
+
+
+_CODE_LIKE_STEM_RE = re.compile(r"(?=.*[_\-\d])(?:[A-Za-z0-9]{1,6}|\d+)(?:[_\-.](?:[A-Za-z0-9]{1,6}|\d+))*")
+
+
+def _original_stem(orig_name: str) -> str:
+    """원본 파일명에서 규정명으로 쓸 부분만 남깁니다. 'kd_rule_1_e'·'g_2025' 같은 코드형 이름이면 빈 문자열입니다."""
+    stem = unicodedata.normalize("NFC", Path(orig_name).stem)
+    if "+" in stem and " " not in stem:  # 폼 인코딩된 공백: '이사회+운영+규정'
+        stem = re.sub(r"\+(?=[가-힣])|\+(?=(?:19|20)\d{6})|\+$", " ", stem)
+    stem = re.sub(r"^\d+(?:-\d+)?\.\s*[-_]?", "", stem).strip()
+    return "" if _CODE_LIKE_STEM_RE.fullmatch(stem) else stem
+
+
+def _merge_duplicate_candidates(candidates: list[RegulationCandidate]) -> list[RegulationCandidate]:
+    """같은 첨부를 가리키는 후보를 하나로 합칩니다.
+
+    게시판 검색 화면은 검색어가 강조된 지점에서 제목이 잘리므로('수영등급제 지도자 검'), 가장 긴 제목을 남깁니다.
+    """
+    merged: dict[str, RegulationCandidate] = {}
+    for idx, cand in enumerate(candidates):
+        is_board_file = urlsplit(cand.download_url).path.lower().endswith("/bbs/download.php")
+        key = _normalize_state_key_url(cand.download_url) if is_board_file and not cand.post_data else f"#{idx}"
+        kept = merged.get(key)
+        if kept is None:
+            merged[key] = cand
+        elif len(cand.title) > len(kept.title):
+            merged[key] = replace(cand, date_str=cand.date_str or kept.date_str)
+    return list(merged.values())
 
 
 def download_candidate(
@@ -3165,6 +3232,8 @@ def download_candidate(
                         logger.warning("ZIP 내부 파일이 크기 상한을 넘어 건너뜁니다: %s", info.filename)
                         continue
                     member_name = _decode_zip_member_name(info.filename)
+                    if Path(member_name).name.startswith("._") or member_name.startswith("__MACOSX/"):  # macOS 압축 부속 파일
+                        continue
                     member_bytes = zf.read(info)
                     m_ext = detect_extension_from_bytes(member_bytes, member_name)
                     if m_ext not in (".hwp", ".hwpx", ".pdf"):
@@ -3215,8 +3284,7 @@ def download_candidate(
         eff_title = cand.title
         clean_eff = sanitize_token(eff_title)
         if (len(clean_eff) <= 3 or clean_eff in ("규정제", "규정개정", "제개정") or eff_title.strip() in GENERIC_SKIP_LABELS) and orig_name:
-            eff_title = unicodedata.normalize("NFC", Path(orig_name).stem)
-            eff_title = re.sub(r"^\d+(?:-\d+)?\.\s*[-_]?", "", eff_title).strip() or eff_title
+            eff_title = _original_stem(orig_name) or eff_title
         filename = normalize_filename(cand.org_name, eff_title, effective_date, ext)
         filepath = raw_docs_dir / filename
 
@@ -3225,7 +3293,8 @@ def download_candidate(
             prev_rec = files_map.get(state_key)
             if prev_rec and prev_rec.get("sha256") == digest and prev_rec.get("saved_filename"):
                 prev_fp = raw_docs_dir / prev_rec["saved_filename"]
-                if prev_fp.exists():
+                # 빈 폴더에서 시작하면 다른 문서가 먼저 같은 이름을 차지할 수 있으므로 내용까지 확인한다
+                if prev_fp.exists() and sha256_bytes(prev_fp.read_bytes()) == digest:
                     return prev_rec, prev_rec["saved_filename"], prev_fp
             # 서로 다른 state_key가 동일 파일명에 다른 바이너리를 쓰려는 경우 충돌 방지:
             # Content-Disposition 원본 파일명(orig_name)이 있으면 별도 규정명으로 저장해 병합·은폐 차단 (R02)
@@ -3235,9 +3304,8 @@ def download_candidate(
                 existing_digest = sha256_bytes(fp.read_bytes())
                 if existing_digest != digest:
                     if orig_name:
-                        orig_stem = unicodedata.normalize("NFC", Path(orig_name).stem)
-                        orig_stem = re.sub(r"^\d+(?:-\d+)?\.\s*[-_]?", "", orig_stem).strip()
-                        if len(sanitize_token(orig_stem)) >= 2:
+                        orig_stem = _original_stem(orig_name)  # 코드형 이름이면 게시판 제목에 해시를 붙여 저장
+                        if orig_stem and len(sanitize_token(orig_stem)) >= 2:
                             alt_fn = normalize_filename(cand.org_name, orig_stem, effective_date, ext)
                             alt_fp = raw_docs_dir / alt_fn
                             if alt_fn != fn:
@@ -3250,13 +3318,13 @@ def download_candidate(
                     fp = raw_docs_dir / fn
             return prev_rec, fn, fp
 
-        if state_lock:
-            with state_lock:
-                prev, filename, filepath = _check_and_resolve()
-        else:
+        with state_lock or contextlib.nullcontext():  # 이름을 정하고 쓰기까지 한 번에 해야 병렬 수집에서 서로 덮어쓰지 않는다
             prev, filename, filepath = _check_and_resolve()
+            unchanged = bool(prev and prev.get("sha256") == digest and filepath.exists())
+            if not unchanged:
+                filepath.write_bytes(content)
 
-        if prev and prev.get("sha256") == digest and filepath.exists():
+        if unchanged:
             logger.debug("변경 없음(스킵): %s", filename)
             return CrawlResult(
                 org_name=cand.org_name,
@@ -3270,7 +3338,6 @@ def download_candidate(
             )
 
         status = "updated" if prev else "downloaded"
-        filepath.write_bytes(content)
         rec = {
             "org_name": cand.org_name,
             "title": cand.title,
@@ -3391,7 +3458,7 @@ def _crawl_single_source(
                     error=str(partial_err),
                 )
             )
-        for cand in candidates:
+        for cand in _merge_duplicate_candidates(candidates):
             org_results.append(download_candidate(cand, client, state, raw_docs_dir, state_lock=state_lock))
     return org_results
 

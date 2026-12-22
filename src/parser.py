@@ -565,8 +565,11 @@ def _resolve_ocr_cache_path(cache_name: str) -> Path | None:
     """macOS APFS(NFD)와 Linux/Git(NFC) 파일명 차이를 모두 허용해 OCR 캐시 경로를 찾습니다."""
     for form in ("NFC", "NFD"):
         cand = OCR_CACHE_DIR / unicodedata.normalize(form, cache_name)
-        if cand.exists():
-            return cand
+        try:
+            if cand.exists():
+                return cand
+        except OSError:  # Linux는 파일명이 255바이트를 넘으면 조회만 해도 오류를 낸다 (한글 NFD는 글자당 6~9바이트)
+            continue
     return None
 
 

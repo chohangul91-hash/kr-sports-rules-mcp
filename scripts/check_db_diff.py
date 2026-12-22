@@ -178,6 +178,11 @@ def _load_db_snapshot(db_path: Path) -> dict[str, Any]:
     }
 
 
+# 'kd_rule_1_e'·'g_2025'·'이사회+운영+규정'처럼 내려받은 파일명이 규정명으로 들어온 경우
+_FILENAME_TITLE_RE = re.compile(r"^[a-z]{1,10}(?:_[a-z0-9]{1,6}){1,4}$|[가-힣]\+|\+[가-힣]|\.(?:hwpx?|pdf|docx?)$")
+MAX_FILENAME_TITLES = 3  # 낱개는 경고로 두고, 수집 규칙이 깨졌을 때만 배포를 막는다
+
+
 def audit_single_db(db_path: Path) -> dict[str, Any]:
     """단일 DB의 구조적 이상 지표(빈 스텁·중복 최신본·별표 내 순차 조항)를 요약합니다."""
     snap = _load_db_snapshot(db_path)
@@ -202,6 +207,9 @@ def audit_single_db(db_path: Path) -> dict[str, Any]:
         "dup_latest_pairs": [
             {"org_name": org, "doc_a": a, "doc_b": b}
             for org, a, b in sorted(snap["dup_latest_pairs"])
+        ],
+        "filename_titles": [
+            {"org_name": org, "doc_type": dt} for org, dt in sorted(snap["latest_by_doc"]) if _FILENAME_TITLE_RE.search(dt)
         ],
         "annex_with_seq_articles_count": len(annex_with_seq),
         "annex_with_seq_articles_sample": sorted(annex_with_seq, key=lambda x: -x["annex_chars"])[:20],
@@ -445,8 +453,10 @@ def _print_report(result: dict[str, Any], max_items: int) -> None:
         )
         print(
             f"  empty_stubs={s['empty_stub_total']} dup_latest_pairs={s['dup_latest_pair_count']} "
-            f"annex_with_seq_articles={result['annex_with_seq_articles_count']}"
+            f"annex_with_seq_articles={result['annex_with_seq_articles_count']} filename_titles={len(result['filename_titles'])}"
         )
+        for item in result["filename_titles"][:max_items]:
+            print(f"  - [FILENAME_TITLE] {item['org_name']} / {item['doc_type']}")
         for item in result["empty_stubs"][:max_items]:
             print(f"  - [EMPTY_STUB] {item['org_name']} / {item['doc_type']}: {item['count']}건")
         for item in result["dup_latest_pairs"][:max_items]:
@@ -504,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--fail-on-issues",
         action="store_true",
-        help="단일 DB 점검(--db)에서 빈 조항 스텁 또는 중복 [최신] 쌍이 있으면 종료 코드 1 반환",
+        help="단일 DB 점검(--db)에서 빈 조항 스텁, 중복 [최신] 쌍, 파일명이 그대로 규정명이 된 문서(3건 초과)가 있으면 종료 코드 1 반환",
     )
     args = ap.parse_args(argv)
 
@@ -515,7 +525,8 @@ def main(argv: list[str] | None = None) -> int:
             args.json_out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         if args.fail_on_issues:
             s = result["summary"]
-            if s["empty_stub_total"] > 0 or s["dup_latest_pair_count"] > 0:
+            too_many_filename_titles = len(result["filename_titles"]) > MAX_FILENAME_TITLES
+            if s["empty_stub_total"] > 0 or s["dup_latest_pair_count"] > 0 or too_many_filename_titles:
                 return 1
         return 0
 

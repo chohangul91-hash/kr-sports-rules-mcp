@@ -17,7 +17,7 @@ import re
 import sqlite3
 import unicodedata
 import urllib.parse
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -86,12 +86,17 @@ NON_REG_STRONG_KW = (
     "배치지원계획", "확약서", "대회개요", "시간표",
 )
 NON_REG_ALWAYS_KW = ("신구조문대비표", "대조표")
+# 게시글 제목만으로 규정이 아님이 분명한 결산서·모집·신청 안내·연구보고서 (제목이 규정·지침 등으로 끝나면 제외하지 않음)
+RE_NON_REG_POST = re.compile(
+    r"경영공시|결산및.*예산|사업계획서|(?:지원|신청|절차|지원금|사유)안내|개정(?:알림|안내)|인력모집|(?:방안|효과|실태)(?:에관한)?연구"
+)
 NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회", "경기일정", "검색영역열기"})
 RE_BROKEN_TITLE = re.compile(
     r"^(?:PDF|HWPX?|DOCX?|FILE|DOCUMENT|DOWNLOAD|ATTACHMENT|한글\s*File|한글\s*다운|"
     r"파일|첨부|첨부파일|다운로드|문서|해당문서|원문|본문|자료|게시물|미상규정)(?:\s*\d+)?$"
     r"|^(?:.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$"
     r"|^(?:인사총무팀|각종위원회|사무처|위원회|현행규정|규정|복지|상벌)$"  # 게시판 메뉴·부서명이 제목으로 들어온 경우
+    r"|^(?:협회규정)?사무처관련규정$"  # 복무·여비규정 등을 묶어 올린 게시글 제목
     r"|^이사회\s*제정.*개정$"
     r"|.*강습회.*공고\.*$"  # 강습회 공고 글에 규칙 전문이 첨부된 경우 (조문이 없으면 앞 단계에서 이미 제외됨)
     r"|^\d{4}년\s*\d{1,2}월\s*\d{1,2}일$"
@@ -99,7 +104,8 @@ RE_BROKEN_TITLE = re.compile(
     r"|^(?:\d+(?:-\d+)?\.)?\s*\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}\.?\s*"
     r"(?:문체부|대한체육회|체육회|시체육회|도체육회|이사회|총회)?\s*"
     r"(?:승인|개정|제정|시행|공포|전문|현행)$"
-    r"|^[a-z]{1,10}[_\-]?(?:rule|doc|reg|file|board|bbs)[_\-]?\d+$",
+    r"|^[a-z]{1,10}[_\-]?(?:rule|doc|reg|file|board|bbs)[_\-]?\d+(?:[_\-][a-z0-9]{1,2})?$"  # 'kd_rule_1_e'
+    r"|^[a-z]{1,2}_\d{4}$",  # 'g_2025'
     re.IGNORECASE,
 )
 RE_TRUNCATED_PARTICLE_TITLE = re.compile(r"(?:의|및|와|과|에|을|를|(?:에관한|관한)규)$")
@@ -303,9 +309,14 @@ def is_non_regulation_doc(
     article_count: int,
     orig_filename: str = "",
     chunks: list[dict[str, Any]] | None = None,
+    post_title: str = "",
 ) -> bool:
     """경영공시·예산·감사보고서·공고·안내·신청서·설명자료·신구조문대비표 등 비규정 문서를 판별합니다."""
     dt = RE_TRAILING_EXT.sub("", doc_type.strip())
+    # 안내 글에 규정 전문이 첨부된 경우가 있으므로, 첨부 파일명까지 규정이 아닐 때만 제외
+    if not RE_TITLE_SUFFIX.search(dt) and not RE_TITLE_SUFFIX.search(_clean_reg_title_candidate(orig_filename, "")):
+        if any(RE_NON_REG_POST.search(re.sub(r"\s+", "", t)) for t in (dt, unicodedata.normalize("NFC", post_title))):
+            return True
     if dt in NON_REG_EXACT:
         return True
     if any(kw in dt for kw in NON_REG_ALWAYS_KW) or any(kw in dt for kw in NON_REG_UNCONDITIONAL_KW):
@@ -647,6 +658,67 @@ def _strip_org_prefix_safely(compact: str, org_name: str) -> str:
         if org_name.endswith(tail) and rest.startswith(("장배", "장기", "관", "원")):
             return tail + rest
     return rest
+
+
+def _org_name_variants(org_name: str) -> list[str]:
+    """단체명과 시·도 약칭('경상남도장애인체육회' → '경남장애인체육회')을 긴 순서로 돌려줍니다."""
+    names = {org_name}
+    m = re.match(r"^(.+?)(?:특별자치시|특별자치도|특별시|광역시|도)(.+)$", org_name)
+    if m:
+        for prefix, aliases in _REGION_PREFIXES:
+            if m.group(1) == prefix:
+                names.update(alias + m.group(2) for alias in aliases)
+    return sorted(names, key=len, reverse=True)
+
+
+def _strip_own_org_prefix(title: str, org_name: str) -> str:
+    """'대한사이클연맹정관'처럼 자기 단체명이 앞에 붙은 규정명에서 단체명을 뗍니다. 판본이 서로 다른 규정으로 갈라지지 않게 합니다."""
+    if title.endswith("정관") and 2 <= len(title) - 2 and org_name in (f"대한{title[:-2]}{t}" for t in ("연맹", "협회", "회")):
+        return "정관"  # '역도정관'
+    for name in _org_name_variants(org_name):
+        if name and title.startswith(name):
+            rest = _strip_org_prefix_safely(title, name).strip("_ ")
+            if rest.startswith(("협회", "연맹")):  # '…협회 원로복지…'인지 '…협회원 …'인지 알 수 없으면 그대로 둔다
+                return title
+            if RE_TITLE_SUFFIX.search(rest) and (len(rest) >= 4 or rest in ("정관", "규약")):  # '규정'만 남으면 뜻을 잃는다
+                return rest
+    return title
+
+
+def _complete_truncated_title(
+    org_name: str,
+    doc_type: str,
+    chunks: list[dict[str, Any]],
+    orig_filename: str,
+    sibling_keys: Collection[str] = (),
+) -> str:
+    """'부산광역시체육회실업팀설치및운'처럼 뒤가 잘린 제목을 본문 첫머리나 원본 파일명의 온전한 규정명으로 바꿉니다.
+
+    같은 단체에 '제목+규정'인 문서(sibling_keys)가 있으면 그 규정의 다른 판본이므로 그대로 두어 판본 통합에 맡깁니다.
+    """
+    if RE_TITLE_SUFFIX.search(doc_type) or doc_type.endswith(("규정집", "규칙집", "규칙서")) or not re.search(r"[가-힣]", doc_type):
+        return doc_type
+    key = _subject_key(doc_type)
+    if any(key + kind in sibling_keys for kind in ("규정", "규칙", "규약", "지침", "세칙", "내규")):  # 'K3.K4리그' ↔ 'K3K4리그규정'
+        return doc_type
+    for name in _org_name_variants(org_name):
+        if name and key.startswith(name) and len(key) > len(name):
+            key = key[len(name):]
+            break
+    stem = key[:-1] if len(key) >= 5 else key  # 바이트 단위로 잘리면 마지막 글자가 깨져 있다
+    if len(stem) < 3:
+        return doc_type
+    options: list[str] = []
+    if chunks and chunks[0].get("chunk_type") == "preamble":
+        lines = [ln.strip() for ln in str(chunks[0].get("content", "")).splitlines() if ln.strip()][:4]
+        options += lines + ["".join(lines[i:i + 2]) for i in range(len(lines) - 1)]
+    options.append(re.sub(rf"({_TITLE_KIND})\s*(?:제정|개정)?\s*\(?\d.*$", r"\1", orig_filename))  # '…시행세칙26.06.15..pdf'
+    for raw in options:
+        cand = _strip_own_org_prefix(_clean_reg_title_candidate(raw, org_name), org_name)
+        cand_key = _subject_key(cand)
+        if RE_TITLE_SUFFIX.search(cand) and len(cand) <= 45 and cand_key.startswith(stem) and cand_key.count(stem) == 1:
+            return cand
+    return doc_type
 
 
 def _clean_reg_title_candidate(raw: str, org_name: str) -> str:
@@ -1849,15 +1921,40 @@ def _with_fallback_notice(existing_warning: str, checked_date: str) -> str:
     return f"{base} / {notice}"
 
 
+def _fallback_chunks(fb: sqlite3.Connection, reg_id: int) -> list[dict[str, Any]]:
+    return [
+        dict(r)
+        for r in fb.execute(
+            "SELECT chunk_type, article_num, content FROM articles WHERE regulation_id = ? ORDER BY id ASC", [reg_id]
+        )
+    ]
+
+
+def _body_fingerprint(contents: Iterable[str]) -> str:
+    """파일명·제목이 달라도 같은 본문인지 알아보는 지문입니다. 본문이 없으면 빈 문자열입니다."""
+    body = re.sub(r"\s+", "", "".join(contents))
+    return hashlib.sha256(body.encode("utf-8")).hexdigest() if body else ""
+
+
+def _normalize_fallback_title(org_name: str, doc_type: str, chunks: list[dict[str, Any]]) -> str:
+    """기존 DB의 제목에도 새로 적재하는 문서와 같은 정리를 적용해, 옛 제목이 별도 규정으로 되살아나지 않게 합니다."""
+    title = re.sub(r"(?<=[가-힣])\+(?=[가-힣]|$)", "", doc_type)  # '이사회+운영+규정'
+    title = recover_doc_title(org_name, title, chunks)
+    return _strip_own_org_prefix(_complete_truncated_title(org_name, title, chunks, ""), org_name)
+
+
 def _copy_fallback_regulation(
     conn: sqlite3.Connection,
     fb: sqlite3.Connection,
     reg: sqlite3.Row,
     checked_date: str | None = None,
+    doc_type: str | None = None,
 ) -> bool:
     """기존 DB의 규정 1건과 조항을 신규 DB로 복사합니다. 같은 원본 파일이 이미 있으면 건너뜁니다."""
     reg_data = {k: reg[k] for k in reg.keys() if k != "id"}
     reg_data["is_latest"] = 0
+    if doc_type:
+        reg_data["doc_type"] = doc_type
     warn_val = str(reg_data.get("legacy_warning") or "")
     if checked_date:
         warn_val = _with_fallback_notice(warn_val, checked_date)
@@ -1872,7 +1969,13 @@ def _copy_fallback_regulation(
     new_reg_id = cur.lastrowid
     for art in fb.execute("SELECT * FROM articles WHERE regulation_id = ? ORDER BY id ASC", [reg["id"]]):
         art_data = {k: art[k] for k in art.keys() if k != "id"}
-        art_data.update(regulation_id=new_reg_id, is_latest=0, evidence_id="", legacy_warning=warn_val)
+        art_data.update(
+            regulation_id=new_reg_id,
+            doc_type=reg_data["doc_type"],
+            is_latest=0,
+            evidence_id="",
+            legacy_warning=warn_val,
+        )
         art_cols = list(art_data)
         conn.execute(
             f"INSERT INTO articles ({', '.join(art_cols)}) VALUES ({', '.join('?' * len(art_cols))})",
@@ -1905,7 +2008,11 @@ def _merge_missing_orgs_from_fallback(
             org = reg["org_name"]
             if org in current_orgs:
                 continue
-            if _copy_fallback_regulation(conn, fb, reg, checked_date=checked_date) and org not in preserved_orgs:
+            chunks = _fallback_chunks(fb, reg["id"])
+            title = _normalize_fallback_title(org, reg["doc_type"], chunks)
+            if is_non_regulation_doc(title, reg["article_count"], chunks=chunks):
+                continue
+            if _copy_fallback_regulation(conn, fb, reg, checked_date, title) and org not in preserved_orgs:
                 preserved_orgs.append(org)
     finally:
         fb.close()
@@ -1944,6 +2051,22 @@ def _merge_failed_regulations_from_fallback(
         (r[0], r[1]) for r in conn.execute("SELECT DISTINCT org_name, doc_type FROM regulations").fetchall()
     }
     checked_date = _fallback_checked_date(fallback_db_path)
+    bodies: dict[str, set[str]] = {}  # 단체별로 새 DB에 이미 있는 본문
+
+    def _has_same_body(org: str, chunks: list[dict[str, Any]]) -> bool:
+        if org not in bodies:
+            contents: dict[int, list[str]] = {}
+            for reg_id, content in conn.execute(
+                """
+                SELECT a.regulation_id, a.content FROM articles a JOIN regulations r ON r.id = a.regulation_id
+                WHERE r.org_name = ? ORDER BY a.id ASC
+                """,
+                [org],
+            ):
+                contents.setdefault(reg_id, []).append(content)
+            bodies[org] = {_body_fingerprint(c) for c in contents.values()}
+        return _body_fingerprint(c["content"] for c in chunks) in bodies[org]
+
     fb = _open_fallback(fallback_db_path)
     preserved: list[str] = []
     try:
@@ -1960,9 +2083,17 @@ def _merge_failed_regulations_from_fallback(
             in_failed_org = reg["org_name"] in target_orgs and doc_key not in existing_docs
             if source_file not in target_files and doc_key not in target_docs and not in_failed_org:
                 continue
+            chunks = _fallback_chunks(fb, reg["id"])
+            title = _normalize_fallback_title(reg["org_name"], reg["doc_type"], chunks)
+            if is_non_regulation_doc(title, reg["article_count"], chunks=chunks):
+                continue
+            if source_file not in empty_ids and _has_same_body(reg["org_name"], chunks):
+                continue  # 파일명이나 제목만 바뀐 같은 문서
+            if source_file not in target_files and doc_key not in target_docs and (reg["org_name"], title) in existing_docs:
+                continue  # 목록 일부 실패로 살피는 문서인데 정리한 제목의 규정이 이미 수집됨
             if source_file in empty_ids:
                 conn.execute("DELETE FROM regulations WHERE id = ?", [empty_ids[source_file]])
-            if _copy_fallback_regulation(conn, fb, reg, checked_date=checked_date):
+            if _copy_fallback_regulation(conn, fb, reg, checked_date, title):
                 preserved.append(source_file)
     finally:
         fb.close()
@@ -2144,6 +2275,7 @@ def build_database(
 
         # 1차 로드: 중앙단체 정규화 전문 해시를 먼저 수집해 시·도 단체의 중앙 규정 원문 복제본을 정밀 차단
         loaded_docs: list[dict[str, Any]] = []
+        org_title_keys: dict[str, set[str]] = {}
         empty_source_files: list[str] = []
         central_full_hashes: set[str] = set()
         for jf in json_files:
@@ -2153,8 +2285,11 @@ def build_database(
             article_count = int(data.get("article_count", 0))
             raw_doc_type = data["doc_type"]
             chunks = data.get("chunks", [])
-            orig_fn = state_meta.get(data.get("source_file", ""), {}).get("original_filename", "")
-            if is_non_regulation_doc(raw_doc_type, article_count, orig_filename=orig_fn, chunks=chunks):
+            rec_meta = state_meta.get(data.get("source_file", ""), {})
+            orig_fn = rec_meta.get("original_filename", "")
+            if is_non_regulation_doc(
+                raw_doc_type, article_count, orig_filename=orig_fn, chunks=chunks, post_title=rec_meta.get("title", "")
+            ):
                 skipped_non_reg += 1
                 continue
 
@@ -2173,6 +2308,7 @@ def build_database(
             if full_hash and not any(org_name.startswith(p) for p, _ in _REGION_PREFIXES):
                 central_full_hashes.add(full_hash)
 
+            org_title_keys.setdefault(org_name, set()).add(_subject_key(raw_doc_type))
             # 본문은 2차 적재 때 파일에서 다시 읽어, 수천 건의 본문을 한꺼번에 메모리에 올리지 않습니다.
             loaded_docs.append({
                 "path": jf,
@@ -2225,7 +2361,16 @@ def build_database(
                     doc_type = state_title
             if is_repealed_regulation(doc_type):
                 is_repealed = True
-            doc_type = _fix_language_label(normalize_doc_type(org_name, doc_type, article_count), chunks)
+            src_meta = state_meta.get(data["source_file"], {})
+            if RE_BROKEN_TITLE.match(doc_type):  # 본문에 제목이 없는 PDF는 게시글 제목을 사용
+                board_title = _clean_reg_title_candidate(src_meta.get("title", ""), org_name)
+                if RE_TITLE_SUFFIX.search(board_title):
+                    doc_type = board_title
+            doc_type = normalize_doc_type(org_name, doc_type, article_count)  # '_현행' 등을 먼저 떼야 잘린 제목인지 알 수 있다
+            doc_type = _complete_truncated_title(
+                org_name, doc_type, chunks, src_meta.get("original_filename", ""), org_title_keys.get(org_name, ())
+            )
+            doc_type = _fix_language_label(_strip_own_org_prefix(doc_type, org_name), chunks)
             doc_type, effective_date = _normalize_edition_doc_type(doc_type, effective_date)
             if doc_type != raw_doc_type:
                 recovered_titles += 1
@@ -2343,13 +2488,14 @@ def build_database(
         for (_, _), group in by_org_hash.items():
             if len(group) <= 1:
                 continue
-            def _rank_canonical(entry: tuple[int, str, str]) -> tuple[int, int, int, int, int]:
+            def _rank_canonical(entry: tuple[int, str, str]) -> tuple[int, int, int, int, int, int]:
                 rid, dt, eff = entry
                 pre = reg_preambles.get(rid, "")
                 title_in_pre = 0 if (dt and dt in pre) else 1
                 has_digits = 1 if re.search(r"\d", dt) else 0
                 eff_num = -int(eff) if eff.isdigit() else 0
-                return (title_in_pre, has_digits, len(dt), eff_num, rid)
+                cut_title = 0 if RE_TITLE_SUFFIX.search(dt) else 1  # 잘린 제목보다 온전한 규정명을 남긴다
+                return (cut_title, title_in_pre, has_digits, len(dt), eff_num, rid)
             ranked = sorted(group, key=_rank_canonical)
             for rid, _, _ in ranked[1:]:
                 dup_delete_ids[rid] = ranked[0][0]

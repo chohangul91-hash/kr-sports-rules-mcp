@@ -331,6 +331,9 @@
       "adapter": "regional_auto",
       "url": "https://www.kgdagolf.or.kr/bbs/board.php?bo_table=rule",
       "homepage": "https://www.kgdagolf.or.kr/",
+      "extra_urls": [
+        "https://www.kgdagolf.or.kr/bbs/board.php?bo_table=competition&sfl=wr_subject&stx=%EC%84%A0%EB%B0%9C+%EA%B7%9C%EC%A0%95"
+      ],
       "discover_from_homepage": false,
       "priority_keywords": [
         "규약",

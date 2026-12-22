@@ -357,7 +357,7 @@ def _save_kpc_doc(
             prev = files_map.get(state_key)
             if prev and prev.get("sha256") == digest and prev.get("saved_filename"):
                 prev_fp = raw_docs_dir / prev["saved_filename"]
-                if prev_fp.exists():
+                if prev_fp.exists() and sha256_bytes(prev_fp.read_bytes()) == digest:  # 다른 문서가 같은 이름을 쓸 수 있다
                     return {
                         "org_name": job.org_name,
                         "title": job.title,

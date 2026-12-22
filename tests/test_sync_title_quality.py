@@ -6,6 +6,7 @@ import io
 import json
 import sqlite3
 import sys
+import threading
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
@@ -16,7 +17,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts import check_db_diff
-from src import crawler, parser
+from src import crawler, kpc_crawler, parser
 from src.crawler import RegulationCandidate
 from src.db_builder import (
     _complete_truncated_title,
@@ -296,3 +297,13 @@ def test_restore_does_not_bring_back_renamed_documents(tmp_path):
         (org, "이사회운영규정", f"{org}_이사회운영규정_20261222.hwp"),  # 새로 받은 문서만
         (org, "인사규정", f"{org}_인사규정_20250101.hwp"),  # 이번에 못 받은 규정은 보존
     ]
+
+
+def test_kpc_document_is_not_skipped_when_another_file_took_its_name(tmp_path, monkeypatch):
+    bodies = {"https://k.kr/1": PDF + b"A" * 60, "https://k.kr/2": PDF + b"B" * 60}
+    monkeypatch.setattr(kpc_crawler, "_fetch_law_portal_doc", lambda job, _client: (bodies[job.portal_url], "20250101", ".pdf"))
+    name = "대한장애인체육회_정관_20250101.pdf"
+    state = {"files": {u: {"sha256": crawler.sha256_bytes(b), "saved_filename": name} for u, b in bodies.items()}}
+    jobs = [kpc_crawler.KpcRuleJob(org_name="대한장애인체육회", title="정관", portal_url=u, hint_date=None) for u in bodies]
+    saved = [kpc_crawler._save_kpc_doc(j, state, threading.Lock(), tmp_path)["file"] for j in jobs]
+    assert len(set(saved)) == 2 and len(list(tmp_path.iterdir())) == 2

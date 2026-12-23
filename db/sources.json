@@ -732,6 +732,7 @@
         "정관",
         "규정"
       ],
+      "skip_site_search": true,
       "max_files": 200,
       "enabled": true
     },

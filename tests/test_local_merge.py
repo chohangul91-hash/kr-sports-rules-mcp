@@ -115,10 +115,22 @@ def test_reread_replaces_only_the_given_document(tmp_path, monkeypatch):
     assert len(body) == 4 and "다시 읽은" in body[f"{A}정관"] and body[f"{A}등록규정"] == "씨름 등록규정 본문"
     assert not any(_warnings(merged).values())
 
+    conn.execute("UPDATE regulations SET is_latest = 0 WHERE source_file = ?", [pdf.name])
     conn.execute("UPDATE articles SET content = '몰래 바뀜' WHERE content = '씨름 등록규정 본문'")
     conn.commit()
     conn.close()
-    assert any("등록규정" in p for p in lm.compare_reread(base, merged, files)[0])
+    problems = lm.compare_reread(base, merged, files)[0]
+    assert any("등록규정" in p for p in problems) and any("현행이 바뀜" in p for p in problems)
+
+
+def test_reread_keeps_the_deployed_title(tmp_path, monkeypatch):
+    """'(국제_영문판)' 같은 규정명은 다른 문서와 견줘 붙으므로, 한 건만 다시 읽어도 배포본 이름을 유지한다."""
+    work, pdf = _reread_setup(tmp_path, monkeypatch, "다시 읽은 본문")
+    with sqlite3.connect(work / "base" / "sports_rules.db") as conn:
+        conn.execute("UPDATE regulations SET doc_type = '정관(국제_영문판)' WHERE source_file = ?", [pdf.name])
+        conn.execute("UPDATE articles SET doc_type = '정관(국제_영문판)' WHERE org_name = ? AND doc_type = '정관'", [A])
+    merged, files, _ = lm.merge_reread([pdf], work)
+    assert lm.compare_reread(work / "base" / "sports_rules.db", merged, files)[0] == []
 
 
 def test_reread_refuses_a_different_original_and_unreadable_text(tmp_path, monkeypatch):

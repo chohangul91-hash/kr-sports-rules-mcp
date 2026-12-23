@@ -32,30 +32,31 @@ DEFAULT_HEADERS = {
 }
 
 
-def _load_state() -> dict[str, Any]:
-    if STATE_PATH.exists():
+def _load_state(state_path: Path) -> dict[str, Any]:
+    if state_path.exists():
         try:
-            return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            return json.loads(state_path.read_text(encoding="utf-8"))
         except Exception:
             pass
     return {"files": {}}
 
 
-def _save_state(state: dict[str, Any]) -> None:
-    STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = STATE_PATH.with_name(f"{STATE_PATH.name}.tmp")
+def _save_state(state: dict[str, Any], state_path: Path) -> None:
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = state_path.with_name(f"{state_path.name}.tmp")
     tmp_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp_path, STATE_PATH)
+    os.replace(tmp_path, state_path)
 
 
 def crawl_international_rules(
     sources_path: Path = INTL_SOURCES_PATH,
     raw_docs_dir: Path = RAW_DOCS_DIR,
+    state_path: Path = STATE_PATH,
 ) -> list[dict[str, Any]]:
     """db/intl_sources.json의 모든 국제연맹 공식 경기규칙 PDF를 다운로드합니다."""
     sources = json.loads(sources_path.read_text(encoding="utf-8"))
     raw_docs_dir.mkdir(parents=True, exist_ok=True)
-    state = _load_state()
+    state = _load_state(state_path)
     files_state = state.setdefault("files", {})
     results: list[dict[str, Any]] = []
 
@@ -96,7 +97,7 @@ def crawl_international_rules(
                 logger.error("다운로드 실패 (%s): %s", filename, exc)
                 results.append({"file": filename, "status": "failed", "error": str(exc)})
 
-    _save_state(state)
+    _save_state(state, state_path)
     return results
 
 

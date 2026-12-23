@@ -46,6 +46,24 @@ chmod +x deploy/run_local_server.sh
 
 매주 월요일 06:00 KST 자동 동기화는 `.github/workflows/sync_regulations.yml`에 구성되어 있습니다.
 
+### 자동 동기화가 접속하지 못하는 단체 (로컬 수집)
+
+약 70개 단체는 GitHub 실행기의 접속을 막거나 빈 목록을 보냅니다. 자동 동기화는 이 단체들의 기존 내용을 `이전 자료` 안내와 함께 유지할 뿐, 새 개정은 받지 못합니다. 접속이 되는 컴퓨터에서 아래 명령을 실행하면 해당 단체만 새로 수집해 배포 DB에 합칩니다.
+
+```bash
+.venv/bin/python scripts/local_merge.py            # 수집 → 변환 → 합치기 → 검사 (배포 DB는 그대로)
+.venv/bin/python scripts/local_merge.py --publish  # 검사를 통과한 결과를 db-latest에 업로드
+```
+
+- **준비**: 로그인된 GitHub CLI(`gh`)와 HWP 변환기 `kordoc`(자동 동기화와 같은 4.25.106)이 필요합니다. `kordoc`은 `~/.local/kordoc-engine`에 설치하면 자동으로 찾습니다.
+- **대상**: 배포 DB에서 `이전 자료` 안내가 붙은 단체와 `db/crawler_state.json`에 수집 실패로 남은 단체를 자동으로 고릅니다. `--orgs 단체명,단체명`으로 직접 지정할 수도 있습니다.
+- **이어서 하기**: 중간에 멈추면 같은 명령을 다시 실행합니다. 하루 안에 받은 원본과 이미 변환한 문서는 다시 씁니다.
+- **과열 방지**: 변환은 저전력으로 한 개씩 하고, macOS에서 과열 기록이 새로 생기면 멈춥니다. 문서 1,800여 개를 처음 변환할 때는 1시간 넘게 걸릴 수 있고, 다음부터는 바뀐 문서만 변환합니다.
+- **검사**: 현행 규정이 사라졌거나, 수집하지 않은 단체의 내용이 바뀌었거나, 테스트가 실패하면 업로드할 수 없습니다. 실제로 폐지된 규정은 `--allow 규정명`으로 허용합니다. `새 문서(조문 없음)`로 표시된 항목은 공지 글이 섞인 것일 수 있으니 업로드 전에 확인하세요.
+- **업로드 후**: 이전 DB는 `sports_rules.previous.db.gz`로 백업됩니다. 함께 고쳐진 `db/crawler_state.json`과 `README.md`를 커밋해 `main`에 병합해야 운영 서버가 새 DB로 바뀝니다.
+
+README 수치만 맞출 때는 `.venv/bin/python scripts/readme_sync.py <DB 경로> --write`를 씁니다. 작업 파일은 `.local_merge/`에 있으며 지워도 됩니다.
+
 ## 5. DB 무결성 검증 및 롤백 절차
 
 - `_ensure_db_ready()`는 `.gz` 압축 해제 전 `.sha256` 체크섬 검증을 기본 필수(`SPORTS_RULES_DB_REQUIRE_SHA256=true` 기본값, 로컬 우회 시에만 `false` 허용)로 수행하고, 임시 파일에 대해 `PRAGMA quick_check`, 필수 테이블/컬럼(`regulations`, `articles`, `articles_fts`), FTS5 조회, 최소 규정 수(`SPORTS_RULES_MIN_REGS`, 기본 1)를 검증한 뒤 원자적으로 교체합니다.

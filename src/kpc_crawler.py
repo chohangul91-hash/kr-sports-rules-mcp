@@ -411,14 +411,18 @@ def crawl_kpc_rules(
     raw_docs_dir: Path = RAW_DOCS_DIR,
     state_path: Path = STATE_PATH,
     max_workers: int = 8,
+    only_orgs: set[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """대한장애인체육회 본회 및 산하 가맹단체 규정을 병렬 수집합니다."""
+    """대한장애인체육회 본회 및 산하 가맹단체 규정을 병렬 수집합니다. only_orgs를 주면 그 단체만 받습니다."""
     raw_docs_dir.mkdir(parents=True, exist_ok=True)
     state = load_state(state_path)
     state_lock = threading.Lock()
 
     with httpx.Client(headers=DEFAULT_HEADERS, follow_redirects=True, timeout=25.0, verify=True) as client:
         jobs, list_failures = _collect_kpc_jobs_with_failures(client)
+    if only_orgs is not None:
+        jobs = [j for j in jobs if j.org_name in only_orgs]
+        list_failures = [f for f in list_failures if f["org_name"] in only_orgs or f["org_name"] == "__KPC_ALL_MEMBERS__"]
 
     logger.info("KPC 전체 수집 대상: %d건 (목록 장애 %d건)", len(jobs), len(list_failures))
     results: list[dict[str, Any]] = list(list_failures)

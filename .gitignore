@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 raw_docs/
 parsed_json/
+.local_merge/
 db/converted_hwpx/
 db/sports_rules.db
 db/sports_rules.db.gz

@@ -1,0 +1,1134 @@
+RULES OF PLAY
+(EFFECTIVE 2026-10-21)
+CONTENTS
+General Section ............................................................................................................................................. 5
+1. General Rules ....................................................................................................................................... 5
+1.1 Athlete’s Responsibility ................................................................................................................ 5
+1.2 Lagging to Determine First Break ................................................................................................ 5
+1.3 Subsequent Breaks ...................................................................................................................... 6
+1.4 Athlete’s Use of Equipment ......................................................................................................... 6
+1.5 Spotting Balls ............................................................................................................................... 6
+1.6 Cue-Ball in Hand .......................................................................................................................... 6
+1.7 Standard Call Shot ....................................................................................................................... 7
+1.8 Balls Settling ................................................................................................................................. 7
+1.9 Restoring a Position ..................................................................................................................... 7
+1.10 Outside Interference .................................................................................................................... 8
+1.11 Prompting Calls and Protesting Rulings ....................................................................................... 8
+1.12 Concession ................................................................................................................................... 8
+1.13 Stalemate ..................................................................................................................................... 8
+1.14 Parasports .................................................................................................................................... 8
+2. Definitions ............................................................................................................................................ 9
+2.1 Parts of the Table ......................................................................................................................... 9
+2.2 Ball Pocketed ............................................................................................................................. 10
+2.3 Break .......................................................................................................................................... 11
+2.4 Cue-Ball ...................................................................................................................................... 11
+2.5 Discipline.................................................................................................................................... 11
+2.6 Driven off the Table ................................................................................................................... 11
+2.7 Driven to a Rail........................................................................................................................... 11
+2.8 Inning ......................................................................................................................................... 11
+2.9 Jump Shot .................................................................................................................................. 12
+2.10 Match ......................................................................................................................................... 12
+2.11 Miscue ....................................................................................................................................... 12
+2.12 Object-Balls ................................................................................................................................ 12
+2.13 Position of Balls ......................................................................................................................... 12
+2.14 Rack ........................................................................................................................................... 12
+2.15 Restoring a Position ................................................................................................................... 13
+RULES OF PLAY Effective 2026-10-21 Page 1 of 45
+© World Pool-Billiards Association 2026
+2.16 Safety Shot ................................................................................................................................. 13
+2.17 Scratch ....................................................................................................................................... 13
+2.18 Set .............................................................................................................................................. 13
+2.19 Shot ............................................................................................................................................ 13
+2.20 Spotting Balls ............................................................................................................................. 13
+3. Fouls ................................................................................................................................................... 14
+3.1 Cue-Ball Scratch or off the Table ................................................................................................ 14
+3.2 Wrong Ball First .......................................................................................................................... 14
+3.3 No Rail After Contact ................................................................................................................. 14
+3.4 No Foot on Floor ........................................................................................................................ 14
+3.5 Ball Driven off the Table ............................................................................................................. 14
+3.6 Touched Ball ............................................................................................................................... 14
+3.7 Double Hit / Frozen Balls ........................................................................................................... 15
+3.8 Push Shot ................................................................................................................................... 15
+3.9 Balls Still Moving ........................................................................................................................ 15
+3.10 Bad Cue-Ball Placement ............................................................................................................. 15
+3.11 Bad Play from Above the Head String ....................................................................................... 15
+3.12 Playing out of Turn ..................................................................................................................... 16
+3.13 Three Consecutive Fouls ............................................................................................................ 16
+3.14 Slow Play .................................................................................................................................... 16
+3.15 Ball Rack Template Foul ............................................................................................................. 16
+3.16 Unsportsmanlike Conduct ......................................................................................................... 16
+Official Disciplines ....................................................................................................................................... 18
+4. 8-Ball ................................................................................................................................................... 18
+4.1 Determining First Break ............................................................................................................. 18
+4.2 8-Ball Rack ................................................................................................................................. 18
+4.3 Break Shot .................................................................................................................................. 18
+4.4 Open Table / Choosing Groups .................................................................................................. 19
+4.5 Continuing Play .......................................................................................................................... 19
+4.6 Shots Required to Be Called ...................................................................................................... 19
+4.7 Spotting Balls ............................................................................................................................. 20
+4.8 Losing the Rack .......................................................................................................................... 20
+4.9 Standard Fouls ........................................................................................................................... 20
+4.10 Serious Fouls .............................................................................................................................. 20
+4.11 Stalemate ................................................................................................................................... 21
+5. 9-Ball ................................................................................................................................................... 22
+5.1 Determining the Break .............................................................................................................. 22
+5.2 9-Ball Rack ................................................................................................................................. 22
+5.3 Legal Break Shot ........................................................................................................................ 22
+5.4 Second Shot of the Rack – Push Out ......................................................................................... 23
+RULES OF PLAY Effective 2026-10-21 Page 2 of 45
+© World Pool-Billiards Association 2026
+5.5 Continuing Play .......................................................................................................................... 23
+5.6 Spotting Balls ............................................................................................................................. 23
+5.7 Standard Fouls ........................................................................................................................... 23
+5.8 Serious Fouls .............................................................................................................................. 24
+5.9 Stalemate ................................................................................................................................... 24
+6. 10-Ball ................................................................................................................................................. 25
+6.1 Determining the Break .............................................................................................................. 25
+6.2 10-Ball Rack ............................................................................................................................... 25
+6.3 Legal Break Shot ........................................................................................................................ 25
+6.4 Second Shot of the Rack – Push Out ......................................................................................... 26
+6.5 Call Shots and Pocketing Balls ................................................................................................... 26
+6.6 Wrongfully Pocketed Balls ......................................................................................................... 26
+6.7 Continuing Play .......................................................................................................................... 26
+6.8 Spotting Balls ............................................................................................................................. 26
+6.9 Standard Fouls ........................................................................................................................... 26
+6.10 Serious Fouls .............................................................................................................................. 27
+6.11 Stalemate ................................................................................................................................... 27
+7. 14.1 Continuous Pool ......................................................................................................................... 28
+7.1 Lagging for the Break ................................................................................................................. 28
+7.2 The Rack ..................................................................................................................................... 28
+7.3 Opening Break Shot ................................................................................................................... 28
+7.4 Continuing Play and Winning the Match ................................................................................... 28
+7.5 Shots Required to Be Called ...................................................................................................... 28
+7.6 Spotting Balls ............................................................................................................................. 29
+7.7 Scoring ....................................................................................................................................... 29
+7.8 Special Racking Situations ......................................................................................................... 29
+7.9 Standard Fouls ........................................................................................................................... 30
+7.10 Breaking Foul ............................................................................................................................. 30
+7.11 Serious Fouls .............................................................................................................................. 31
+7.12 Stalemate ................................................................................................................................... 31
+8. Blackball ............................................................................................................................................. 32
+8.1 Definitions .................................................................................................................................. 32
+8.2 Equipment ................................................................................................................................. 32
+8.3 Determining First Break ............................................................................................................. 32
+8.4 Blackball Rack ............................................................................................................................ 32
+8.5 Break Shot .................................................................................................................................. 33
+8.6 Open Table / Choosing Groups .................................................................................................. 33
+8.7 Continuing Play .......................................................................................................................... 33
+8.8 Cue-Ball in Hand in Baulk ........................................................................................................... 33
+8.9 Touching Balls ............................................................................................................................ 34
+RULES OF PLAY Effective 2026-10-21 Page 3 of 45
+© World Pool-Billiards Association 2026
+8.10 Playing from a Snooker .............................................................................................................. 34
+8.11 Spotting Balls ............................................................................................................................. 34
+8.12 Stalemate ................................................................................................................................... 34
+8.13 Standard Fouls ........................................................................................................................... 34
+8.14 Loss of Rack Fouls ...................................................................................................................... 35
+9. Heyball ................................................................................................................................................ 36
+10. Pyramid .......................................................................................................................................... 37
+11. Artistic Pool .................................................................................................................................... 38
+Other Disciplines ......................................................................................................................................... 39
+12. One-Pocket ..................................................................................................................................... 39
+12.1 Determining the Break .............................................................................................................. 39
+12.2 Rack at One Pocket .................................................................................................................... 39
+12.3 Selecting Pockets and the Break Shot ........................................................................................ 39
+12.4 Continuing Play .......................................................................................................................... 39
+12.5 Scoring ....................................................................................................................................... 39
+12.6 Spotting Balls ............................................................................................................................. 40
+12.7 Forgetting to Spot Balls .............................................................................................................. 40
+12.8 Standard Fouls ........................................................................................................................... 40
+12.9 Serious Fouls .............................................................................................................................. 40
+12.10 Stalemate .............................................................................................................................. 41
+12.11 Simultaneous Win ................................................................................................................. 41
+13. Bank Pool ....................................................................................................................................... 42
+13.1 Determining the Break .............................................................................................................. 42
+13.2 Rack at Bank Pool ...................................................................................................................... 42
+13.3 Break Shot .................................................................................................................................. 42
+13.4 Continuing Play .......................................................................................................................... 42
+13.5 Valid Bank Shots ........................................................................................................................ 42
+13.6 Scoring ....................................................................................................................................... 43
+13.7 Spotting Balls ............................................................................................................................. 43
+13.8 Forgetting to Spot Balls .............................................................................................................. 43
+13.9 Standard Fouls ........................................................................................................................... 43
+13.10 Serious Fouls ......................................................................................................................... 44
+13.11 Stalemate .............................................................................................................................. 44
+14. IEPF “International Rules” .............................................................................................................. 45
+RULES OF PLAY Effective 2026-10-21 Page 4 of 45
+© World Pool-Billiards Association 2026
+GENERAL SECTION
+1. GENERAL RULES
+The following General Rules apply to all the Disciplines covered by these rules except when contradicted
+by the rules of specific Disciplines. In addition, the Playing Regulations of Pool Billiards (Regulations)
+cover aspects of the Discipline not directly related to the Discipline rules, such as equipment
+specifications and organization of events.
+The Disciplines of Pool Billiards are played on a flat table covered with cloth and bounded by rubber
+cushions. The athlete uses a stick (pool cue) to strike a cue-ball which in turn strikes object-balls. The
+goal is to drive object-balls into six pockets located at the cushion boundary. The Disciplines vary
+according to which balls are legal targets and the requirements to win a Match.
+[Editorial comments on the U.S. English version: The masculine gender has been used for simplicity of
+wording and is not intended to specify the gender of the athletes or officials.
+1.1 ATHLETE’S RESPONSIBILITY
+It is the athlete's responsibility to be aware of all rules, regulations and schedules applying to
+competition. While tournament officials will make every reasonable effort to have such information
+readily available to all athletes as appropriate, the ultimate responsibility rests with the athlete.
+1.2 LAGGING TO DETERMINE FIRST BREAK
+The lag is the first shot of the Match and determines order of play. The athlete who wins the lag chooses
+who will shoot first.
+The referee will place a ball on each side of the table above the Head String and near the Head String.
+The athletes will shoot at about the same time to make each ball contact the foot cushion with the goal
+of returning the ball closer to the head cushion than the opponent.
+A lag shot is bad and cannot win if the shooter’s ball:
+(a) crosses the Long String,
+(b) contacts the foot cushion other than once,
+(c) is pocketed or driven off the table,
+(d) touches the side cushion, or
+(e) the ball rests within the corner pocket and past the nose of the head cushion. In addition, a lag
+will be bad if any non-object-ball foul occurs other than 3.9 Balls Still Moving.
+The athletes will lag again if:
+(f) an athlete’s ball is struck after the other ball has touched the foot cushion,
+(g) the referee cannot determine which ball has stopped closer to the head cushion, or
+RULES OF PLAY Effective 2026-10-21 Page 5 of 45
+© World Pool-Billiards Association 2026
+(h) both lags are bad.
+1.3 SUBSEQUENT BREAKS
+In Disciplines scored by the rack like 9-Ball, the break shot will alternate between athletes.
+1.4 ATHLETE’S USE OF EQUIPMENT
+The equipment must meet existing WPA equipment specifications. In general, athletes are not permitted
+to use novel equipment. The following uses, among others, are considered normal. If the athlete is
+uncertain about a particular use of equipment, this should be discussed with the tournament
+management prior to the start of play. The equipment must be used only for the purpose or in the
+manner that the equipment was intended (see 3.16 Unsportsmanlike Conduct):
+(a) Cue-Stick — The athlete is permitted to switch between cue-sticks during the Match, such as
+break, jump and normal cues. A built-in extender or an add-on extender may be used to increase
+the length of the stick. An athlete is allowed to use their cue and any part of their body to aim
+and plan shots.
+(b) Chalk — The athlete may apply chalk to his tip to prevent miscues, and may use his own chalk,
+provided its color is compatible with the cloth. A chalk may not be used as a marker for aligning
+or aiming purposes.
+(c) Mechanical Bridges — The athlete may use up to two mechanical bridges to support the cue-
+stick during the shot. Only bridges similar to standard bridges may be used. When using a bridge,
+the cue must be supported by the head of the bridge. And if two bridges are used, the second
+bridge must be supported by the head of the first bridge.
+(d) Gloves — The athlete may use gloves to improve the grip and/or bridge hand function.
+(e) Powder — An athlete is allowed to use powder in a reasonable amount as determined by the
+referee.
+1.5 SPOTTING BALLS
+Balls are spotted (returned to play on the table) by placing them on the Long String (long axis of the
+table) as close as possible to the Foot Spot and between the Foot Spot and the Foot Rail, without moving
+any interfering ball. If the spotted ball cannot be placed on the Foot Spot, it should be placed in contact
+(if possible) with the corresponding interfering ball. However, when the cue-ball is next to the spotted
+ball, the spotted ball should not be placed in contact with the cue-ball; a small separation must be
+maintained. If all of the Long String below the Foot Spot is blocked by other balls, the ball is spotted
+above the Foot Spot, and as close as possible to the Foot Spot.
+1.6 CUE-BALL IN HAND
+When the cue-ball is in hand, the shooter may place the cue-ball anywhere on the playing surface (see
+2.1 Parts of the Table) and may continue to move the cue-ball until he executes a shot (see 2.19 Shot).
+RULES OF PLAY Effective 2026-10-21 Page 6 of 45
+© World Pool-Billiards Association 2026
+Athletes may use any part of the cue-stick to move the cue-ball, including the tip, but not with a forward
+stroke motion. In some Disciplines and for most break shots, placement of the cue-ball may be restricted
+to the area above the Head String depending on the rules of the Discipline, and then 3.10 Bad Cue-ball
+Placement and 3.11 Bad Play from Above the Head String may apply.
+When the shooter has the cue-ball in hand above the Head String and all the legal object- balls are above
+the Head String, he may request the legal object-ball nearest the Head String to be spotted. If two or
+more balls are equal distance from the Head String, the shooter may designate which of the equidistant
+balls is to be spotted. An object-ball that rests on the Head String is playable.
+1.7 STANDARD CALL SHOT
+In Disciplines in which the shooter is required to call shots, the intended ball and pocket must be
+indicated for each shot if they are not obvious. Details of the shot, such as cushions struck or other balls
+contacted or pocketed are irrelevant. Only one ball may be called on each shot.
+For a called shot to count, the referee must be satisfied that the intended shot was made, so if there is
+any chance of confusion, e.g. with bank, combination and similar shots, the shooter should indicate the
+ball and pocket. If the referee or opponent is unsure of the shot to be played, he may ask for a call.
+In call shot Disciplines, the shooter may choose to call “safety” instead of a ball and pocket and then play
+passes to the opponent at the end of the shot. Whether balls are being spotted after safeties depends on
+the rules of the particular Discipline.
+1.8 BALLS SETTLING
+A ball may settle slightly after it appears to have stopped, possibly due to slight imperfections in the ball
+or the table. Unless this causes a ball to fall into a pocket, it is considered a normal hazard of play, and
+the ball will not be moved back. If a ball falls into a pocket as the result of such settling, it is restored as
+closely as possible to its original position. If a settling ball falls into a pocket during or just prior to a shot,
+and this has an effect on the shot, the referee will restore the position, and the shot will be replayed. The
+shooter is not penalized for shooting while a ball is settling. See also 2.2 Ball Pocketed for balls that settle
+at the end of the shot.
+1.9 RESTORING A POSITION
+When necessary for balls to be restored or cleaned, the referee will restore disturbed balls to their
+original positions to the best of his ability. The athletes must accept the referee’s judgment as to
+placement.
+RULES OF PLAY Effective 2026-10-21 Page 7 of 45
+© World Pool-Billiards Association 2026
+1.10 OUTSIDE INTERFERENCE
+When outside interference occurs during a shot that has an effect on the outcome of that shot, the
+referee will restore the balls to the positions they had before the shot, and the shot will be replayed. If
+the interference had no effect on the shot, the referee will restore the disturbed balls and play will
+continue. If the balls cannot be restored to their original positions, the situation is handled like a
+stalemate.
+1.11 PROMPTING CALLS AND PROTESTING RULINGS
+If an athlete feels that the referee has made an error in judgment, he may ask the referee to reconsider
+his call or lack of call, but the referee’s decision on judgment calls is final. However, if the athlete feels
+that the referee is not applying the rules correctly, he may ask for ruling by the designated appeals
+authority. The referee will suspend play while this appeal is in process (see also part (d) of 3.16
+Unsportsmanlike Conduct). Fouls must be called promptly (see 3 Fouls).
+1.12 CONCESSION
+If an athlete concedes, he loses the match. For example, if an athlete unscrews his jointed playing cue-
+stick while the opponent is at the table and during the opponent’s decisive rack of a match, it will be
+considered a concession of the match.
+1.13 STALEMATE
+If the referee observes that no progress is being made towards a conclusion, he will announce his
+decision, and each athlete will have three more turns at the table. Then, if the referee determines that
+there is still no progress, he will declare a stalemate. If both athletes agree, they may accept the
+stalemate without taking their three additional turns. The procedure for a stalemate is specified under
+the rules for each Discipline.
+1.14 PARASPORTS
+Parasport competition rules and regulations are still under development and will continue to be
+improved into the future. For now, all current details are covered in Regulation 30.
+RULES OF PLAY Effective 2026-10-21 Page 8 of 45
+© World Pool-Billiards Association 2026
+2. DEFINITIONS
+The following definitions apply throughout these rules.
+2.1 PARTS OF THE TABLE
+The following definitions of parts of the table refer to the accompanying diagram. Some details of exact
+size and placement are in the WPA Equipment Specifications. See the WPA website at
+https://wpapool.com for current information.
+RULES OF PLAY Effective 2026-10-21 Page 9 of 45
+© World Pool-Billiards Association 2026
+The table is comprised of rails, cushions, a playing surface and pockets. The foot end of the table is
+where the object-balls usually begin, while the head end is where the cue-ball usually begins.
+Above the Head String is the area between the Head Rail and the Head String, not including the Head
+String.
+The cushions, tops of the rails, pockets and pocket liners are parts of the rails. There are four “strings” on
+the playing surface as shown in the diagram:
+(a) the Long String down the center of the table,
+(b) the Head String bounding the quarter of the table closest to the Head Rail,
+(c) the Foot String bounding the quarter of the table closest to the Foot Rail, and
+(d) the Center String between the two side pockets.
+These lines are only marked as mentioned below.
+The rails may have inlays referred to as diamonds or sights which mark 1/4th of the width and 1/8th of
+the length of the table measured from nose to nose on the cushions.
+On the playing surface, which is the flat, cloth-covered part of the table, the following will be marked if
+they are used in the Discipline being played:
+(e) the Foot Spot, where the Foot String and the Long String meet; the Head Spot, where the Head
+String and the Long String meet,
+(f) the Center Spot, where the center string and the Long String meet; the Head String,
+(g) the Long String between the Foot Spot and the Foot Rail, and
+(h) the triangle, either in outline or by alignment marks depending on the game.
+2.2 BALL POCKETED
+A ball is pocketed if it comes to rest in a pocket below the playing surface or enters the ball return
+system.
+A ball hanging over the edge of a pocket partly supported by another ball is treated as pocketed if
+removal of the supporting ball would cause the ball to fall into the pocket. Possible situations include
+two balls jammed together in the jaws, or a full pocket with pocketed balls supporting a ball at the edge.
+Any such supported ball will be removed from the pocket and placed as if it had been pocketed
+according to the rules of the Discipline being played.
+If a ball stops near the edge of a pocket, and remains apparently motionless for five seconds after the
+shot is over, it is not considered pocketed if it later falls into the pocket by itself (see 1.8 Balls Settling for
+other details). During that five second period, play is suspended.
+An object-ball that rebounds from a pocket back onto the playing surface is not a pocketed ball. If the
+cue-ball contacts an already pocketed ball, the cue-ball will be considered pocketed whether it rebounds
+RULES OF PLAY Effective 2026-10-21 Page 10 of 45
+© World Pool-Billiards Association 2026
+from the pocket or not. The referee will remove pocketed object-balls from full or nearly full pockets, but
+it is the shooter’s responsibility to see that this duty is performed.
+2.3 BREAK
+A break shot is the opening shot of a Match or Rack, depending on the Discipline. It happens when the
+object-balls have been racked, and the cue-ball is played from above the Head String usually with the
+intent of breaking the racked balls apart.
+2.4 CUE-BALL
+The cue-ball is the ball that is struck by the shooter at the beginning of a shot. It is traditionally white but
+may be marked by a logo or spots. In pocket billiard Disciplines, a single cue-ball is used by both athletes.
+2.5 DISCIPLINE
+A generic term to describe a type of pool Discipline such as 8-ball or 9-ball.
+2.6 DRIVEN OFF THE TABLE
+A ball is considered driven off the table if it comes to rest other than on the playing surface but is not
+pocketed. A ball is also considered driven off the table if it would have been driven off the table except
+for striking an object such as a light fixture, piece of chalk or an athlete which causes it to return to the
+table.
+A ball that contacts the top of the rail is not considered to have been driven off the table if it returns to
+the playing surface or enters a pocket.
+2.7 DRIVEN TO A RAIL
+A ball is said to be driven to a rail if it is not touching that rail and then touches that rail. A ball touching a
+rail at the start of a shot (said to be “frozen” to the rail) is not considered driven to that rail unless it
+leaves the rail and returns. A ball that is pocketed or driven off the table is also considered to have been
+driven to a rail. A ball is assumed not to be frozen to any rail unless it is declared frozen by the referee,
+the shooter, or the opponent. See also Regulation 26, Calling Frozen Balls.
+2.8 INNING
+An inning is an athlete’s turn at the table. It begins when it is legal for him to take a shot and ends at the
+end of a shot when it is no longer legal for him to take a shot. In some Disciplines an athlete may choose
+not to come to the table in certain situations when play would normally pass to him, and then the
+athlete remaining at the table continues the innings (e.g. a push-out at 9-Ball). The athlete whose turn it
+is to play is called the “shooter.”
+RULES OF PLAY Effective 2026-10-21 Page 11 of 45
+© World Pool-Billiards Association 2026
+2.9 JUMP SHOT
+A jump shot is one in which the cue-ball is made to go over an intervening obstacle such as an object-ball
+or part of the cushion. Whether such a shot is legal depends on how it is accomplished and the intention
+of the shooter. A legal jump shot is played by elevating the cue-stick and driving the cue-ball down into
+the playing surface from which it rebounds.
+2.10 MATCH
+A Match is a contest in a Discipline to the score required to win.
+2.11 MISCUE
+A miscue occurs when the cue tip slides off the cue-ball possibly due to a contact that is too eccentric or
+due to insufficient chalk on the tip. It is usually accompanied by a sharp sound and evidenced by a
+discoloration of the tip. Although some miscues involve contact of the side of the cue-stick with the cue-
+ball, unless such contact is clearly visible, it is assumed not to have occurred. A scoop shot, in which the
+cue tip contacts the playing surface and the cue-ball at the same time, and this causes the cue-ball to
+rise off the cloth, is treated like a miscue. If an unintentional miscue causes the cue-ball to leave the
+playing surface, including partially or fully jumping over a ball, it is treated like a legal jump shot. Note
+that intentional miscues are covered by 3.16 Unsportsmanlike Conduct (c).
+2.12 OBJECT-BALLS
+The object-balls are struck by the cue-ball with the usual intent of driving them into pockets. They are
+typically numbered from one to the number of balls used in the Discipline. Colors and markings of the
+object-balls are covered under the WPA Equipment Specifications.
+2.13 POSITION OF BALLS
+The position of a ball is determined by the projection of its center vertically downward onto the playing
+surface. A ball is said to be placed on a line or spot when its center is placed directly over that line or
+spot.
+2.14 RACK
+This word is used in several contexts as both a noun and a verb. A Rack is a portion of a Match played
+with a single rack of object-balls. Some Disciplines, such as 9-Ball, are scored at one point per Rack. The
+rack is also the framing device, typically triangular, used to arrange the object-balls for the break shot. It
+also refers to the group of balls so arranged. To rack the object-balls is to group them with the rack.
+RULES OF PLAY Effective 2026-10-21 Page 12 of 45
+© World Pool-Billiards Association 2026
+2.15 RESTORING A POSITION
+If the balls are disturbed, the rules of the Discipline may require them to be replaced where they were.
+The referee will replace the balls to their original position as accurately as possible.
+2.16 SAFETY SHOT
+Under the call-shot rule (see 1.7 Standard Call Shot), the shooter may declare a “safety” to the referee or
+his opponent before the shot. Play then passes to the other athlete at the end of the shot.
+2.17 SCRATCH
+A shot on which the cue-ball is pocketed is called a scratch.
+2.18 SET
+In some Matches, the Match is divided into parts called Sets, with a certain number of Sets won required
+to win the Match. In turn, a certain number of points or Racks won is required to win each Set.
+2.19 SHOT
+A shot begins when the tip contacts the cue-ball due to a forward stroke motion of the cue-stick. A shot
+ends when all balls in play have stopped moving and spinning. A shot is said to be legal if the shooter did
+not foul during the shot.
+2.20 SPOTTING BALLS
+In some Disciplines, object-balls are required to be placed on the playing surface other than when
+forming a new rack. They are said to be spotted when they are so placed (see 1.5 Spotting Balls).
+RULES OF PLAY Effective 2026-10-21 Page 13 of 45
+© World Pool-Billiards Association 2026
+3. FOULS
+The following actions are fouls at pool when included in the specific rules of the game being played. If
+several fouls occur on one shot, only the most serious one is enforced. If a foul is not called before the
+next shot begins, the foul is assumed not to have happened.
+3.1 CUE-BALL SCRATCH OR OFF THE TABLE
+If the cue-ball is pocketed or driven off the table, the shot is a foul. See 2.2 Ball Pocketed and 2.6 Driven
+off the Table.
+3.2 WRONG BALL FIRST
+In those games which require the first object-ball struck to be a particular ball or one of a group of balls,
+it is a foul for the cue-ball to first contact any other ball. If the cue-ball strikes a legal object-ball and a
+non-legal object-ball at approximately the same instant, and it cannot be determined which ball was hit
+first, it will be assumed that the legal object-ball was struck first.
+3.3 NO RAIL AFTER CONTACT
+If no ball is pocketed on a shot, the cue-ball must contact an object-ball, and after that contact at least
+one ball (cue-ball or any object-ball) must be driven to a rail, or the shot is a foul (see 2.7 Driven to a
+Rail). If the cue-ball strikes a legal object-ball and a cushion at approximately the same instant, and it
+cannot be determined which was hit first, it will be assumed that the legal object-ball was struck first.
+3.4 NO FOOT ON FLOOR
+If the shooter does not have at least one foot touching the floor at the instant the tip contacts the cue-
+ball, the shot is a foul.
+3.5 BALL DRIVEN OFF THE TABLE
+It is a foul to drive an object-ball off the table. Whether that ball is spotted depends on the rules of the
+game (see 2.6 Driven off the Table).
+3.6 TOUCHED BALL
+It is a foul to touch, move or change the path of any object-ball except by the normal ball- to- ball
+contacts during shots. It is a foul to touch, move or change the path of the cue- ball except when it is in
+hand or by the normal tip-to-ball forward stroke contact of a shot. The shooter is responsible for the
+equipment he controls at the table, such as chalk, bridges, clothing, his hair, parts of his body, and the
+cue-ball when it is in hand, that may be involved in such fouls. If such a foul is accidental, it is a standard
+foul, but if it is intentional, it is 3.16 Unsportsmanlike Conduct.
+RULES OF PLAY Effective 2026-10-21 Page 14 of 45
+© World Pool-Billiards Association 2026
+3.7 DOUBLE HIT / FROZEN BALLS
+If the cue-stick contacts the cue-ball more than once on a shot, the shot is a foul. If the cue-ball is close
+to but not touching an object-ball and the cue tip is still on the cue-ball when the cue-ball contacts that
+object-ball, the shot is a foul. If the cue-ball is very close to an object-ball, and the shooter barely grazes
+that object-ball on the shot, the shot is assumed not to violate the first paragraph of this rule, even
+though the tip is arguably still on the cue-ball when ball-ball contact is made.
+However, if the cue-ball is touching an object-ball at the start of the shot, it is legal to shoot towards or
+partly into that ball (provided it is a legal target within the rules of the game) and if the object-ball is
+moved by such a shot, it is considered to have been contacted by the cue-ball. (Even though it may be
+legal to shoot towards such a touching or “frozen” ball, care must be taken not to violate the rules in the
+first paragraph if there are additional balls close by.)
+The cue-ball is assumed not to be touching any ball unless it is declared touching by the referee or
+opponent. It is the shooter’s responsibility to get the declaration before the shot. Playing away from a
+frozen ball does not constitute having hit that ball unless specified in the rules of the Discipline.
+3.8 PUSH SHOT
+It is a foul to prolong tip-to-cue-ball contact beyond that seen in normal shots.
+3.9 BALLS STILL MOVING
+It is a foul to begin a shot while any ball in play is moving or spinning.
+3.10 BAD CUE-BALL PLACEMENT
+When the cue-ball is in hand and restricted to the area above the Head String, it is a foul to play the cue-
+ball from on or below the Head String. If the shooter is uncertain whether the cue-ball has been placed
+above the Head String, he may ask the referee for a determination.
+3.11 BAD PLAY FROM ABOVE THE HEAD STRING
+When the cue-ball is in hand above the Head String, and the first ball the cue-ball contacts is also above
+the Head String, the shot is a foul unless the cue-ball crosses the Head String before that contact. If such
+a shot is intentional, it is unsportsmanlike conduct.
+The cue-ball must either cross the Head String or contact a ball below or on the Head String or the shot
+is a foul, and the cue-ball is in hand for the following athlete according to the rules of the specific game.
+If such shot is intentional, it is also unsportsmanlike conduct.
+RULES OF PLAY Effective 2026-10-21 Page 15 of 45
+© World Pool-Billiards Association 2026
+3.12 PLAYING OUT OF TURN
+It is a standard foul to unintentionally play out of turn. Normally, the balls will be played from the
+position left by the mistaken play. If an athlete intentionally plays out of turn, it is 3.16 Unsportsmanlike
+Conduct.
+3.13 THREE CONSECUTIVE FOULS
+If an athlete fouls three times without making an intervening legal shot, it is a serious foul. In games
+scored by the Rack, such as 9-Ball, the fouls must be in a single Rack. Some games such as 8-Ball do not
+include this rule.
+The referee must warn a shooter who is on two fouls when he comes to the table that he is on two fouls.
+Otherwise, a possible third foul will be considered to be only the second.
+3.14 SLOW PLAY
+If the referee feels that an athlete is playing too slowly, he may advise that athlete to speed up his play. If
+the athlete does not speed up, the referee may impose a shot clock on that Match that applies to both
+athletes. If the shooter exceeds the time limit specified for the tournament, a standard foul will be called
+and the incoming athlete is rewarded according to the rules applicable to the game being played (rule
+3.16 Unsportsmanlike Conduct may also apply).
+3.15 BALL RACK TEMPLATE FOUL
+It is a foul when a Ball Rack Template, removed from the playing surface, interferes with the game, i.e., if
+the template is lying on the rail, and a ball (cue-ball or object-ball) touches the template that is lying on
+the rail.
+3.16 UNSPORTSMANLIKE CONDUCT
+The normal penalty for unsportsmanlike conduct is the same as for a serious foul, but the referee may
+impose a penalty depending on his judgment of the conduct. Among other penalties possible are a
+warning; a standard-foul penalty, which will count as part of a three- foul sequence if applicable; a
+serious-foul penalty; loss of a Rack, Set or Match; ejection from the competition possibly with forfeiture
+of all prizes, trophies and standings points.
+Unsportsmanlike conduct is any intentional behavior that brings disrepute to the sport, or which disrupts
+or changes the game to the extent that it cannot be played fairly. It includes:
+(a) distracting the opponent,
+(b) changing the position of the balls in play other than by a shot,
+(c) playing a shot by intentionally miscuing,
+(d) continuing to play after a foul has been called or play has been suspended,
+RULES OF PLAY Effective 2026-10-21 Page 16 of 45
+© World Pool-Billiards Association 2026
+(e) practicing during a Match,
+(f) marking the table,
+(g) delaying the game, and
+(h) using equipment inappropriately.
+RULES OF PLAY Effective 2026-10-21 Page 17 of 45
+© World Pool-Billiards Association 2026
+OFFICIAL DISCIPLINES
+4. 8-BALL
+8-Ball is played with fifteen numbered object-balls and the cue-ball. The shooter’s group of seven balls
+(1-ball through 7-ball or 9-ball through 15-ball) must all be off the table before he attempts to pocket the
+8-ball to win. Shots are called.
+4.1 DETERMINING FIRST BREAK
+The athlete winning the lag has the option to determine who has to execute the first break shot (see 1.2
+Lagging to Determine First Break and 1.3 Subsequent Breaks).
+4.2 8-BALL RACK
+The fifteen object-balls are racked as tightly as possible in a triangle, with the apex ball on the Foot Spot
+and the 8-ball as the first ball that is directly below the apex ball. One from each group of seven will be
+on the two lower corners of the triangle. The other balls are placed in the triangle without purposeful or
+intentional pattern.
+8-Ball rack
+4.3 BREAK SHOT
+The following rules apply to the break shot:
+(a) The cue-ball begins in hand above the Head String.
+(b) No ball is called, and the cue-ball is not required to hit any particular object-ball first.
+(c) If the breaker pockets a ball and does not foul, he continues at the table, and the table
+remains open (see 4.4 Open Table / Choosing Groups).
+(d) If no object-ball is pocketed, at least four object-balls must be driven to one or more rails,
+or the shot results in an illegal break, and the incoming athlete has the option of:
+RULES OF PLAY Effective 2026-10-21 Page 18 of 45
+© World Pool-Billiards Association 2026
+(1) accepting the table in position, or
+(2) re-racking and breaking, or
+(3) re-racking and allowing the offending athlete to break again.
+(e) Pocketing the 8-ball on a legal break shot is not a foul. If the 8-ball is pocketed, the
+breaker has the option of:
+(1) spotting the 8-ball and accepting the balls in position, or
+(2) re-breaking.
+(f) If the breaker pockets the 8-ball on a foul shot, the opponent has the option of:
+(1) re-spotting the 8-ball and shooting with cue-ball in hand above the Head String, or
+(2) re-breaking.
+(g) If any object-ball is driven off the table on a break shot, it is a foul; such balls remain out
+of play (except the 8-ball which is spotted); and the incoming athlete has the option of:
+(1) accepting the table in position, or
+(2) taking cue-ball in hand above the Head String.
+(h) If the breaker fouls in any manner not listed above, the following athlete has the option
+of:
+(1) accepting the table in position, or
+(2) taking cue-ball in hand above the Head String.
+4.4 OPEN TABLE / CHOOSING GROUPS
+Before groups are determined, the table is said to be “open,” and before each shot, the shooter must call
+his intended ball. If the shooter legally pockets his called ball, the corresponding group becomes his, and
+his opponent is assigned the other group. If he fails to legally pocket his called ball, the table remains
+open and play passes to the other athlete. When the table is “open,” any object-ball may be struck first
+except the 8-ball. Hitting the 8-ball first when the table is open is a foul unless a group has been
+completely pocketed. In this situation, the shooter may temporarily claim that group, and thereby be
+shooting the 8-ball, possibly for a win.
+4.5 CONTINUING PLAY
+The shooter remains at the table as long as balls from the assigned group are pocketed legally, or the
+Rack is won by pocketing the 8-ball.
+4.6 SHOTS REQUIRED TO BE CALLED
+On each shot except the break, shots must be called as explained in 1.7 Standard Call Shot. Each called
+ball must be from the athlete's group until the group is cleared from the table, and then the 8-ball is the
+called ball. The shooter may call “safety” in which case play passes to the opponent at the end of the
+shot and any object-ball pocketed on the safety remains pocketed (see 2.16 Safety Shot).
+RULES OF PLAY Effective 2026-10-21 Page 19 of 45
+© World Pool-Billiards Association 2026
+4.7 SPOTTING BALLS
+If the 8-ball is pocketed or driven off the table on the break, it will be spotted or the balls will be re-
+racked (see 4.3 Break Shot and 1.5 Spotting Balls). No other object-ball is ever spotted.
+4.8 LOSING THE RACK
+The shooter loses if he:
+(a) pockets the 8-ball and fouls,
+(b) pockets the 8-ball before his group is cleared,
+(c) pockets the 8-ball in an uncalled pocket, or
+(d) drives the 8-ball off the table.
+These do not apply to the break shot (see 4.3 Break Shot).
+4.9 STANDARD FOULS
+If the shooter commits a foul, play passes to his opponent. The cue-ball is in hand, and the incoming
+athlete may place it anywhere on the playing surface (see 1.6 Cue-ball in Hand). The following are
+standard fouls at 8-Ball:
+3.1 Cue-ball Scratch or off the Table
+3.2 Wrong Ball First. The first ball contacted by the cue-ball on each shot must belong to the
+shooter’s group, except when the table is open. (See 4.4 Open Table / Choosing Groups).
+3.3 No Rail after Contact
+3.4 No Foot on Floor
+3.5 Ball Driven off the Table (see 4.7 Spotting Balls).
+3.6 Touched Ball
+3.7 Double Hit / Frozen Balls
+3.8 Push Shot
+3.9 Balls Still Moving
+3.10 Bad Cue-ball Placement
+3.11 Bad Play from Above the Head String
+3.12 Playing out of Turn
+3.14 Slow Play
+3.15 Ball Rack Template Foul
+4.10 SERIOUS FOULS
+The fouls listed under 4.8 Losing the Rack are penalized by the loss of the current Rack. For 3.16
+Unsportsmanlike Conduct, the referee will choose a penalty appropriate given the nature of the offense.
+RULES OF PLAY Effective 2026-10-21 Page 20 of 45
+© World Pool-Billiards Association 2026
+4.11 STALEMATE
+If a stalemate occurs (see 1.13 Stalemate) the original breaker of the rack will break again.
+RULES OF PLAY Effective 2026-10-21 Page 21 of 45
+© World Pool-Billiards Association 2026
+5. 9-BALL
+9-Ball is played with nine object-balls numbered one through nine and the cue-ball. The balls are played
+in ascending numerical order. The athlete legally pocketing the 9-ball wins the Rack.
+5.1 DETERMINING THE BREAK
+The athlete who wins the lag chooses who will break the first Rack (see 1.2 Lagging to Determine First
+Break and 1.3 Subsequent Breaks).
+5.2 9-BALL RACK
+The object-balls are racked as tightly as possible in a diamond shape, with the 1-ball at the apex of the
+diamond towards the head of the table and the 9-ball in the middle of the diamond and on the Foot
+Spot.
+9-Ball rack
+5.3 LEGAL BREAK SHOT
+The following rules apply to the break shot:
+(a) the cue-ball begins in hand above the Head String;
+(b) if no ball is pocketed, at least four object-balls must be driven to one or more rails, or the shot is
+a foul;
+(c) if no ball is pocketed, three balls must cross the Head String, or the break is considered an ‘illegal
+break’ (see Regulation 16, Three-Ball Break Rule).
+RULES OF PLAY Effective 2026-10-21 Page 22 of 45
+© World Pool-Billiards Association 2026
+5.4 SECOND SHOT OF THE RACK – PUSH OUT
+If no foul is committed on the break shot, the shooter may choose to play a “push out” as his shot. He
+must make his intention known to the referee, and then rules 3.2 Wrong Ball First and 3.3 No Rail after
+Contact are suspended for the shot. If no foul is committed on a push out, the other athlete chooses
+who will shoot next.
+5.5 CONTINUING PLAY
+If the shooter legally pockets any ball on a shot (except a push out, see 5.4 Second Shot of the Rack –
+Push Out), he continues at the table for the next shot. If he legally pockets the 9-ball on any shot (except
+a push out), he wins the Rack. If the shooter fails to pocket a ball or fouls, play passes to the other
+athlete, and if no foul was committed, the incoming athlete must play the cue-ball from the position left
+by the other athlete.
+5.6 SPOTTING BALLS
+If the 9-ball is pocketed on a foul or push out, or driven off the table, it is spotted (see 1.5 Spotting Balls).
+No other object-ball is ever spotted.
+5.7 STANDARD FOULS
+If the shooter commits a standard foul, play passes to his opponent. The cue-ball is in hand, and the
+incoming athlete may place it anywhere on the playing surface (see 1.6 Cue- ball in Hand). The following
+are standard fouls at 9-Ball:
+3.1 Cue-ball Scratch or off the Table
+3.2 Wrong Ball First. The first object-ball contacted by the cue-ball on each shot must be the lowest-
+numbered ball remaining on the table.
+3.3 No Rail after Contact
+3.4 No Foot on Floor
+3.5 Ball Driven off the Table. The only jumped object-ball that is spotted is the 9- ball.
+3.6 Touched Ball
+3.7 Double Hit / Frozen Balls
+3.8 Push Shot
+3.9 Balls Still Moving
+3.10 Bad Cue-ball Placement
+3.12 Playing out of Turn
+3.14 Slow Play
+3.15 Ball Rack Template Foul
+RULES OF PLAY Effective 2026-10-21 Page 23 of 45
+© World Pool-Billiards Association 2026
+5.8 SERIOUS FOULS
+For 3.13 Three Consecutive Fouls, the penalty is loss of the current Rack. For 3.16 Unsportsmanlike
+Conduct, the referee will choose a penalty appropriate given the nature of the offense.
+5.9 STALEMATE
+If a stalemate occurs the original breaker of the rack will break again (see 1.13 Stalemate).
+RULES OF PLAY Effective 2026-10-21 Page 24 of 45
+© World Pool-Billiards Association 2026
+6. 10-BALL
+10-Ball is a call shot Discipline played with ten object-balls numbered 1 through 10 and the cue-ball. The
+object-balls are played in ascending numerical order. The athlete who legally pockets the 10-ball when it
+is the only object-ball on the table wins the Rack.
+6.1 DETERMINING THE BREAK
+The athlete who wins the lag chooses who will break the first Rack (1.2 Lagging to Determine First Break
+and 1.3 Subsequent Breaks).
+6.2 10-BALL RACK
+The object-balls are racked as tightly as possible in a triangular shape, with the 1-ball at the apex of the
+triangle and on the Foot Spot and the 10-ball in the middle of the triangle. The other object-balls will be
+placed in the triangle without purposeful or intentional pattern (see Regulation 4, Ball Rack Template).
+10-Ball rack
+6.3 LEGAL BREAK SHOT
+The following rules apply to the break shot:
+(a) the cue-ball begins in hand above the Head String; and
+(b) if no object-ball is pocketed, at least four object-balls must be driven to one or more rails, or the
+shot is a foul.
+RULES OF PLAY Effective 2026-10-21 Page 25 of 45
+© World Pool-Billiards Association 2026
+6.4 SECOND SHOT OF THE RACK – PUSH OUT
+If no foul is committed on the break shot, the shooter may choose to play a “push out.” The athlete must
+inform the referee, and then rules 3.2 Wrong Ball First and 3.3 No Rail after Contact are suspended for
+the shot. If no foul is committed on a push out, the other athlete chooses who will shoot next.
+6.5 CALL SHOTS AND POCKETING BALLS
+On each shot except the break, shots must be called as explained in 1.7 Standard Call Shot with the
+exception that there is no “safety” call at 10-Ball. See 6.6 Wrongfully Pocketed Balls below.
+6.6 WRONGFULLY POCKETED BALLS
+If an athlete pockets an object-ball but does not make the called shot and does not foul, the other
+athlete chooses who will shoot next.
+6.7 CONTINUING PLAY
+If the shooter legally pockets a called ball on a shot (except a push out, see 6.4 Second Shot of the Rack –
+Push Out), any additional balls pocketed remain pocketed (except the 10-ball; see 6.8 Spotting Balls), and
+the shooter continues at the table for the next shot. If the shooter misses or fouls, play passes to the
+opponent. The game ends when the shooter legally pockets the 10-ball on a called shot when it is the
+only object-ball on the table.
+6.8 SPOTTING BALLS
+The 10-ball is spotted if it is driven off the table or pocketed other than on the final, winning shot of the
+game (see 1.5 Spotting Balls). It is spotted prior to the next shot. No other object-ball is ever spotted.
+6.9 STANDARD FOULS
+If the shooter commits a standard foul, play passes to his opponent. The cue-ball is in hand, and the
+incoming athlete may place it anywhere on the playing surface (see 1.6 Cue- ball in Hand).
+The following are standard fouls at 10-ball:
+3.1 Cue-ball Scratch or off the Table
+3.2 Wrong Ball First. The first object-ball contacted by the cue-ball on each shot must be the lowest-
+numbered ball remaining on the table.
+3.3 No Rail after Contact
+3.4 No Foot on Floor
+3.5 Ball Driven off the Table. The only jumped object-ball that is spotted is the ten.
+3.6 Touched Ball
+3.7 Double Hit / Frozen Balls
+RULES OF PLAY Effective 2026-10-21 Page 26 of 45
+© World Pool-Billiards Association 2026
+3.8 Push Shot
+3.9 Balls Still Moving
+3.10 Bad Cue-ball Placement
+3.12 Playing out of Turn
+3.14 Slow Play
+3.15 Ball Rack Template Foul
+6.10 SERIOUS FOULS
+For 3.13 Three Consecutive Fouls, the penalty is loss of the current Rack. For 3.16 Unsportsmanlike
+Conduct, the referee will choose a penalty appropriate given the nature of the offense.
+6.11 STALEMATE
+If a stalemate occurs the original breaker of the rack will break again (see 1.13 Stalemate).
+RULES OF PLAY Effective 2026-10-21
+Page 27 of 45
+© World Pool-Billiards Association 2026
+7. 14.1 CONTINUOUS POOL
+14.1 Continuous Pool, also known as straight pool, is played with fifteen numbered balls and the cue-
+ball. Each ball pocketed on a legal called shot counts one point and the first athlete to reach the required
+score wins the Match. 14.1 is continuous in that after fourteen balls are pocketed, they are re-racked,
+and the shooter continues.
+7.1 LAGGING FOR THE BREAK
+Athletes lag to determine who will shoot first (1.2 Lagging to Determine First Break).
+7.2 THE RACK
+For an opening break shot, the fifteen balls are racked in a triangle with the apex ball on the Foot Spot.
+When the balls are re-racked, the apex ball is omitted if only fourteen balls are being racked. The marked
+outline of the triangle will be used to determine whether an intended break ball is in the rack area. If the
+balls are racked without a triangle, the outline of the triangle will still be drawn for the purpose of
+deciding whether a ball is in the rack area. A Ball Rack Template will not be used.
+7.3 OPENING BREAK SHOT
+The following rules apply to the opening break shot:
+(a) The cue-ball begins in hand above the Head String.
+(b) If no called ball is pocketed, the cue-ball and two object-balls must each be driven to a rail after
+the cue-ball contacts the rack or the shot is a breaking foul (see 2.7 Driven to a Rail). This is
+penalized by subtracting two points from the breaker’s score (see 7.10 Breaking Foul). The non-
+breaking athlete may accept the balls in position or may require the breaker to play another
+opening break shot, until he satisfies the requirements for an opening break or the non-
+shooting athlete accepts the table in position (see 7.11 Serious Fouls).
+7.4 CONTINUING PLAY AND WINNING THE MATCH
+The shooter remains at the table as long as he continues to legally pocket called balls or wins the Match
+by scoring the required number of points. When fourteen balls from a rack have been legally pocketed,
+play is suspended until the balls are re-racked.
+7.5 SHOTS REQUIRED TO BE CALLED
+Shots must be called as explained in 1.7 Standard Call Shot. The shooter may call “safety” in which case
+play passes to the opponent at the end of the shot and any object-ball pocketed on the safety is spotted.
+RULES OF PLAY Effective 2026-10-21 Page 28 of 45
+© World Pool-Billiards Association 2026
+7.6 SPOTTING BALLS
+All balls pocketed on fouls, or on safeties, or without a called ball having been pocketed, and all balls
+driven off the table are spotted (see 1.5 Spotting Balls). If the fifteenth ball of a rack needs to be spotted
+and the fourteen balls have not been touched, the fifteenth ball will spot on the apex spot and the
+referee may use the triangle to assure a tight rack.
+7.7 SCORING
+The shooter scores one point for legally pocketing a called shot. Each additional ball pocketed on such a
+shot also counts one point. Fouls are penalized by subtracting points from the offending athlete’s score.
+Scores may be negative due to penalties from fouls.
+7.8 SPECIAL RACKING SITUATIONS
+When the cue-ball or fifteenth object-ball interferes with racking fourteen balls for a new rack, the
+following special rules apply. A ball is considered to interfere with the rack if it is within or overlaps the
+outline of the rack. The referee will state when asked whether a ball interferes with the rack:
+(a) If the fifteenth ball was pocketed on the shot that scored the fourteenth ball, all fifteen balls are
+re-racked.
+(b) If both balls interfere, all fifteen balls are re-racked, and the cue-ball is in hand above the Head
+String.
+(c) If only the object-ball interferes, it is placed on the Head Spot or the Center Spot if the cue-ball
+blocks the Head Spot.
+(d) If only the cue-ball interferes, then it is placed as follows: if the object-ball is below or on the
+Head String, the cue-ball is in hand above the Head String; if the object-ball is above the Head
+String, the cue-ball is spotted on the Head Spot, or on the Center Spot if the Head Spot is
+blocked.
+In any case, there is no restriction on which object-ball the shooter may play as the first shot of the new
+Rack.
+If the cue-ball or object-ball is barely outside the marked rack area and it is time to rack, the referee
+should mark the position of the ball to allow it to be accurately replaced if it is accidentally moved by the
+referee when racking.
+RULES OF PLAY Effective 2026-10-21 Page 29 of 45
+© World Pool-Billiards Association 2026
+| Cue-ball Lies<br>15th Ball Lies | In the rack | Not in the rack and not<br>blocking the Head Spot | Blocking the Head Spot |
+| --- | --- | --- | --- |
+| In the rack | 15th Ball: Foot Spot<br>Cue-ball: above Head String | 15th Ball: Head Spot<br>Cue-ball: in position | 15th Ball: Center Spot<br>Cue-ball: in position |
+| Pocketed | 15th Ball: Foot Spot<br>Cue-ball: above Head String | 15th Ball: Foot Spot<br>Cue-ball: in position | 15th Ball: Foot Spot<br>Cue-ball: in position |
+| Above the Head String but not<br>blocking the Head Spot | 15th Ball: in position<br>Cue-ball: Head Spot |  |  |
+| Below the Head String and not in<br>the rack | 15th Ball: in position<br>Cue-ball: above Head String |  |  |
+| Above the Head String and<br>blocking the Head Spot | 15th Ball: in position<br>Cue-ball: Center<br>Spot |  |  |
+Table 1. Summary of the Rules for 14.1 Racking Situations
+7.9 STANDARD FOULS
+If the shooter commits a standard foul, a point is subtracted from his score, balls are spotted as
+necessary and play passes to his opponent. The cue-ball remains in position except as noted below. The
+following are standard fouls at 14.1:
+3.1 Cue-ball Scratch or off the Table. The cue-ball is in hand above the Head String (see 1.6 Cue-ball
+in Hand).
+3.3 No Rail after Contact
+3.4 No Foot on Floor
+3.5 Ball Driven off the Table (all object-balls driven off the table are spotted).
+3.6 Touched Ball
+3.7 Double Hit / Frozen Balls
+3.8 Push Shot
+3.9 Balls Still Moving
+3.10 Bad Cue-ball Placement
+3.11 Bad Play from Above the Head String. For a foul under the second paragraph of 3.11, the cue-
+ball is in hand above the Head String for the incoming athlete.
+3.12 Playing out of Turn
+3.14 Slow Play
+3.15 Ball Rack Template Foul
+7.10 BREAKING FOUL
+A breaking foul is penalized by the loss of two points as mentioned under 7.3 Opening Break Shot, as
+well as a possible re-break. If both a standard foul and a breaking foul happen on one shot, it is
+considered a breaking foul.
+RULES OF PLAY Effective 2026-10-21 Page 30 of 45
+© World Pool-Billiards Association 2026
+7.11 SERIOUS FOULS
+For 3.13 Three Consecutive Fouls, only standard fouls are counted, so a breaking foul does not count as
+one of the three fouls. A point is subtracted for the third foul as usual, and then the additional fifteen-
+point penalty is subtracted, and the offending athlete’s consecutive foul count is reset to zero. All fifteen
+balls are re-racked, and the offending athlete is required to shoot under the requirements of the opening
+break.
+For 3.16 Unsportsmanlike Conduct, the referee will choose a penalty depending on the nature of the
+offense.
+7.12 STALEMATE
+If a stalemate occurs (see 1.13 Stalemate), the athletes will lag again to determine who will shoot an
+opening break. The current point score is carried over
+RULES OF PLAY Effective 2026-10-21 Page 31 of 45
+© World Pool-Billiards Association 2026
+8. BLACKBALL
+Blackball is played with 15 colored object-balls and the cue-ball. The object-balls are two groups of seven
+and the black ball. The athlete or team pocketing their group of object- balls and legally pocketing the
+black ball wins the game. Shots are not called.
+8.1 DEFINITIONS
+In addition to definitions defined in 2 Definitions, the following definitions apply to Blackball:
+FREE SHOT
+After a foul has been committed the incoming athlete is awarded a free shot. On a free shot Rule 3.2
+Wrong Ball First is suspended and the athlete may take the cue-ball in position or in hand in baulk.
+BAULK
+Baulk is the rectangular area of the table that is bordered by the baulk line and the three cushions at the
+head of the table. The baulk line is parallel to the Head Rail and one fifth of the length of the playing
+surface away from the head cushion. For the applicable general rules, “above the Head String” should be
+read as “in baulk.”
+SNOOKERED
+An athlete is said to be snookered when the cue-ball has no straight, direct path to hit at least part of a
+legal target ball. The snooker must be declared by the referee for it to be in effect.
+BALL ON
+An object-ball is said to be “on” when it is a legal target for the shooter.
+8.2 EQUIPMENT
+The fifteen object-balls include two groups of seven balls distinguished by two solid colors or by the
+usual pattern of numbered solids and stripes. (1-ball through 7-ball and 9-ball through 15-ball are the
+two groups.) In addition, there is a black ball or a black 8- ball.
+The Foot Spot and the baulk line should be marked.
+8.3 DETERMINING FIRST BREAK
+The athlete winning the lag has the option to determine who has to execute the first break shot (see 1.2
+Lagging to Determine First Break and 1.3 Subsequent Breaks).
+8.4 BLACKBALL RACK
+The balls are racked as illustrated with the black ball on the Foot Spot.
+RULES OF PLAY Effective 2026-10-21 Page 32 of 45
+© World Pool-Billiards Association 2026
+Blackball rack
+8.5 BREAK SHOT
+The following rules apply to the break shot.
+(a) The cue-ball begins in hand in baulk.
+(b) At least one ball must be pocketed or at least two object-balls must cross the Center String or
+the break shot is a foul.
+(c) If the black ball is pocketed on the break, all the balls are re-racked, and the same athlete breaks
+again. Any violation of 3.1 Cue-ball Scratch or off the Table or 3.5 Ball Driven off the Table is
+ignored on a break that pockets the black ball.
+8.6 OPEN TABLE / CHOOSING GROUPS
+The table is said to be “open” when the athletes’ groups have not been decided. The table is open after
+the break shot and remains open until the shooter pockets balls from only one group on a legal normal
+shot, which means not a break shot and not a free shot. The shooter is then assigned that group of balls
+to pocket and the opponent is assigned the other group.
+8.7 CONTINUING PLAY
+The shooter remains at the table as long as he continues to legally pocket balls or the Rack ends. If he
+fails to legally pocket a ball but commits no foul, the opponent shoots from the position left.
+8.8 CUE-BALL IN HAND IN BAULK
+When the athlete has the cue-ball in hand, he may place it by hand anywhere in baulk. The athlete may
+continue to adjust the position of the cue-ball by hand until he takes a shot. The cue-ball is not required
+to leave baulk before striking an object-ball.
+RULES OF PLAY Effective 2026-10-21 Page 33 of 45
+© World Pool-Billiards Association 2026
+8.9 TOUCHING BALLS
+If the cue-ball is touching an object-ball, the shooter must not play the cue-ball in the direction of that
+ball. He is considered to have hit the touching ball when he shoots away from it if the ball is on for the
+shot.
+8.10 PLAYING FROM A SNOOKER
+When the shooter is snookered, Rule 3.3 No Rail after Contact is suspended for the shot.
+8.11 SPOTTING BALLS
+Object-balls driven off the table are spotted on the Long String. If several balls are to be spotted, they are
+spotted in the following order:
+(1) the black ball,
+(2) balls from the group of the next shooter, or balls from the red or yellow group if
+the table is open, and
+(3) other balls.
+8.12 STALEMATE
+In case of a stalemate due to lack of progress towards a conclusion, the breaker of the rack will break
+again. A stalemate also occurs if the position does not allow any legal shot.
+8.13 STANDARD FOULS
+If the shooter commits a foul, play passes to his opponent. The incoming athlete has one free shot (see
+Free Shot) as the first shot of his innings.
+The following are standard fouls at Blackball:
+3.1 Cue-ball Scratch or off the Table
+3.2 Wrong Ball First (suspended for a free shot)
+3.3 No Rail after Contact
+3.4 No Foot on Floor
+3.5 Ball Driven off the Table
+3.6 Touched Ball
+3.7 Double Hit / Frozen Balls
+3.8 Push Shot
+3.9 Balls Still Moving
+3.10 Bad Cue-ball Placement (when playing from baulk)
+3.12 Playing out of Turn
+3.14 Slow Play
+RULES OF PLAY Effective 2026-10-21 Page 34 of 45
+© World Pool-Billiards Association 2026
+3.15 Ball Rack Template Foul
+The following additional situations are fouls at Blackball.
+(a) Pocketing Opponent’s Ball – It is a foul to pocket an opponent’s ball without also pocketing a ball
+from your own group.
+(b) Table Incorrect – It is a foul to play before all balls that require spotting have been spotted.
+(c) Jump Shot. – Causing the cue-ball to jump over any ball is a foul. (If the cue- ball leaves the bed
+of the table and misses an object-ball that would have been struck had the cue-ball not left the
+table on an otherwise identical shot, the cue-ball is deemed to have jumped over that object-
+ball.)
+8.14 LOSS OF RACK FOULS
+The athlete loses the Rack if he:
+(a) pockets the black ball on an illegal shot,
+(b) pockets the black ball on a shot that leaves any of his group of balls on the table,
+(c) intentionally violates 3.2 Wrong Ball First, or
+(d) does not attempt to hit a ball on.
+3.16 Unsportsmanlike Conduct will be penalized by loss of Rack or other penalty depending on the
+nature of the conduct.
+RULES OF PLAY Effective 2026-10-21 Page 35 of 45
+© World Pool-Billiards Association 2026
+9. HEYBALL
+The Rules of Heyball are under review and Chapter 9 will be published in due course. In the meantime,
+please refer to https://wpapool.com/rules/.
+RULES OF PLAY Effective 2026-10-21 Page 36 of 45
+© World Pool-Billiards Association 2026
+10. PYRAMID
+The Rules of Pyramid are under review and Chapter 10 will be published in due course. In the meantime,
+please refer to https://wpapool.com/rules/.
+RULES OF PLAY Effective 2026-10-21 Page 37 of 45
+© World Pool-Billiards Association 2026
+11. ARTISTIC POOL
+The Rules of Artistic Pool are under review and Chapter 11 will be published in due course. In the
+meantime, please refer to https://wpapool.com/rules/.
+RULES OF PLAY Effective 2026-10-21 Page 38 of 45
+© World Pool-Billiards Association 2026
+OTHER DISCIPLINES
+12. ONE-POCKET
+One-Pocket is played with 15 object-balls and the cue-ball. Each athlete is assigned a foot pocket, and
+the winner of the Rack is the first to score eight object-balls in their pocket. Matches are to a given
+number of Racks.
+12.1 DETERMINING THE BREAK
+The athlete who wins the lag chooses who will break the first Rack (see 1.2 Lagging to Determine First
+Break and 1.3 Subsequent Breaks).
+12.2 RACK AT ONE POCKET
+The fifteen object-balls are racked as tightly as possible in a triangle, with the apex ball on the Foot Spot.
+The balls are placed in the triangle without purposeful or intentional pattern. A Ball Rack Template will
+not be used for One-Pocket.
+12.3 SELECTING POCKETS AND THE BREAK SHOT
+The breaker of each Rack will choose a pocket, and the opponent gets the other foot pocket. If the
+breaker does not explicitly indicate a pocket, they are assigned the foot pocket opposite to the side of
+the cue-ball placement for the break.
+The cue-ball begins in hand above the Head String. There are no special requirements for the break shot.
+12.4 CONTINUING PLAY
+The shooter’s turn continues until they fail to pocket a ball in their pocket, foul, or the rack is won by an
+athlete reaching eight points. The incoming athlete shoots from the position left by the previous athlete
+except when they have ball in hand above the Head String.
+12.5 SCORING
+Each ball legally pocketed in one of the foot pockets counts one point for the corresponding athlete. In
+addition, balls pocketed in the opponent’s pocket on a foul shot count for the opponent and are not
+spotted under 12.6 Spotting Balls below unless the only foul committed is that the cue-ball is also
+pocketed.
+If there is no score keeper or other scoring system, it is recommended that the score be kept as follows.
+The balls scored by each athlete are used as physical markers for the score in two corresponding storage
+locations. When a foul occurs, one of the fouler’s scored balls is spotted as the one-point penalty in
+addition to any other balls that need to be spotted at that time. If an athlete has no ball to spot for a
+RULES OF PLAY Effective 2026-10-21 Page 39 of 45
+© World Pool-Billiards Association 2026
+foul, a marker is placed to indicate a ball is owed. If the athlete later scores balls, they are spotted to
+cancel any owed balls.
+12.6 SPOTTING BALLS
+Balls are spotted if they have been pocketed on a foul shot, pocketed in a side or head pocket, or driven
+off the table. Balls are also spotted as a penalty for a foul or to pay for previous fouls (owed balls) as
+described above (see 1.5 Spotting Balls). Spotting is usually done at the end of the shooter’s turn, but if
+the shooter clears the table and has not reached eight points, perhaps due to balls having been pocketed
+in extraneous pockets, all balls to be spotted are spotted at that time and the shooter continues their
+turn.
+12.7 FORGETTING TO SPOT BALLS
+If a ball is not spotted when it should be and is later noticed, it will normally be spotted when each
+athlete has had one full turn after the discovery. Alternatively, if both athletes agree, the ball will be
+spotted immediately.
+12.8 STANDARD FOULS
+If the shooter commits a standard foul they lose one point, balls are spotted as necessary, and play
+passes to the opponent. The cue-ball remains in position except as noted below. The following are
+standard fouls at One-Pocket:
+3.1 Cue-ball Scratch or off the Table. The cue-ball is in hand above the Head String.
+3.3 No Rail after Contact
+3.4 No Foot on Floor
+3.5 Ball Driven off the Table
+3.6 Touched Ball
+3.7 Double Hit / Frozen Balls
+3.8 Push Shot
+3.9 Balls Still Moving
+3.10 Bad Cue-ball Placement
+3.11 Bad Play from Above the Head String. For a foul under the second paragraph of 3.11, the cue-
+ball is in hand above the Head String for the incoming athlete.
+3.12 Playing out of Turn
+3.14 Slow Play
+12.9 SERIOUS FOULS
+For 3.13 Three Consecutive Fouls, the penalty is loss of the current Rack. For 3.16 Unsportsmanlike
+Conduct, the referee will choose an appropriate penalty given the nature of the offense.
+RULES OF PLAY Effective 2026-10-21 Page 40 of 45
+© World Pool-Billiards Association 2026
+12.10 STALEMATE
+If a stalemate occurs (see 1.13 Stalemate), all 15 balls will be re-racked, and the athletes will lag to see
+who has the next shot. Any markers for owed balls will be preserved and positive partial scores from the
+abandoned Rack will be carried over to the rerack. (Those partial scores should be written down as there
+will not be object-balls to use as physical markers for them.)
+12.11 SIMULTANEOUS WIN
+If an athlete scores both their winning ball and the opponent’s winning ball on the same shot the win is
+given to the shooter. (This can only happen with a score handicap or a stalemate rerack.)
+RULES OF PLAY Effective 2026-10-21 Page 41 of 45
+© World Pool-Billiards Association 2026
+13. BANK POOL
+Bank Pool is played with either nine or fifteen object-balls and a cue-ball. The athlete who scores the
+required number of bank shots wins the Rack. Matches are to a given number of Racks.
+13.1 DETERMINING THE BREAK
+The athlete who wins the lag chooses who will break the first Rack (see 1.2 Lagging to Determine First
+Break and 1.3 Subsequent Breaks).
+13.2 RACK AT BANK POOL
+In short rack bank pool, nine balls are racked in a diamond shape as for nine ball. The winning score is
+five. In full rack bank pool, fifteen balls are racked in a triangle shape as for 8-Ball and the winning score
+is eight.
+13.3 BREAK SHOT
+The cue-ball is in hand above the Head String. On the break, if no object-ball is pocketed, at least four
+object-balls must be driven to one or more rails. If the breaker fails to do this, the break is illegal and the
+opponent may take the balls in position or require the breaker to break again. If any ball is pocketed on a
+legal break, the breaker’s turn continues.
+13.4 CONTINUING PLAY
+The shooter’s turn continues until they fail to pocket a valid bank, foul, or the Rack is won by the shooter
+reaching the required score. The incoming athlete shoots from the position left by the previous athlete
+except after a scratch when the cue-ball is in hand above the Head String.
+13.5 VALID BANK SHOTS
+For a bank shot to be valid, the athlete must indicate the object-ball, one or more cushions in order that
+the ball will contact, and the pocket the object-ball will go into. Incidental cushion contacts on the two
+rail sections adjoining the target pocket as the ball enters the pocket are not counted as cushion contacts
+for or against the shooter.
+In addition, the following requirements must be met. The cue-ball must contact the called ball before it
+contacts any other ball or any rail. The called ball must not contact any other object-ball or the cue-ball a
+second time. The object-ball must not contact uncalled rails except for the incidental contact mentioned
+above. There must be no foul during the shot.
+If the cue-ball contacts the called ball and either a cushion or another object-ball at nearly the same
+time, and it cannot be determined which was struck first, it will be assumed the called ball was struck
+first.
+RULES OF PLAY Effective 2026-10-21 Page 42 of 45
+© World Pool-Billiards Association 2026
+13.6 SCORING
+Each valid bank shot counts one point for the shooter. Any additional ball pocketed on the shot does not
+count and is spotted after the shooter’s turn.
+If there is no score keeper or other scoring system, it is recommended that the score be kept as follows.
+The balls scored by each athlete are used as physical markers for the score in two corresponding storage
+locations. When a foul occurs, one of the fouler’s scored balls is spotted as the one-point penalty in
+addition to any other balls that need to be spotted at that time. If an athlete has no ball to spot for a
+foul, a marker is placed to indicate a ball is owed. If the athlete later scores balls, they are spotted to
+cancel any owed balls.
+13.7 SPOTTING BALLS
+Balls are spotted if they have been pocketed other than as a valid bank or are driven off the table. Balls
+are also spotted as a penalty for a foul or to pay for previous fouls (owed balls) as described above. (See
+1.5 Spotting Balls.)
+Spotting is usually done at the end of the shooter’s turn, but if the shooter clears the table and has not
+reached the required score, all balls to be spotted are spotted at that time and the shooter continues
+shooting.
+13.8 FORGETTING TO SPOT BALLS
+If a ball is not spotted when it should be and is later noticed, it will normally be spotted when each
+athlete has had one full turn after the discovery. Alternatively, if both athletes agree, the ball will be
+spotted immediately.
+13.9 STANDARD FOULS
+Standard fouls are penalized by the loss of one point, balls are spotted as necessary, and play passes to
+the opponent. The cue-ball remains in position except as noted below.
+The following are standard fouls at Bank Pool:
+3.1 Cue-ball Scratch or off the Table. The cue-ball is in hand above the Head String.
+3.3 No Rail after Contact
+3.4 No Foot on Floor
+3.5 Ball Driven off the Table
+3.6 Touched Ball
+3.7 Double Hit / Frozen Balls
+3.8 Push Shot
+3.9 Balls Still Moving
+3.10 Bad Cue-ball Placement
+RULES OF PLAY Effective 2026-10-21 Page 43 of 45
+© World Pool-Billiards Association 2026
+3.11 Bad Play from Above the Head String. For a foul under the second paragraph of 3.11, the cue-
+ball is in hand above the Head String for the incoming athlete.
+3.12 Playing out of Turn
+3.14 Slow Play
+13.10 SERIOUS FOULS
+For 3.13 Three Consecutive Fouls, the penalty is loss of the current Rack. For 3.16 Unsportsmanlike
+Conduct, the referee will choose an appropriate penalty given the nature of the offense.
+13.11 STALEMATE
+If a stalemate occurs (see 1.13 Stalemate), the object-balls will be re-racked as for the start of the game,
+and the athletes will lag to see who has the next shot. Any markers for owed balls will be preserved and
+positive partial scores from the abandoned Rack will be carried over to the rerack. (Those partial scores
+should be written down as there will not be object-balls to use as physical markers for them.)
+RULES OF PLAY Effective 2026-10-21 Page 44 of 45
+© World Pool-Billiards Association 2026
+14. IEPF “INTERNATIONAL RULES”
+A version of 8-Ball played under rules called “International Rules” was developed by the WPA’s Affiliated
+International Federation – the International Eightball Pool Federation.
+Please refer to https://wpapool.com/rules/.
+RULES OF PLAY Effective 2026-10-21 Page 45 of 45
+© World Pool-Billiards Association 2026

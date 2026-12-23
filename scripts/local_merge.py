@@ -262,27 +262,51 @@ def merge(targets: set[str], res: dict[str, list[dict[str, Any]]], work: Path) -
     return merged
 
 
+def _squeezed(text: str) -> str:
+    """원본이 같은지 견줄 글자와 숫자만 남깁니다. 글머리표 같은 기호는 DB를 만들 때 바뀌어 빼고 봅니다."""
+    return re.sub(r"[\W_]+", "", text)
+
+
 def merge_reread(paths: list[Path], work: Path) -> tuple[Path, set[str], set[str]]:
     """배포본과 같은 원본에서 다시 읽은 문서만 바꿔 넣고 (합친 DB, 문서 파일명, 단체)를 돌려줍니다."""
     base_db, state_path, sub = work / "base" / "sports_rules.db", work / "crawler_state.json", work / "reread"
     shutil.copyfile(work / "base" / "crawler_state.json", state_path)
     known = {(name, v.get("sha256")) for v in _read_json(state_path)["files"].values() for name in str(v.get("saved_filename") or "").split(", ")}
+    names = {unicodedata.normalize("NFC", p.name): p for p in paths}
     conn = _open_ro(base_db)
     try:
         org_of = dict(conn.execute("SELECT source_file, org_name FROM regulations"))
+        title_of = dict(conn.execute("SELECT source_file, doc_type FROM regulations"))
+        if bad := sorted(n for n, p in names.items() if n not in org_of or not p.is_file()):
+            raise Stop(f"배포 DB에 실린 원본이 아닙니다: {', '.join(bad)}")
+        # 국제 연맹 문서는 수집 기록에 해시가 없으므로, 읽은 글자가 배포본과 모두 같을 때만 같은 원본으로 봅니다.
+        unproven = {n: "" for n, p in names.items() if (n, _sha256(p)) not in known}
+        for n in unproven:
+            rows = conn.execute("SELECT a.content FROM articles a JOIN regulations r ON r.id = a.regulation_id WHERE r.source_file = ? ORDER BY a.id", (n,))
+            unproven[n] = _squeezed("".join(r[0] for r in rows))
     finally:
         conn.close()
-    names = {unicodedata.normalize("NFC", p.name): p for p in paths}
-    if bad := sorted(n for n, p in names.items() if n not in org_of or not p.is_file() or (n, _sha256(p)) not in known):
-        raise Stop(f"배포 DB에 실린 원본과 같은 파일이 아닙니다: {', '.join(bad)}")
-    shutil.rmtree(sub, ignore_errors=True)
+    shutil.rmtree(sub / "raw", ignore_errors=True)
     (sub / "raw").mkdir(parents=True)
+    (sub / "parsed").mkdir(exist_ok=True)
+    for f in (sub / "parsed").iterdir():  # 이번 문서의 결과는 원본·파서 버전·보관 본문이 그대로면 다시 쓴다
+        if unicodedata.normalize("NFC", f.stem) not in {Path(n).stem for n in names}:
+            f.unlink()
     for name, path in names.items():
         shutil.copyfile(path, sub / "raw" / name)
     parser_mod.CONVERTED_HWPX_DIR = work / "hwpx"
     summaries = parser_mod.parse_all_raw_docs(raw_docs_dir=sub / "raw", parsed_json_dir=sub / "parsed", max_workers=1)
     if failed := [f"{s.get('source_file')}: {str(s['error'])[:120]}" for s in summaries if "error" in s]:
         raise Stop("읽지 못한 문서가 있습니다.\n  " + "\n  ".join(failed))
+    texts = {}
+    for f in (sub / "parsed").glob("*.json"):
+        doc = _read_json(f)
+        name = unicodedata.normalize("NFC", doc["source_file"])
+        texts[name] = _squeezed("".join(c["content"] for c in doc["chunks"]))
+        if doc["doc_type"] != title_of[name]:  # '(국제_영문판)'처럼 같은 단체의 다른 문서와 견줘 정한 규정명을 유지한다
+            _write_json(f, {**doc, "doc_type": title_of[name]})
+    if unlike := sorted(n for n, text in unproven.items() if texts.get(n) != text):
+        raise Stop(f"배포 DB에 실린 원본과 같은 파일이 아닙니다: {', '.join(unlike)}")
     merged = work / "merged.db"
     db_builder.build_database(
         parsed_json_dir=sub / "parsed",
@@ -399,8 +423,8 @@ def compare_reread(base_db: Path, merged_db: Path, files: set[str]) -> tuple[lis
     notes = []
     for f in sorted(files & set(now)):
         a, b = was[f], now[f]
-        moved = [f"{label} {a[k]} → {b[k]}" for k, label in (("title", "규정명"), ("date", "시행일"), ("latest", "현행")) if a[k] != b[k]]
-        notes.append(f"다시 읽음: {b['org']} {b['title']} ({b['date']}) 조항 {a['articles']} → {b['articles']}개, {a['size']:,} → {b['size']:,}자" + "".join(f" [{m}]" for m in moved))
+        problems += [f"다시 읽은 문서의 {label}이 바뀜: {f} {a[k]} → {b[k]}" for k, label in (("title", "규정명"), ("date", "시행일"), ("latest", "현행")) if a[k] != b[k]]
+        notes.append(f"다시 읽음: {b['org']} {b['title']} ({b['date']}) 조항 {a['articles']} → {b['articles']}개, {a['size']:,} → {b['size']:,}자")
     return problems, notes
 
 

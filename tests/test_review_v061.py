@@ -179,7 +179,7 @@ def test_r06_multi_row_truncation_hint_reaches_truncated_row() -> None:
     parsed = parse_first_hint_call(r1.text)
     assert parsed is not None and parsed[0] == "get_exact_article"
     r2 = svc.svc_get_exact_article(**parsed[1])
-    assert not r2.is_error and len(r2.text) > 3000
+    assert not r2.is_error and "생략" not in r2.text and len(r2.text) > 2000
 
 
 def test_r06_list_old_edition_hint_preserves_listed_edition() -> None:

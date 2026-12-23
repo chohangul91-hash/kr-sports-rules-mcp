@@ -250,7 +250,7 @@ Rule of law to ensure that all relevant stakeholders have agreed to submit to th
 International Standards , and that all measures taken in application of their anti-doping programs
 respect the Code , the International Standards , and the principles of proportionality and human
 rights.
-The C o d e
+The Code
 The Code is the fundamental and universal document upon which the World Anti-Doping Program in sport
 is based. The purpose of the Code is to advance the anti-doping effort through universal harmonization of
 core anti-doping elements. It is intended to be specific enough to achieve complete harmonization on
@@ -266,7 +266,7 @@ Level 3: Models of Best Practice and Guidelines
 1 [Comment: The Olympic Charterandthe International Convention against Doping in Sport 2005 adopted in Parison 19 October
 2005 (“UNESCO Convention”), both recognize the prevention of and the fight against doping in sport as a critical part of the
 mission of the International Olympic Committee and UNESCO, and also recognize the fundamental role of the Code .]
-I n t e r n a t i o n a l S t a n d a r d s
+International Standards
 International Standards for different technical and operational areas within the anti-doping program have been
 and will be developed in consultation with the Signatories and governments and approved by WADA . The
 purpose of the International Standards is harmonization among Anti-Doping Organizations responsible for
@@ -275,7 +275,7 @@ mandatory for compliance with the Code . The International Standards may be revi
 the WADA Executive Committee after reasonable consultation with Signatories , governments and other relevant
 stakeholders. International Standards and all revisions will be published on the WADA website and shall
 become effective on the date specified in the International Standard or revision.2
-T e c h n i c a l D o c u m e n t s
+Technical Documents
 Technical Documents relating to mandatory technical requirements for the implementation of an International
 Standard may be approved and published from time to time by the WADA Executive Committee. Adherence to
 Technical Documents is mandatory for compliance with the Code . Where the implementation of a new or
@@ -396,8 +396,10 @@ the Code is subject to applicable law.]
 Party to perform such aspects in compliance with the Code and International Standards , and the Anti-Doping
 Organization shall remain fully responsible for ensuring that any delegated aspects are performed in compliance
 with the Code .
+ARTICLE 1 DEFINITION OF DOPING
 Doping is defined as the occurrence of one or more of the anti-doping rule violations set forth in Article 2.1
 through Article 2.11 of the Code .
+ARTICLE 2 ANTI-DOPING RULE VIOLATIONS
 The purpose of Article 2 is to specify the circumstances and conduct which constitute anti-doping rule
 violations. Hearings in doping cases will proceed based on the assertion that one or more of these specific
 rules have been violated.
@@ -438,11 +440,11 @@ Prohibited Substance or a Prohibited Method .
 2.2.2 The success or failure of the Use or Attempted Use of a Prohibited Substance or Prohibited Method is
 not material. It is sufficient that the Prohibited Substance or Prohibited Method was Used or Attempted
 to be Used for an anti-doping rule violation to be committed.10
-2.3 2.4 Evading, Refusing or Failing to Submit to Sample Collection by an Athlete
+2.3 Evading, Refusing or Failing to Submit to Sample Collection by an Athlete
 Evading Sample collection; or refusing or failing to submit to Sample collection without compelling
 justification after notification by a duly authorized Person .
 11
-Whereabouts Failures by an Athlete
+2.4 Whereabouts Failures by an Athlete
 Any combination of three missed tests and/or filing failures, as defined in the International Standard for
 Results Management, within a twelve-month period by an Athlete in a Registered Testing Pool .
 2.5 Tampering or Attempted Tampering with any Part of Doping Control by an Athlete or Other Person
@@ -458,7 +460,8 @@ profiling, including data collected as part of the Athlete Biological Passport, 
 otherwise satisfy all the requirements to establish “Presence” of a Prohibited Substance under Article 2.1.
 For example, Use may be established based upon reliable analytical data from the analysis of an A Sample (without
 confirmation from an analysis of a B Sample) or from the analysis of a B Sample alone where the Anti-Doping Organization
-provides a satisfactory explanation for the lack of confirmation in the other Sample.]
+provides a satisfactory explanation for the lack of confirmation
+in the other Sample.]
 10 [Comment to Article 2.2.2: Demonstrating the “Attempted Use” of a Prohibited Substance or a Prohibited Method requires
 proof of intent on the Athlete’s part. The fact that intent may be required to prove this particular anti-doping rule violation
 does not undermine the Strict Liability principle established for violations of Article 2.1 and violations of Article 2.2 in
@@ -468,7 +471,8 @@ prohibited Out-of-Competition and the Athlete’s Use takes place Out-of-Competi
 Substance or its Metabolites or Markers in a Sample collected In-Competition is a violation of Article 2.1 regardless of
 when that Substance might have been administered.)]
 11 [Comment to Article 2.3: For example, it would be an anti-doping rule violation of “evading Sample collection” if it were
-established that an Athlete was deliberately avoiding a Doping Control official to evade notification or Testing. A violation
+established
+that an Athlete was deliberately avoiding a Doping Control official to evade notification or Testing. A violation
 of “failing to submit to Sample collection” may be based on either intentional or negligent conduct of the Athlete, while
 “evading” or “refusing” Sample collection contemplates intentional conduct by the Athlete.]
 establishes that the Possession is consistent with a Therapeutic Use Exemption (“TUE”) granted in
@@ -530,6 +534,7 @@ regulatory or professional disciplinary body, hearing body or Person conducting 
 WADA or an Anti- Doping Organization. 16
 For purposes of Article 2.11, retaliation, threatening and intimidation include an act taken against such
 Person either because the act lacks a good faith basis or is a disproportionate response.17
+ARTICLE 3 PROOF OF DOPING
 3.1 Burdens and Standards of Proof
 The Anti-Doping Organization shall have the burden of establishing that an anti-doping rule violation has
 occurred. The standard of proof shall be whether the Anti-Doping Organization has established an anti-doping
@@ -642,6 +647,7 @@ shall not constitute a defense to an anti-doping rule violation.]
 23 [Comment to Article 3.2.3 (iii): An Anti-Doping Organization would meet its burden to establish that such departure did not
 cause the Adverse Analytical Finding by showing that, for example, the B Sample opening and analysis were observed by
 an independent witness and no irregularities were observed.]
+ARTICLE 4 THE PROHIBITED LIST
 4.1 Publication and Revision of the Prohibited List
 WADA shall, as often as necessary and no less often than annually, publish the Prohibited List as an
 International Standard. The proposed content of the Prohibited List and all revisions shall be provided in
@@ -829,6 +835,7 @@ sport regarding the monitored substances. Such monitoring program reports shall 
 details that could link the monitoring results to specific Sample s. WADA shall implement measures to ensure
 that strict anonymity of individual Athletes is maintained withrespect to such reports. The reported Use or
 detected presence of a monitored substance shall notconstitute an anti-doping rule violation.
+ARTICLE 5 TESTING AND INVESTIGATIONS
 5.1 Purpose of Testing and Investigations
 Testing and investigations may be undertaken for any anti-doping purpose. 34
 5.1.1 Testing shall be undertaken to obtain analytical evidence as to whether the Athlete has violated Article
@@ -944,6 +951,7 @@ International Federation and National Anti-Doping Organization .
 5.7 Investigations and Intelligence Gathering
 Anti-Doping Organization s shall have the capability to conduct, and shall conduct, investigations and gather
 intelligence as required by the International Standard for Testing and Investigations.
+ARTICLE 6 ANALYSIS OF SAMPLES
 Sample s shall be analyzed in accordance with the following principles:
 6.1 Use of Accredited, Approved Laboratories and Other Laboratories
 For purposes of directly establishing an Adverse Analytical Finding under Article 2.1, Sample s shall be
@@ -1028,6 +1036,7 @@ Organization whose Sample s or data have been taken by WADA within a reasonable 
 possession. After analysis and any investigation of a seized Sample or data, WADA may direct another
 Anti-Doping Organization with authority to test the Athlete to assume Results Management responsibility for
 the Sample or data if a potential anti-doping rule violation is discovered.44
+ARTICLE 7 RESULTS MANAGEMENT: RESPONSIBILITY, INITIAL REVIEW, NOTICE AND PROVISIONAL SUSPENSIONS
 Results Management under the Code (as set forth in Articles 7, 8 and 13) establishes a process designed to
 resolve anti-doping rule violation matters in a fair, expeditious and efficient manner. Each Anti-Doping
 Organization conducting Results Management shall establish a process for the pre-hearing administration of
@@ -1227,6 +1236,7 @@ Disqualified under Article 10.1.]
 51 [Comment to Article 7.7: Conduct by an Athlete or other Person before the Athlete or other Person was subject to the
 authority of any Anti-Doping Organization would not constitute an anti-doping rule violation but could be a legitimate basis
 for denying the Athlete or other Person membership in a sports organization.]
+ARTICLE 8 RESULTS MANAGEMENT: RIGHT TO A FAIR HEARING AND NOTICE OF HEARING DECISION
 8.1 Fair Hearings
 For any Person who is asserted to have committed an anti-doping rule violation, the Anti-Doping
 Organization with responsibility for Results Management shall provide, at a minimum, a fair hearing within a
@@ -1265,12 +1275,14 @@ or national level, then rehearing the case de novo before CAS can be very substa
 in this Article are satisfied that their interests will be adequately protected in a single hearing, there is no need for the
 Athlete or Anti-Doping Organizations to incur the extra expense of two hearings. An Anti-Doping Organization may
 participate in the CAS hearing as an observer.]
+ARTICLE 9 AUTOMATIC DISQUALIFICATION OF INDIVIDUAL RESULTS
 An anti-doping rule violation in Individual Sports in connection with an In-Competition test automatically leads
-to Disqualificationof the result obtained in that Competition with all resulting Consequences, including
+to Disqualification of the result obtained in that Competition with all resulting Consequences, including
 forfeiture of any medals, points and prizes.55
-10.1 Disqualificationof Results in the Event during which an Anti-Doping Rule Violation Occurs
+ARTICLE 10 SANCTIONS ON INDIVIDUALS
+10.1 Disqualification of Results in the Event during which an Anti-Doping Rule Violation Occurs
 An anti-doping rule violation occurring during or in connection with an Event may, upon the decision
-of the ruling body of the Event, lead to Disqualificationof all of the Athlete’sindividual results
+of the ruling body of the Event, lead to Disqualification of all of the Athlete’sindividual results
 obtained in that Event with all Consequences, including forfeiture of all medals, points and prizes,
 except as provided in Article 10.1.1.57
 Factors to be included in considering whether to Disqualify other results in an Event might include,
@@ -1778,6 +1790,7 @@ sport-related benefits received by such Personwill be withheld by Signatories ,
 Signatories ’ member organizations and governments.
 10.15 Automatic Publication of Sanction
 A mandatory part of each sanction shall include automatic publication, as provided in Article 14.3.
+ARTICLE 11 CONSEQUENCES TO TEAMS
 11.1 Testing of Team Sports
 Where more than one member of a team in a Team Sport has been notified of an anti-doping rule violation
 under Article 7 in connection with an Event, the ruling body for the Event shall conduct appropriate Target
@@ -1794,6 +1807,7 @@ Federation may elect to establish rules imposing stricter Consequences for Team 
 than those in Article 11.2.
 79 [Comment to Article 11.3: For example, the International Olympic Committee could establish rules which would require
 Disqualification of a team from the Olympic Games based on a lesse
+ARTICLE 12 SANCTIONS BY SIGNATORIES AGAINST OTHER SPORTING BODIES
 Each Signatory shall adopt rules that obligate each of its member organizations and any other sporting body
 over which it has authority to comply with, implement, uphold and enforce the Code within that organization’s or
 body’s area of competence. When a Signatory becomes aware that one of its member organizations or other
@@ -1801,6 +1815,7 @@ sporting body over which it has authority has failed to fulfill such obligation,
 action against such organization or body.80 In particular, a Signatory ’s action and rules shall include the
 possibility of excluding all, or some group of, members of that organization or body from specified future Events
 or all Events conducted within a specified period of time.81
+ARTICLE 13 RESULTS MANAGEMENT: APPEALS
 13.1 Decisions Subject to Appeal
 Decisions made under the Code or under rules adopted pursuant to the Code may be appealed as set forth
 below in Articles 13.2 through 13.4 or as otherwise provided in the Code or International Standards . Such
@@ -1951,6 +1966,7 @@ inappropriately delayed.]
 13.7 Appeals from Decisions Suspending or Revoking Laboratory Accreditation
 Decisions by WADA to suspend or revoke a laboratory’s WADA accreditation may be appealed only by that
 laboratory with the appeal being exclusively to CAS .
+ARTICLE 14 CONFIDENTIALITY AND REPORTING
 The principles of coordination of anti-doping results, public transparency and accountability and respect for the
 privacy of all Athletes or other Person s are as follows:
 14.1 Information Concerning Adverse Analytical Findings , Atypical Findings , and other Asserted Anti- Doping Rule
@@ -2077,6 +2093,7 @@ Anti-Doping Organization s may collect, store, process or disclose personal info
 and other Person s where necessary and appropriate to conduct their Anti-Doping Activities under the Code
 and International Standards (including specifically the International Standard for the Protection of Privacy and
 Person al Information), and in compliance with applicable law.
+ARTICLE 15 IMPLEMENTATION OF DECISIONS
 15.1 Automatic Binding Effect of Decisions by Signatory Anti-Doping Organization s
 15.1.1 A decision of an anti-doping rule violation made by a Signatory Anti-Doping Organization , an appellate
 body (Article 13.2.2) or CAS shall, after the parties to the proceeding are notified, automatically be
@@ -2148,6 +2165,7 @@ recognize the finding of an anti-doping rule violation and the Athlete’s Natio
 hearing consistent with Article 8 to determine whether the longer period of Ineligibility provided in the Code should be
 imposed. A Signatory’s implementation of a decision, or its decision not to implement a decision, under Article 15.3 is
 appealable under Article 13.]
+ARTICLE 16 DOPING CONTROL FOR ANIMALS COMPETING IN SPORT
 16.1 In any sport that includes animals in Competition, the International Federation for that sport shall establish
 and implement anti-doping rules for the animals included in that sport. The anti-doping rules shall include a
 list of Prohibited Substances , appropriate Testing procedures and a list of approved laboratories for Sample
@@ -2155,9 +2173,11 @@ analysis.
 16.2 With respect to determining anti-doping rule violations, Results Management, fair hearings, Consequences,
 and appeals for animals involved in sport, the International Federation for that sport shall establish and
 implement rules that are generally consistent with Articles 1, 2, 3, 9, 10, 11, 13 and 17 of the Code .
+ARTICLE 17 STATUTE OF LIMITATIONS
 No anti-doping rule violation proceeding may be commenced against an Athlete or other Person unless he or
 she has been notified of the anti-doping rule violation as provided in Article 7, or notification has been
 reasonably attempted, within ten (10) years from the date the violation is asserted to have occurred.
+ARTICLE 18 EDUCATION
 18.1 Principles
 Education programs are central to ensure harmonized, coordinated and effective anti-doping programs at the
 international and national level. They are intended to preserve the spirit of sport and the protection of
@@ -2235,6 +2255,7 @@ be delivered by a trained and competent Person, similar to Testing whereby only 
 officers can conduct tests. In both cases, the requirement for trained personnel is to safeguard the Athlete and maintain
 consistent standards of delivery. Further details on instituting a simple accreditation program for Educators are outlined in
 the WADA Model Guidelines for Education, including best practice examples of interventions that can be implemented.]
+ARTICLE 19 RESEARCH
 19.1 Purpose and Aims of Anti-Doping Research
 Anti-doping research contributes to the development and implementation of efficient programs within Doping
 Control and to information and education regarding doping-free sport.
@@ -2264,6 +2285,7 @@ the success of the fight against doping in sport and the respect of the Code .
 All Signatories and WADA shall act in a spirit of partnership and collaboration in order to ensure
 101 [Comment: Responsibilities for Signatories and Athletes or other Persons are addressed in various Articles in the Code and
 the responsibilities listed in this part are additional to these responsibilities.]
+ARTICLE 20 ADDITIONAL ROLES AND RESPONSIBILITIES OF SIGNATORIES AND WADA
 Each Anti-Doping Organization may delegate aspects of Doping Control or anti-doping Education for which it is
 responsible but remains fully responsible for ensuring that any aspect it delegates is performed in compliance
 with the Code . To the extent such delegation is made to a Delegated Third Party that is not a Signatory , the
@@ -2617,6 +2639,7 @@ committed by Athlete Support Personnel who are subject to the Code .
 107 [Comment to Article 20.7.10: WADA is not a Testing agency, but it reserves the right, in exceptional circumstances, to
 conduct its own tests where problems have been brought to the attention of the relevant Anti-Doping Organization and
 have not been satisfactorily addressed.]
+ARTICLE 21 ADDITIONAL ROLES AND RESPONSIBILITIES OF ATHLETES AND OTHER PERSONS
 21.1 Roles and Responsibilities of Athletes
 21.1.1 To be knowledgeable of and comply with all applicable anti-doping policies and rules adopted pursuant
 to the Code .
@@ -2668,6 +2691,7 @@ Organization s.
 21.4.6 To promote anti-doping research.
 21.4.7 To plan, implement, evaluate and promote anti-doping Education in line with the requirements of the
 International Standard for Education.
+ARTICLE 22 INVOLVEMENT OF GOVERNMENTS
 Each government’s commitment to the Code will be evidenced by its signing the Copenhagen Declaration on
 Anti-Doping in Sport of 3 March 2003, and by ratifying, accepting, approving or acceding to the UNESCO
 Convention .
@@ -2727,6 +2751,7 @@ laboratory.
 ineligibility to bid for and/or host Events as provided in Articles 20.1.11, 20.3.14 and 20.6.9, and the failure
 by a government to comply with the UNESCO Convention thereafter, as determined by UNESCO, may result
 in meaningful consequences by UNESCO and WADA as determined by each organization.
+ARTICLE 23 ACCEPTANCE AND IMPLEMENTATION
 23.1 Acceptance of the Code
 23.1.1 The following entities may be Signatories to the Code : the International Olympic Committee, International
 Federations, the International Paralympic Committee, National Olympic Committees , National Paralympic
@@ -2792,6 +2817,7 @@ Conduct could not impose additional sanctions for the Use of cocaine In-Competit
 sanction scheme established in the Code. Other possible examples include rules governing the use of alcohol or oxygen.
 Similarly, an International Federation could use data from a Doping Control test to monitor eligibility relating to transgender
 and other eligibility rules.]
+ARTICLE 24 MONITORING AND ENFORCING COMPLIANCE WITH THE CODE AND UNESCO CONVENTION
 24.1 Monitoring and Enforcing Compliance with the Code 116
 24.1.1 Compliance by Signatories with the Code and the International Standards shall be monitored by WADA in
 accordance with the International Standard for Code Compliance by Signatories .
@@ -2986,6 +3012,7 @@ the Conference of Parties to the UNESCO Convention , following consultation with
 WADA . WADA shall advise governments on the implementation of the Code by the Signatories and shall
 advise Signatories on the ratification, acceptance, approval or accession to the UNESCO Convention by
 governments
+ARTICLE 25 MODIFICATION AND WITHDRAWAL
 25.1 Modification
 25.1.1 WADA shall be responsible for overseeing the evolution and improvement of the Code . Athletes and
 other stakeholders and governments shall be invited to participate in such process.
@@ -3009,6 +3036,7 @@ new or changed obligations imposed on Athletes or other Persons which can only b
 or other Persons by changes to the anti- doping rules of the relevant Signatory (e.g., an International Federation). For
 that reason, Article 25.1.4 provides for a longer period of time for each Signatory to conform its rules to the 2021 Code
 and take any necessary measures to ensure the appropriate Athletes and other Persons are bound by the rules.]
+ARTICLE 26 INTERPRETATION OF THE CODE
 26.1 The official text of the Code shall be maintained by WADA and shall be published in English and French. In
 the event of any conflict between the English and French versions, the English version shall prevail.
 26.2 The comments annotating various provisions of the Code shall be used to interpret the Code .
@@ -3026,6 +3054,7 @@ subsequent post-Code violations.
 26.7 The Purpose, Scope and Organization of the World Anti-Doping Program and the Code and Appendix 1,
 Definitions and Appendix 2, Examples of the Application of Article 10, shall be considered integral parts of
 the Code .
+ARTICLE 27 TRANSITIONAL PROVISIONS
 27.1 General Application of the 2021 Code
 The 2021 Code shall apply in full as of 1 January 2021 (the “Effective Date”).
 27.2 Non-Retroactive except for Articles 10.9.4 and 17 or Unless Principle of “Lex Mitior” Applies
@@ -3068,22 +3097,23 @@ Ineligibility in light of the removal of the substance or method from the Prohib
 rule violation has been rendered prior to the existence of the Code or under the Code in force before the 2021 Code and
 the period of Ineligibility imposed has been completely served, the 2021 Code may not be used to re-characterize the
 prior violation.]
-A D A M S : The Anti-Doping Administration and Management System is a Web-based database management tool for
+APPENDIX 1 DEFINITIONS
+ADAMS : The Anti-Doping Administration and Management System is a Web-based database management tool for
 data entry, storage, sharing, and reporting designed to assist stakeholders and WADA in their anti-doping
 operations in conjunction with data protection legislation.
-A d m i n i s t r a t i o n : Providing, supplying, supervising, facilitating, or otherwise participating in the Use or Attempted
+Administration : Providing, supplying, supervising, facilitating, or otherwise participating in the Use or Attempted
 Use by another Person of a Prohibited Substance or Prohibited Method . However, this definition shall not include
 the actions of bona fide medical personnel involving a Prohibited Substance or Prohibited Method Used for
 genuine and legal therapeutic purposes or other acceptable justification and shall not include actions involving
 Prohibited Substances which are not prohibited in Out-of-Competition Testing unless the circumstances as a
 whole demonstrate that such Prohibited Substances are not intended for genuine and legal therapeutic purposes
 or are intended to enhance sport performance.
-A d v e r s e A n a l y t i c a l F i n d i n g : A report from a WADA -accredited laboratory or other WADA -approved laboratory that,
+Adverse Analytical Finding : A report from a WADA -accredited laboratory or other WADA -approved laboratory that,
 consistent with the International Standard for Laboratories establishes in a Sample the presence of a Prohibited
 Substance or its Metabolites or Markers or evidence of the Use of a Prohibited Method .
-A d v e r s e P a s s p o r t F i n d i n g : A report identified as an Adverse Passport Finding as described in the applicable
+Adverse Passport Finding : A report identified as an Adverse Passport Finding as described in the applicable
 International Standards .
-A g g r a v a t i n g C i r c u m s t a n c e s : Circumstances involving, or actions by, an Athlete or other Person which may justify
+Aggravating Circumstances : Circumstances involving, or actions by, an Athlete or other Person which may justify
 the imposition of a period of Ineligibility greater than the standard sanction. Such circumstances and actions
 shall include, but are not limited to: the Athlete or other Person Used or Possessed multiple Prohibited
 Substances or Prohibited Methods , Used or Possessed a Prohibited Substance or Prohibited Method on multiple
@@ -3094,17 +3124,17 @@ adjudication of an anti-doping rule violation; or the Athlete or other Person en
 Management. For the avoidance of doubt, the examples of circumstances and conduct described herein are not
 exclusive and other similar circumstances or conduct may also justify the imposition of a longer period of
 Ineligibility .
-A n t i -D o p i n g A c t i v i t i e s : Anti-doping Education and information, test distribution planning, maintenance of a
+Anti-Doping Activities : Anti-doping Education and information, test distribution planning, maintenance of a
 Registered Testing Pool , managing Athlete Biological Passports , conducting Testing, organizing analysis of
 Sample s, gathering of intelligence and conduct of investigations, processing of TUE applications, Results
 Management, monitoring and enforcing compliance with any Consequences imposed, and all other activities
 related to anti-doping to be carried out by or on behalf of an Anti-Doping Organization , as set out in the Code
 and/or the International Standards .
-A n t i -D o p i n g O r g a n i z a t i o n : WADA or a Signatory that is responsible for adopting rules for initiating, implementing
+Anti-Doping Organization : WADA or a Signatory that is responsible for adopting rules for initiating, implementing
 or enforcing any part of the Doping Control process. This includes, for example, the International Olympic
 Committee, the International Paralympic Committee, other Major Event Organizations that conduct Testing at their
 Events, International Federations, and National Anti-Doping Organization s.
-A t h l e t e : Any Person who competes in sport at the international level (as defined by each International
+Athlete : Any Person who competes in sport at the international level (as defined by each International
 Federation) or the national level (as defined by each National Anti-Doping Organization ). An Anti-Doping
 Organization has discretion to apply anti-doping rules to an Athlete who is neither an International-Level Athlete
 nor a National-Level Athlete , and thus to bring them within the definition of “Athlete .” In relation to Athletes who
@@ -3119,27 +3149,27 @@ Consequences set forth in the Code must be applied. For purposes of Article 2.8 
 purposes of anti-doping information and Education, any Person who participates in sport under the authority of
 any Signatory , government, or other sports organization accepting the Code is an Athlete .
 122
-A t h l e t e B i o l o g i c a l P a s s p o r t : The program and methods of gathering and collating data as described in the
+Athlete Biological Passport : The program and methods of gathering and collating data as described in the
 International Standard for Testing and Investigations and International Standard for Laboratories.
-A t h l e t e S u p p o r t P e r s o n n e l : Any coach, trainer, manager, agent, team staff, official, medical, paramedical
+Athlete Support Personnel : Any coach, trainer, manager, agent, team staff, official, medical, paramedical
 personnel, parent or any other Person working with, treating or assisting an Athlete participating in or preparing
 for sports Competition.
-A t t e m p t : Purposely engaging in conduct that constitutes a substantial step in a course of conduct planned to
+Attempt : Purposely engaging in conduct that constitutes a substantial step in a course of conduct planned to
 culminate in the commission of an anti-doping rule violation. Provided, however, there shall be no anti-doping
 rule violation based solely on an Attempt to commit a violation if the Person renounces the Attempt prior to it
 being discovered by a third party not involved in the Attempt .
-A t y p i c a l F i n d i n g : A report from a WADA -accredited laboratory or other WADA -approved laboratory which requires
+Atypical Finding : A report from a WADA -accredited laboratory or other WADA -approved laboratory which requires
 further investigation as provided by the International Standard for Laboratories or related Technical Documents
 prior to the determination of an Adverse Analytical Finding .
-A t y p i c a l P a s s p o r t F i n d i n g : A report described as an Atypical Passport Finding as described in the applicable
+Atypical Passport Finding : A report described as an Atypical Passport Finding as described in the applicable
 International Standards .
-C A S : The Court of Arbitration for Sport.
-C o d e : The World Anti-Doping Code .
-C o m p e t i t i o n : A single race, match, game or singular sport contest. For example, a basketball game or the finals
+CAS : The Court of Arbitration for Sport.
+Code : The World Anti-Doping Code .
+Competition : A single race, match, game or singular sport contest. For example, a basketball game or the finals
 of the Olympic 100-meter race in athletics. For stage races and other sport contests where prizes are awarded
 on a daily or other interim basis the distinction between a Competition and an Event will be as provided in the
 rules of the applicable International Federation.
-C o n s e q u e n c e s o f A n t i -D o p i n g R u l e V i o l a t i o n s (“ C o n s e q u e n c e s” ) : An other Person ’s violation of an
+Consequences of Anti-Doping Rule Violations (“ Consequences” ) : An other Person ’s violation of an
 anti-doping rule may result in one or more of the following: (a) Disqualification means the Athlete’s results in a
 particular Competition or Event are invalidated, with all resulting Consequences including forfeiture of any medals,
 points and prizes; (b) Ineligibility means the Athlete or other Person is barred on account of an anti-doping rule
@@ -3150,7 +3180,7 @@ Financial Consequences means a financial sanction imposed for an anti-doping rul
 associated with an anti-doping rule violation; and (e) Public Disclosure means the dissemination or distribution of
 information to the general public or Person s beyond those Person s entitled to earlier notification in accordance
 with Article 14. Teams in Team Sports may also be subject to Consequences as provided in Article 11.
-C o n t a m i n a t e d P r o d u c t : A product that contains a Prohibited Substance that is not disclosed on the product label
+Contaminated Product : A product that contains a Prohibited Substance that is not disclosed on the product label
 or in information available in a reasonable Internet search.
 Athlete’s or 122 [Comment to Athlete: Individuals who participate in sport may fall in one of five categories: 1) International-Level Athlet e,
 2) National-Level Athlete, 3) individuals who are not International- or National-Level Athletes but over whom the
@@ -3159,27 +3189,27 @@ International Federation or National Anti-Doping Organization has chosen to exer
 authority. All International- or National-Level Athletes are subject to the anti-doping rules of the Code, with the precise
 definitions of international and national level sport to be set forth in the anti-doping rules of the International Federations
 and National Anti-Doping Organizations.]
-D e c i s i o n L i m i t : The value of the result for a threshold substance in a Sample , above which an Adverse Analytical Finding
+Decision Limit : The value of the result for a threshold substance in a Sample , above which an Adverse Analytical Finding
 shall be reported, as defined in the International Standard for Laboratories.
-D e l e g a t e d T h i r d P a r t y : Any Person to which an Anti-Doping Organization delegates any aspect of Doping Control
+Delegated Third Party : Any Person to which an Anti-Doping Organization delegates any aspect of Doping Control
 or anti-doping Education programs including, but not limited to, third parties or other Anti-Doping Organization s
 that conduct Sample collection or other Doping Control services or anti-doping Educational programs for the
 Anti-Doping Organization , or individuals serving as independent contractors who perform Doping Control services
 for the Anti-Doping Organization (e.g., non-employee Doping Control officers or chaperones). This definition does
 not include CAS .
-D i s q u a l i f i c a t i o n : See Consequences of Anti-Doping Rule Violations above.
-D o p i n g C o n t r o l : All steps and processes from test distribution planning through to ultimate disposition of any
+Disqualification : See Consequences of Anti-Doping Rule Violations above.
+Doping Control : All steps and processes from test distribution planning through to ultimate disposition of any
 appeal and the enforcement of Consequences, including all steps and processes in between, including but not
 limited to, Testing, investigation, whereabouts, TUEs , Sample collection and handling, laboratory analysis, Results
 Management and investigations or proceedings relating to violations of Article 10.14 (Status During Ineligibility or
 Provisional Suspension ).
 E d ucat i on: The process of learning to instill values and develop behaviors that foster and protect the spirit of
 sport, and to prevent intentional and unintentional doping.
-E v e n t : A series of individual Competitions conducted together under one ruling body (e.g., the Olympic Games,
+Event : A series of individual Competitions conducted together under one ruling body (e.g., the Olympic Games,
 World Championships of an International Federation, or Pan American Games).
-E v e n t P e r i o d : The time between the beginning and end of an Event, as established by the ruling body of the Event.
-E v e n t V e n u e s : Those venues so designated by the ruling body for the Event
-F a u l t : Fault is any breach of duty or any lack of care appropriate to a particular situation. Factors to be taken
+Event Period : The time between the beginning and end of an Event, as established by the ruling body of the Event.
+Event Venues : Those venues so designated by the ruling body for the Event
+Fault : Fault is any breach of duty or any lack of care appropriate to a particular situation. Factors to be taken
 into consideration in assessing an Athlete’s or other Person ’s degree of Fault include, for example, the Athlete’s
 or other Person ’s experience, whether the Athlete or other Person is a Protected Person , special considerations
 such as impairment, the degree of risk that should have been perceived by the Athlete and the level of care
@@ -3190,8 +3220,8 @@ example, the fact that an Athlete would lose the opportunity to earn large sums 
 Ineligibility , or the fact that the Athlete only has a short time left in a career, or the timing of the sporting
 calendar, would not be relevant factors to be considered in reducing the period of Ineligibility under Article 10.6.1
 or 10.6.2.123
-F i n a n c i a l C o n s e q u e n c e s : See Consequences of Anti-Doping Rule Violations above.
-I n-C o m p e t i t i o n : The period commencing at 11:59 p.m. on the day before a Competition in which the Athlete is
+Financial Consequences : See Consequences of Anti-Doping Rule Violations above.
+In-Competition : The period commencing at 11:59 p.m. on the day before a Competition in which the Athlete is
 scheduled to participate through the end of such Competition and the Sample collection process related to such
 Competition. Provided, however, WADA may approve, for a particular sport, an alternative definition if an
 International Federation provides a compelling justification that a different definition is necessary for its sport;
@@ -3206,37 +3236,37 @@ among Athletes across all sports, eliminates or reduces confusion among Athletes
 In-Competition Testing, avoids inadvertent Adverse Analytical Findings in between Competitions during an Event and
 assists in preventing any potential performance enhancement benefits from Substances prohibited Out-of-Competition being
 carried over to the Competition period.]
-I n d e p e n d e n t O b s e r v e r P r o g r a m : A team of observers and/or auditors, under the supervision of WADA , who
+Independent Observer Program : A team of observers and/or auditors, under the supervision of WADA , who
 observe and provide guidance on the Doping Control process prior to or during certain Events and report on
 their observations as part of WADA ’s compliance monitoring program.
-I n d i v i d u a l S p o r t : Any sport that is not a Team Sport .
-I n e l i g i b i l i t y : See Consequences of Anti-Doping Rule Violations above.
-I n s t i t u t i o n a l I n d e p e n d e n c e : Hearing panels on appeal shall be fully independent institutionally from the
+Individual Sport : Any sport that is not a Team Sport .
+Ineligibility : See Consequences of Anti-Doping Rule Violations above.
+Institutional Independence : Hearing panels on appeal shall be fully independent institutionally from the
 Anti-Doping Organization responsible for Results Management. They must therefore not in any way be
 administered by, connected or subject to the Anti-Doping Organization responsible for Results Management.
-I n t e r n a t i o n a l E v e n t : An Event or Competition where the International Olympic Committee, the International
+International Event : An Event or Competition where the International Olympic Committee, the International
 Paralympic Committee, an International Federation, a Major Event Organization, or another international sport
 organization is the ruling body for the Event or appoints the technical officials for the Event.
-I n t e r n a t i o n a l -L e v e l A t h l e t e : Athletes who compete in sport at the international level, as defined by each
+International-Level Athlete : Athletes who compete in sport at the international level, as defined by each
 International Federation, consistent with the International Standard for Testing and Investigations.125
-I n t e r n a t i o n a l S t a n d a r d : A standard adopted by WADA in support of the Code . Compliance with an International
+International Standard : A standard adopted by WADA in support of the Code . Compliance with an International
 Standard (as opposed to another alternative standard, practice or procedure) shall be sufficient to conclude that
 the procedures addressed by the International Standard were performed properly. International Standards shall
 include any Technical Documents issued pursuant to the International Standard.
-M a j o r E v e n t O r g a n i z a t i o n s : The continental associations of National Olympic Committees and other international
+Major Event Organizations : The continental associations of National Olympic Committees and other international
 multi-sport organizations that function as the ruling body for any continental, regional or other International
 Event .
-M a r k e r : A compound, group of compounds or biological variable(s) that indicates the Use of a Prohibited
+Marker : A compound, group of compounds or biological variable(s) that indicates the Use of a Prohibited
 Substance or Prohibited Method .
-M e t a b o l i t e : Any substance produced by a biotransformation process.
-M i n i m u m R e p o r t i n g L e v e l : The estimated concentration of a Prohibited Substance or its Metabolite(s) or Marker (s) in
+Metabolite : Any substance produced by a biotransformation process.
+Minimum Reporting Level : The estimated concentration of a Prohibited Substance or its Metabolite(s) or Marker (s) in
 a Sample below which WADA -accredited laboratories should not report that Sampleas an Adverse Analytical Finding.
-M i n o r : A natural Person who has not reached the age of eighteen years.
-N a t i o n a l A n t i -D o p i n g O r g a n i z a t i o n : The entity(ies) designated by each country as possessing the primary authority
+Minor : A natural Person who has not reached the age of eighteen years.
+National Anti-Doping Organization : The entity(ies) designated by each country as possessing the primary authority
 and responsibility to adopt and implement anti-doping rules, direct the collection of Sample s, manage of test
 results and conduct Results Management at the national level. If this designation has not been made by the
 competent public authority(ies), the entity shall be the country’s National Olympic Committee or its designee.
-N a t i o n a l E v e n t : A sport Event or Competition involving International- or National-Level Athletes that is not an
+National Event : A sport Event or Competition involving International- or National-Level Athletes that is not an
 International Event .
 125 [Comment to International-Level Athlete: Consistent with the International Standard for Testing and Investigations, the
 International Federation is free to determine the criteria it will use to classify Athletes as International-Level Athletes, e.g.,
@@ -3244,22 +3274,22 @@ by ranking, by participation in particular International Events, by type of lice
 criteria in clear and concise form, so that Athletes are able to ascertain quickly and easily when they will become
 classified as International-Level Athletes. For example, if the criteria include participation in certain International Events,
 then the International Federation must publish a list of those International Events.]
-N a t i o n a l -L e v e l A t h l e t e : Athletes who compete in sport at the national level, as defined by each National
+National-Level Athlete : Athletes who compete in sport at the national level, as defined by each National
 Anti-Doping Organization , consistent with the International Standard for Testing and Investigations.
-N a t i o n a l O l y m p i c C o m m i t t e e : The organization recognized by the International Olympic Committee. The term
+National Olympic Committee : The organization recognized by the International Olympic Committee. The term
 National Olympic Committee shall also include the National Sport Confederation in those countries where the
 National Sport Confederation assumes typical National Olympic Committee responsibilities in the anti-doping area.
-N o F a u l t o r N e g l i g e n c e : The Athlete or other Person ’s establishing that he or she did not know or suspect, and
+No Fault or Negligence : The Athlete or other Person ’s establishing that he or she did not know or suspect, and
 could not reasonably have known or suspected even with the exercise of utmost caution, that he or she had
 Used or been administered the Prohibited Substance or Prohibited Method or otherwise violated an anti-doping
 rule. Except in the case of a Protected Person or Recreational Athlete , for any violation of Article 2.1, the Athlete
 must also establish how the Prohibited Substance entered the Athlete’s system.
-N o S i g n i f i c a n t F a u l t o r N e g l i g e n c e : The Athlete or other Person ’s establishing that any Fault or Negligence , when
+No Significant Fault or Negligence : The Athlete or other Person ’s establishing that any Fault or Negligence , when
 viewed in the totality of the circumstances and taking into account the criteria for No Fault or Negligence , was
 not significant in relationship to the anti-doping rule violation. Except in the case of a Protected Person
 or Recreational Athlete , for any violation of Article 2.1, the Athlete must also establish how the Prohibited
 Substance entered the Athlete’s system.
-O p e r a t i o n a l I n d e p e n d e n c e : This means that (1) board members, staff members, commission members, consultants
+Operational Independence : This means that (1) board members, staff members, commission members, consultants
 and officials of the Anti-Doping Organization with responsibility for Results Management or its affiliates (e.g.,
 member federation or confederation), as well as any Person involved in the investigation and pre-adjudication of
 the matter cannot be appointed as members and/or clerks (to the extent that such clerk is involved in the
@@ -3268,10 +3298,10 @@ responsibility for Results Management and (2) hearing panels shall be in a posit
 decision-making process without interference from the Anti-Doping Organization or any third party. The objective
 is to ensure that members of the hearing panel or individuals otherwise involved in the decision of the hearing
 panel, are not involved in the investigation of, or decisions to proceed with, the case.
-O u t-o f -C o m p e t i t i o n : Any period which is not In-Competition .
-P a r t i c i p a n t : Any Athlete or Athlete Support Person .
-P e r s o n : A natural Person or an organization or other entity.
-P o s s e s s i o n : The actual, physical Possession, or the constructive Possession (which shall be found only if the
+Out-of-Competition : Any period which is not In-Competition .
+Participant : Any Athlete or Athlete Support Person .
+Person : A natural Person or an organization or other entity.
+Possession : The actual, physical Possession, or the constructive Possession (which shall be found only if the
 Person has exclusive control or intends to exercise control over the Prohibited Substance or Prohibited Method
 or the premises in which a Prohibited Substance or Prohibited Method exists); provided, however, that if the
 Person does not have exclusive control over the Prohibited Substance or Prohibited Method or the premises in
@@ -3291,20 +3321,20 @@ under the joint control of an Athlete and spouse, the Anti-Doping Organization m
 anabolic steroids were in the cabinet and that the Athlete intended to exercise control over them. The act of purchasing a
 Prohibited Substance alone constitutes Possession, even where, for example, the product does not arrive, is received by
 someone else, or is sent to a third party address.]
-P r o h i b i t e d L i s t : The list identifying the Prohibited Substances and Prohibited Methods .
-P r o h i b i t e d M e t h o d : Any method so described on the Prohibited List .
-P r o h i b i t e d S u b s t a n c e : Any substance, or class of substances, so described on the Prohibited List .
-P r o t e c t e d P e r s o n : An Athlete or other natural Person who at the time of the anti-doping rule violation: (i) has
+Prohibited List : The list identifying the Prohibited Substances and Prohibited Methods .
+Prohibited Method : Any method so described on the Prohibited List .
+Prohibited Substance : Any substance, or class of substances, so described on the Prohibited List .
+Protected Person : An Athlete or other natural Person who at the time of the anti-doping rule violation: (i) has
 not reached the age of sixteen (16) years; (ii) has not reached the age of eighteen (18) years and is not
 included in any Registered Testing Pool and has never competed in any International Event in an open category;
 or (iii) for reasons other than age has been determined to lack legal capacity under applicable national
 legislation.127
-P r o v i s i o n a l H e a r i n g : For purposes of Article 7.4.3, an expedited abbreviated hearing occurring prior to a hearing
+Provisional Hearing : For purposes of Article 7.4.3, an expedited abbreviated hearing occurring prior to a hearing
 under Article 8 that provides the Athlete with notice and an opportunity to be heard in either written or oral
 form.128
-P r o v i s i o n a l S u s p e n s i o n : See Consequences of Anti-Doping Rule Violations above.
-P u b l i c l y D i s c l o s e : See Consequences of Anti-Doping Rule Violations above.
-R e c r e a t i o n a l A t h l e t e : A natural Person who is so defined by the relevant National Anti-Doping Organization ;
+Provisional Suspension : See Consequences of Anti-Doping Rule Violations above.
+Publicly Disclose : See Consequences of Anti-Doping Rule Violations above.
+Recreational Athlete : A natural Person who is so defined by the relevant National Anti-Doping Organization ;
 provided, however, the term shall not include any Person who, within the five (5) years prior to committing any
 anti-doping rule violation, has been an International-Level Athlete (as defined by each International Federation
 consistent with the International Standard for Testing and Investigations) or National- Level Athlete (as defined by
@@ -3313,11 +3343,11 @@ has represented any country in an International Event in an open category or has
 Registered Testing Pool or other whereabouts information pool maintained by any International Federation or
 National Anti-Doping Organization .
 129
-R e g i o n a l A n t i -D o p i n g O r g a n i z a t i o n : A regional entity designated by member countries to coordinate and manage
+Regional Anti-Doping Organization : A regional entity designated by member countries to coordinate and manage
 delegated areas of their national anti-doping programs, which may include the adoption and implementation of
 anti-doping rules, the planning and collection of Sample s, the management of results, the review of TUEs , the
 conduct of hearings, and the conduct of Educational programs at a regional level.
-R e g i s t e r e d T e s t i n g P o o l : The pool of highest-priority Athletes established separately at the international level by
+Registered Testing Pool : The pool of highest-priority Athletes established separately at the international level by
 International Federations and at the national level by National Anti-Doping Organization s, who are subject to
 focused In-Competition and Out-of-Competition Testing as part of that International Federation’s or National
 Anti-Doping Organization ’s test distribution plan and therefore are required to provide whereabouts information as
@@ -3333,21 +3363,21 @@ on the merits of the case. By contrast, an “expedited hearing, ” as that ter
 the merits conducted on an expedited time schedule.]
 129 [Comment to Recreational Athlete: The term “open category” is meant to exclude competition that is limited to junior or
 age group categories.]
-R e s u l t s M a n a g e m e n t : The process encompassing the timeframe between notification as per Article 5 of the
+Results Management : The process encompassing the timeframe between notification as per Article 5 of the
 International Standard for Results Management, or in certain cases (e.g., Atypical Finding , Athlete Biological
 Passport , whereabouts failure), such pre-notification steps expressly provided for in Article 5 of the International
 Standard for Results Management, through the charge until the final resolution of the matter, including the end
 of the hearing process at first instance or on appeal (if an appeal was lodged).
-S a m p l e o r S p e c i m e n : Any biological material collected for the purposes of Doping Control .
+Sample or Specimen : Any biological material collected for the purposes of Doping Control .
 130
-S i g n a t o r i e s : Those entities accepting the Code and agreeing to implement the Code , as provided in Article 23.
-S p e c i f i e d M e t h o d : See Article 4.2.2.
-S p e c i f i e d S u b s t a n c e : See Article 4.2.2.
-S t r i c t L i a b i l i t y : The rule which provides that under Article 2.1 and Article 2.2, it is not necessary that intent,
+Signatories : Those entities accepting the Code and agreeing to implement the Code , as provided in Article 23.
+Specified Method : See Article 4.2.2.
+Specified Substance : See Article 4.2.2.
+Strict Liability : The rule which provides that under Article 2.1 and Article 2.2, it is not necessary that intent,
 Fault , Negligence , or knowing Use on the Athlete’s part be demonstrated by the Anti-Doping Organization in
 order to establish an anti-doping rule violation.
-S u b s t a n c e o f A b u s e : See Article 4.2.3.
-S u b s t a n t i a l A s s i s t a n c e : For purposes of Article 10.7.1, a Person providing Substantial Assistance must: (1) fully
+Substance of Abuse : See Article 4.2.3.
+Substantial Assistance : For purposes of Article 10.7.1, a Person providing Substantial Assistance must: (1) fully
 disclose in a signed written statement or recorded interview all information he or she possesses in relation to
 anti-doping rule violations or other proceeding described in Article 10.7.1.1, and (2) fully cooperate with the
 investigation and adjudication of any case related to that information, including, for example, presenting
@@ -3355,7 +3385,7 @@ testimony at a hearing if requested to do so by an Anti-Doping Organization or h
 information provided must be credible and must comprise an important part of any case or proceeding which is
 initiated or, if no case or proceeding is initiated, must have provided a sufficient basis on which a case or
 proceeding could have been brought.
-T a m p e r i n g : Intentional conduct which subverts the Doping Control process but which would not otherwise be
+Tampering : Intentional conduct which subverts the Doping Control process but which would not otherwise be
 included in the definition of Prohibited Methods . Tampering shall include, without limitation, offering or accepting
 a bribe to perform or fail to perform an act, preventing the collection of a Sample , affecting or making
 impossible the analysis of a Sample , falsifying documents submitted to an Anti-Doping Organization or TUE
@@ -3363,7 +3393,7 @@ committee or hearing panel, procuring false testimony from witnesses, committing
 the Anti-Doping Organization or hearing body to affect Results Management or the imposition of Consequences,
 and any other similar intentional interference or Attempted interference with any aspect of Doping Control .
 131
-T a r g e t T e s t i n g : Selection of specific Athletes for Testing based on criteria set forth in the International Standard
+Target Testing : Selection of specific Athletes for Testing based on criteria set forth in the International Standard
 for Testing and Investigations.
 130 [Comment to Sample or Specimen: It has sometimes been claimed that the collection of blood Samples violates the
 tenets of certain religious or cultural groups. It has been determined that there is no basis for any such claim.]
@@ -3375,15 +3405,15 @@ process. See Article 10.9.3.3. However, actions taken as part of a Person's legi
 violation charge shall not be considered Tampering. Offensive conduct towards a Doping Control official or other Person
 involved in Doping Control which does not otherwise constitute Tampering shall be addressed in the disciplinary rules of
 sport organizations.]
-T e a m S p o r t : A sport in which the substitution of players is permitted during a Competition.
-T e c h n i c a l D o c u m e n t : A document adopted and published by WADA from time to time containing mandatory
+Team Sport : A sport in which the substitution of players is permitted during a Competition.
+Technical Document : A document adopted and published by WADA from time to time containing mandatory
 technical requirements on specific anti-doping topics as set forth in an International Standard.
-T e s t i n g : The parts of the Doping Control process involving test distribution planning, Sample collection, Sample
+Testing : The parts of the Doping Control process involving test distribution planning, Sample collection, Sample
 handling, and Sample transport to the laboratory.
-T h e r a p e u t i c U s e E x e m p t i o n ( T U E ) : A Therapeutic Use Exemption allows an Athlete with a medical condition to
+Therapeutic Use Exemption (TUE) : A Therapeutic Use Exemption allows an Athlete with a medical condition to
 Use a Prohibited Substance or Prohibited Method , but only if the conditions set out in Article 4.4 and the
 International Standard for Therapeutic Use Exemptions are met.
-T r a f f i c k i n g : Selling, giving, transporting, sending, delivering or distributing (or Possessing for any such purpose) a
+Trafficking : Selling, giving, transporting, sending, delivering or distributing (or Possessing for any such purpose) a
 Prohibited Substance or Prohibited Method (either physically or by any electronic or other means) by an Athlete ,
 Athlete Support Person or any other Person subject to the authority of an Anti-Doping Organization to any third
 party; provided, however, this definition shall not include the actions of bona fide medical personnel involving a
@@ -3391,13 +3421,13 @@ Prohibited Substance Used for genuine and legal therapeutic purposes or other ac
 not include actions involving Prohibited Substances which are not prohibited in Out-of-Competition Testing unless
 the circumstances as a whole demonstrate such Prohibited Substances are not intended for genuine and legal
 therapeutic purposes or are intended to enhance sport performance.
-U N E S C O C o n v e n t i o n : The International Convention against Doping in Sport adopted by the 33rd session of the
+UNESCO Convention : The International Convention against Doping in Sport adopted by the 33rd session of the
 UNESCO General Conference on 19 October 2005, including any and all amendments adopted by the States
 Parties to the Convention and the Conference of Parties to the International Convention against Doping in Sport.
-U s e : The utilization, application, ingestion, injection or consumption by any means whatsoever of any Prohibited
+Use : The utilization, application, ingestion, injection or consumption by any means whatsoever of any Prohibited
 Substance or Prohibited Method .
-W A D A : The World Anti-Doping Agency.
-W i t h o u t P r e j u d i c e A g r e e m e n t : For purposes of Articles 10.7.1.1 and 10.8.2, a written agreement between an
+WADA : The World Anti-Doping Agency.
+Without Prejudice Agreement : For purposes of Articles 10.7.1.1 and 10.8.2, a written agreement between an
 Anti-Doping Organization and an Athlete or other Person that allows the Athlete or other Person to provide
 information to the Anti-Doping Organization in a defined time-limited setting with the understanding that, if an
 agreement for Substantial Assistance or a case resolution agreement is not finalized, the information provided by
@@ -3408,50 +3438,50 @@ Person against the Anti-Doping Organization in any Results Management proceeding
 agreement shall not preclude the Anti-Doping Organization , Athlete or other Person from using any information or
 evidence gathered from any source other than during the specific time-limited setting described in the
 agreement.
-A g g r a v a t i n g F a c t o r s : This term encompasses a deliberate attempt to circumvent or undermine the Code or the
+Aggravating Factors : This term encompasses a deliberate attempt to circumvent or undermine the Code or the
 International Standards and/or to corrupt the anti-doping system, an attempt to cover up non-compliance, or any
 other form of bad faith on the part of the Signatory in question; a persistent refusal or failure by the Signatory
 to make any reasonable effort to correct Non-Conformities that are notified to it by WADA ; repeat offending; and
 any other factor that aggravates the Signatory 's non-compliance.
-A p p r o v e d T h i r d P a r t y : One or more Anti-Doping Organization s and/or Delegated Third Parties selected or
+Approved Third Party : One or more Anti-Doping Organization s and/or Delegated Third Parties selected or
 approved by WADA , following consultation with the non-compliant Signatory , to Supervise or Takeover some or all
 of that Signatory 's Anti-Doping Activities . As a last resort, if there is no other suitable body available, then WADA
 may carry out this function itself.
-C r i t i c a l : A requirement that is considered to be Critical to the fight against doping in sport. See further Annex A
+Critical : A requirement that is considered to be Critical to the fight against doping in sport. See further Annex A
 of the International Standard for Code Compliance by Signatories .
-F i n e : Payment by the Signatory of an amount that reflects the seriousness of the non-compliance/Aggravating
+Fine : Payment by the Signatory of an amount that reflects the seriousness of the non-compliance/Aggravating
 Factors , its duration, and the need to deter similar conduct in the future. In a case that does not involve
 non-compliance with any Critical requirements, the Fine shall not exceed the lower of (a) 10% of the Signatory’s
 total annual budgeted expenditure; and (b) US$100,000. The Fine will be applied by WADA to finance further
 Code compliance monitoring activities and/or anti-doping Education and/or anti-doping research.
-G e n e r a l : A requirement that is considered to be important to the fight against doping in sport but does not fall
+General : A requirement that is considered to be important to the fight against doping in sport but does not fall
 into the categories of Critical or High Priority . See further Annex A of the International Standard for Code
 Compliance by Signatories .
-H i g h P r i o r i t y : A requirement that is considered to be High Priority but not Critical in the fight against doping in
+High Priority : A requirement that is considered to be High Priority but not Critical in the fight against doping in
 sport. See further Annex A of the International Standard for Code Compliance by Signatories .
-N o n-C o n f o r m i t y : Where a Signatory is not complying with the Code and/or one or more International Standards
+Non-Conformity : Where a Signatory is not complying with the Code and/or one or more International Standards
 and/or any requirements imposed by the WADA Executive Committee, but the opportunities provided in the
 International Standard for Code Compliance by Signatories to correct the Non-Conformity /Non-Conformities have
 not yet expired and so WADA has not yet formally alleged that the Signatory is non-compliant.
-R e i n s t a t e m e n t : When a Signatory that was previously declared non-compliant with the Code and/or the
+Reinstatement : When a Signatory that was previously declared non-compliant with the Code and/or the
 International Standards is determined to have corrected that non-compliance and to have met all of the other
 conditions imposed in accordance with Article 11 of the International Standard for Code Compliance by Signatories
 for Reinstatement of its name to the list of Code-compliant Signatories (and Reinstated shall be interpreted
 accordingly).
-R e p r e s e n t a t i v e s : Officials, directors, officers, elected members, employees, and committee members of the
+Representatives : Officials, directors, officers, elected members, employees, and committee members of the
 Signatory or other body in question, and also (in the case of a National Anti-Doping Organization or a National
 Olympic Committee acting as a National Anti-Doping Organization ) Representatives of the government of the
 country of that National Anti-Doping Organization or National Olympic Committee .
-S p e c i a l M o n i t o r i n g : Where, as part of the consequences imposed on a non-compliant Signatory , WADA applies a
+Special Monitoring : Where, as part of the consequences imposed on a non-compliant Signatory , WADA applies a
 system of specific and ongoing monitoring to some or all of the Signatory’s Anti-Doping Activities , to ensure that
 the Signatory is carrying out those activities in a compliant manner.
-S u p e r v i s i o n : Where, as part of the consequences imposed on a non-compliant Signatory , an Approved Third Party
+Supervision : Where, as part of the consequences imposed on a non-compliant Signatory , an Approved Third Party
 oversees and supervises the Signatory’s Anti-Doping Activities , as directed by WADA , at the Signatory's expense
 (and Supervise shall be interpreted accordingly). Where a Signatory has been declared non-compliant and has not
 yet finalized a Supervision agreement with the Approved Third Party , that Signatory shall not implement
 independently any Anti-Doping Activity in the area(s) that the Approved Third Party is to oversee and supervise
 without the express prior written agreement of WADA .
-T a k e o v e r : Where, as part of the consequences imposed on a non-compliant Signatory , an Approved Third Party
+Takeover : Where, as part of the consequences imposed on a non-compliant Signatory , an Approved Third Party
 takes over all or some of the Signatory’s Anti-Doping Activities , as directed by WADA , at the Signatory's expense.
 Where a Signatory has been declared non-compliant and has not yet finalized a Takeover agreement with the
 Approved Third Party , that Signatory shall not implement independently any Anti-Doping Activity in the area(s) that

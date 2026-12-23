@@ -92,7 +92,7 @@ def _reread_setup(tmp_path: Path, monkeypatch, parsed_body: str | None) -> tuple
     def parse(raw_docs_dir, parsed_json_dir, max_workers):
         if parsed_body is None:
             return [{"source_file": pdf.name, "error": "본문의 숫자가 빠짐"}]
-        parsed_json_dir.mkdir()
+        parsed_json_dir.mkdir(exist_ok=True)
         chunks = [dict(chunk_type="article", article_num="제1조", article_title="목적", chapter="", content=parsed_body, has_table=False)]
         doc = dict(org_name=A, doc_type="정관", effective_date="20250101", source_file=pdf.name, file_format=".hwp",
                    kordoc_converted=True, article_count=1, annex_count=0, chunks=chunks)
@@ -115,19 +115,41 @@ def test_reread_replaces_only_the_given_document(tmp_path, monkeypatch):
     assert len(body) == 4 and "다시 읽은" in body[f"{A}정관"] and body[f"{A}등록규정"] == "씨름 등록규정 본문"
     assert not any(_warnings(merged).values())
 
+    conn.execute("UPDATE regulations SET is_latest = 0 WHERE source_file = ?", [pdf.name])
     conn.execute("UPDATE articles SET content = '몰래 바뀜' WHERE content = '씨름 등록규정 본문'")
     conn.commit()
     conn.close()
-    assert any("등록규정" in p for p in lm.compare_reread(base, merged, files)[0])
+    problems = lm.compare_reread(base, merged, files)[0]
+    assert any("등록규정" in p for p in problems) and any("현행이 바뀜" in p for p in problems)
+
+
+def test_reread_keeps_the_deployed_title(tmp_path, monkeypatch):
+    """'(국제_영문판)' 같은 규정명은 다른 문서와 견줘 붙으므로, 한 건만 다시 읽어도 배포본 이름을 유지한다."""
+    work, pdf = _reread_setup(tmp_path, monkeypatch, "다시 읽은 본문")
+    with sqlite3.connect(work / "base" / "sports_rules.db") as conn:
+        conn.execute("UPDATE regulations SET doc_type = '정관(국제_영문판)' WHERE source_file = ?", [pdf.name])
+        conn.execute("UPDATE articles SET doc_type = '정관(국제_영문판)' WHERE org_name = ? AND doc_type = '정관'", [A])
+    merged, files, _ = lm.merge_reread([pdf], work)
+    assert lm.compare_reread(work / "base" / "sports_rules.db", merged, files)[0] == []
 
 
 def test_reread_refuses_a_different_original_and_unreadable_text(tmp_path, monkeypatch):
     work, pdf = _reread_setup(tmp_path, monkeypatch, None)
     with pytest.raises(lm.Stop, match="읽지 못한 문서"):
         lm.merge_reread([pdf], work)
+    (tmp_path / "newer").mkdir()
+    work, pdf = _reread_setup(tmp_path / "newer", monkeypatch, "개정된 정관 본문")
     pdf.write_bytes(b"newer edition")
     with pytest.raises(lm.Stop, match="같은 파일이 아닙니다"):
         lm.merge_reread([pdf], work)
+
+
+def test_reread_accepts_an_unrecorded_original_only_when_the_text_is_identical(tmp_path, monkeypatch):
+    """국제 연맹 문서는 수집 기록에 해시가 없어, 배포본과 글자가 모두 같은지로 원본을 확인한다."""
+    same = next(d[3] for d in BASE_DOCS if d[:2] == (A, "정관"))
+    work, pdf = _reread_setup(tmp_path, monkeypatch, same.replace(" ", "\n"))
+    (work / "base" / "crawler_state.json").write_text(json.dumps({"files": {}}), encoding="utf-8")
+    assert lm.merge_reread([pdf], work)[1] == {pdf.name}
 
 
 def test_targets_come_from_notice_and_failed_crawls(tmp_path):

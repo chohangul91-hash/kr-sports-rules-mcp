@@ -835,11 +835,15 @@ def _subject_key(doc_title: str) -> str:
 def _disambiguate_colliding_doc_types(
     conn: sqlite3.Connection,
     state_meta: dict[str, dict[str, str]],
+    settled_orgs: Iterable[str] = (),
 ) -> int:
     """동일 (org_name, doc_type)으로 충돌한 서로 다른 독립 규정들을 자동 분리합니다 (R02).
 
     동일 규정의 연도별 개정이력(예: 대한태권도협회 겨루기경기규칙, 대한체육회 정관)은 건드리지 않습니다.
+    settled_orgs는 기존 DB에서 통째로 옮긴 단체입니다. 이전 구축에서 분리와 판본 통합이 모두 끝났으므로,
+    다시 나누면 통합해 둔 옛 판본이 별개의 현행 규정으로 떨어져 나옵니다.
     """
+    settled = set(settled_orgs)
     groups = conn.execute(
         """
         SELECT org_name, doc_type
@@ -851,6 +855,8 @@ def _disambiguate_colliding_doc_types(
     renamed_count = 0
 
     for org_name, shared_doc_type in groups:
+        if org_name in settled:
+            continue
         # 초대형 합본 규정집('규정집')은 normalize_doc_type이 의도적으로 통합한 판본군이므로 재분리 제외 (R02)
         if shared_doc_type == "규정집":
             continue
@@ -1998,13 +2004,18 @@ def _open_fallback(fallback_db_path: Path) -> sqlite3.Connection:
 def _merge_missing_orgs_from_fallback(
     conn: sqlite3.Connection,
     fallback_db_path: Path,
+    untouched_orgs: Iterable[str] = (),
 ) -> list[str]:
-    """신규 빌드에서 누락된 단체의 규정·조항을 기존 DB에서 보존 병합합니다."""
+    """신규 빌드에서 누락된 단체의 규정·조항을 기존 DB에서 보존 병합합니다.
+
+    untouched_orgs는 이번에 일부러 수집하지 않은 단체로, 수집 실패가 아니므로 안내 없이 그대로 옮깁니다.
+    """
     if not fallback_db_path.exists():
         return []
     current_orgs = {
         r[0] for r in conn.execute("SELECT DISTINCT org_name FROM regulations").fetchall()
     }
+    untouched = set(untouched_orgs)
     checked_date = _fallback_checked_date(fallback_db_path)
     fb = _open_fallback(fallback_db_path)
     preserved_orgs: list[str] = []
@@ -2012,6 +2023,10 @@ def _merge_missing_orgs_from_fallback(
         for reg in fb.execute("SELECT * FROM regulations ORDER BY org_name ASC, id ASC").fetchall():
             org = reg["org_name"]
             if org in current_orgs:
+                continue
+            if org in untouched:
+                if _copy_fallback_regulation(conn, fb, reg) and org not in preserved_orgs:
+                    preserved_orgs.append(org)
                 continue
             chunks = _fallback_chunks(fb, reg["id"])
             title = _normalize_fallback_title(org, reg["doc_type"], chunks)
@@ -2231,11 +2246,13 @@ def build_database(
     as_of: str | None = None,
     crawler_state_path: Path | None = None,
     source_files: Iterable[str] | None = None,
+    untouched_orgs: Iterable[str] = (),
 ) -> dict[str, Any]:
     """parsed_json 디렉터리의 JSON을 읽어 SQLite(FTS5) DB를 재구축합니다.
 
     source_files를 주면 그 원본에서 나온 JSON만 적재합니다. 파싱 결과를 캐시해 재사용할 때, 공식 사이트에서
-    내려간 문서의 옛 JSON이 다시 실리는 것을 막습니다.
+    내려간 문서의 옛 JSON이 다시 실리는 것을 막습니다. untouched_orgs는 일부 단체만 새로 수집해 합칠 때,
+    수집하지 않은 단체를 기존 DB에서 안내 문구 없이 그대로 옮기기 위한 목록입니다.
     """
     allowed_sources = set(source_files) if source_files is not None else None
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2448,7 +2465,7 @@ def build_database(
         preserved_fallback_orgs: list[str] = []
         preserved_fallback_regs: list[str] = []
         if fallback_db_path and fallback_db_path.exists() and fallback_db_path.resolve() != tmp_db_path.resolve():
-            preserved_fallback_orgs = _merge_missing_orgs_from_fallback(conn, fallback_db_path)
+            preserved_fallback_orgs = _merge_missing_orgs_from_fallback(conn, fallback_db_path, untouched_orgs)
             if preserved_fallback_orgs:
                 logger.warning(
                     "신규 크롤링에서 누락된 %d개 단체를 기존 DB에서 보존 병합했습니다: %s",
@@ -2467,7 +2484,7 @@ def build_database(
                 )
 
         # 충돌하는 (org_name, doc_type) 그룹 중 서로 다른 독립 규정 자동 분리 (R02)
-        disambiguated_regs = _disambiguate_colliding_doc_types(conn, state_meta)
+        disambiguated_regs = _disambiguate_colliding_doc_types(conn, state_meta, settled_orgs=preserved_fallback_orgs)
         if disambiguated_regs:
             logger.info("충돌 규정명 분리 완료: %d건", disambiguated_regs)
 

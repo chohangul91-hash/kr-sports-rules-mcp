@@ -244,6 +244,7 @@ def test_audit_blocks_filename_titles(monkeypatch, tmp_path, bad, code):
         "empty_stubs": {}, "dup_latest_pairs": [],
     }
     monkeypatch.setattr(check_db_diff, "_load_db_snapshot", lambda _p: snap)
+    monkeypatch.setattr(check_db_diff, "find_unreadable_regs", lambda _p: [])
     db = tmp_path / "x.db"
     sqlite3.connect(db).close()
     assert check_db_diff.main(["--db", str(db), "--fail-on-issues"]) == code

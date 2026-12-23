@@ -42,7 +42,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-22.2"
+PARSER_VERSION = "2026-12-23.1"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -538,6 +538,45 @@ def _extract_blocks_via_textutil(filepath: Path) -> list[tuple[str, bool]]:
     text = _normalize_line_chars(proc.stdout.decode("utf-8", errors="replace"))
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     return [(ln, False) for ln in lines]
+
+
+class UnreadableDocumentError(RuntimeError):
+    """글자·숫자가 깨지거나 본문이 그림이라, 그대로 실으면 안 되는 문서 (PDFKit이 없는 Linux에서 주로 발생)."""
+
+
+MAX_GARBLED_CHARS = 5
+UNREADABLE_HINT = "PDF라면 macOS에서 scripts/run_ocr_cache.py --pdf로 본문을 저장소에 보관하세요."
+
+
+def is_heading_only(article_count: int, total_chars: int) -> bool:
+    """조문 제목만 글자이고 본문은 그림인 문서(대한루지경기연맹 정관 등)를 판별합니다."""
+    return article_count >= 5 and total_chars < article_count * 30
+
+
+_RE_MISSING_NUMBER = re.compile(
+    r"[가-힣,)(]\s+(?:년|개월|일|명|인|회|급|분의|퍼센트|세|시간|점) ?(?:이상|이하|이내|미만|전까지|이전|의 찬성|을 초과)"
+    r"|제\s*(?:항|호|조)(?=[에의을및 ])"
+)
+_RE_NUMBER_WITH_UNIT = re.compile(r"[0-9０-９]+\s*(?:년|개월|일|명|인|회|급|세|시간|점|%)|제\s*[0-9０-９]+\s*(?:항|호|조)")
+
+
+def has_missing_numbers(text: str) -> bool:
+    """'지도경력 년 이상'처럼 숫자만 통째로 빠진 본문인지 판별합니다.
+
+    숫자 글꼴에만 글자 정보가 없는 PDF(대한민국농구협회 국가대표선발및운영규정 등)는 오류 없이 숫자가 사라진다.
+    """
+    missing = len(_RE_MISSING_NUMBER.findall(text))
+    return missing >= 5 and missing * 2 > len(_RE_NUMBER_WITH_UNIT.findall(text))
+
+
+def unreadable_reason(file_format: str, article_count: int, body: str) -> str:
+    """그대로 실으면 안 되는 본문이면 이유를, 정상이면 ''을 돌려줍니다. 파싱과 배포 전 점검이 같은 기준을 씁니다."""
+    garbled = body.count("(cid:") + body.count("\ufffd")
+    if garbled >= MAX_GARBLED_CHARS:
+        return f"깨진 글자 {garbled}개"
+    if file_format == ".pdf" and is_heading_only(article_count, len(body)):
+        return f"조문 {article_count}개에 본문 {len(body)}자"
+    return "본문의 숫자가 빠짐" if has_missing_numbers(body) else ""
 
 
 def _extract_blocks_via_pdfkit(pdf_path: Path) -> list[tuple[str, bool]]:
@@ -1264,7 +1303,7 @@ def extract_blocks_from_pdf(pdf_path: Path) -> list[tuple[str, bool]]:
 
     # pdfminer 폰트 매핑 깨짐((cid:12345))이 5건 이상 발생하면 macOS PDFKit으로 폴백 (R06)
     cid_hits = sum(text.count("(cid:") for text, _ in blocks)
-    if cid_hits >= 5:
+    if cid_hits >= MAX_GARBLED_CHARS:
         try:
             pdfkit_blocks = _extract_blocks_via_pdfkit(pdf_path)
             if pdfkit_blocks:
@@ -3514,14 +3553,19 @@ def parse_single_file(filepath: Path, parsed_json_dir: Path = PARSED_JSON_DIR) -
     article_count = sum(1 for c in chunks if c.chunk_type == "article")
     annex_count = sum(1 for c in chunks if c.chunk_type == "annex")
     table_chunk_count = sum(1 for c in chunks if c.has_table)
+    # 깨진 본문을 실으면 멀쩡하던 규정까지 못 쓰게 된다. 파싱 실패로 처리하면 기존 DB의 정상본이 유지된다
+    if reason := unreadable_reason(ext, article_count, "\n".join(c.content for c in chunks)):
+        raise UnreadableDocumentError(f"읽을 수 없는 문서({reason}). {UNREADABLE_HINT}")
 
+    source_sha256 = _file_sha256(filepath)
     result: dict[str, Any] = {
         "parser_version": PARSER_VERSION,
         "org_name": org_name,
         "doc_type": doc_type,
         "effective_date": effective_date,
         "source_file": filepath.name,
-        "source_sha256": _file_sha256(filepath),
+        "source_sha256": source_sha256,
+        "ocr_cache_sha256": _ocr_cache_digest(source_sha256) if ext == ".pdf" else "",
         "file_format": ext,
         "kordoc_converted": kordoc_converted,
         "kordoc_meta": kordoc_meta,
@@ -3572,6 +3616,13 @@ def _summarize_parsed(result: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in result.items() if k != "chunks"}
 
 
+def _ocr_cache_digest(source_sha256: str) -> str:
+    """이 원본에 쓰는 보관 본문(db/ocr_cache)의 해시. 보관본을 새로 넣거나 고치면 예전 변환 결과를 버리기 위한 값입니다."""
+    name = _load_ocr_index().get(source_sha256)
+    path = _resolve_ocr_cache_path(name) if name else None
+    return _file_sha256(path) if path else ""
+
+
 def _load_reusable_summary(raw_path: Path, out_path: Path) -> dict[str, Any] | None:
     """원본과 파서 버전이 그대로인 기존 파싱 결과의 요약을 반환합니다.
 
@@ -3583,6 +3634,8 @@ def _load_reusable_summary(raw_path: Path, out_path: Path) -> dict[str, Any] | N
         cached = json.loads(out_path.read_text(encoding="utf-8"))
         if cached.get("parser_version") != PARSER_VERSION:
             return None
+        if cached.get("ocr_cache_sha256", "") != _ocr_cache_digest(str(cached.get("source_sha256") or "")):
+            return None
         if out_path.stat().st_mtime >= raw_path.stat().st_mtime:
             return _summarize_parsed(cached)
         if cached.get("source_file") == raw_path.name and cached.get("source_sha256") == _file_sha256(raw_path):
@@ -3592,12 +3645,24 @@ def _load_reusable_summary(raw_path: Path, out_path: Path) -> dict[str, Any] | N
     return None
 
 
+def _drop_stale_parse(raw_path: Path, parsed_json_dir: Path) -> None:
+    """읽을 수 없다고 판정한 원본의 예전 변환 결과(깨진 본문)가 DB 구축에 다시 쓰이지 않게 지웁니다."""
+    out_path = parsed_json_dir / f"{raw_path.stem}.json"
+    try:
+        if json.loads(out_path.read_text(encoding="utf-8")).get("source_file") == raw_path.name:
+            out_path.unlink()
+    except (OSError, ValueError):
+        pass
+
+
 def _parse_worker(args: tuple[Path, Path]) -> dict[str, Any]:
     f, parsed_json_dir = args
     try:
         return _summarize_parsed(parse_single_file(f, parsed_json_dir))
     except Exception as exc:
         logger.error("파싱 실패 (%s): %s", f.name, exc)
+        if isinstance(exc, UnreadableDocumentError):
+            _drop_stale_parse(f, parsed_json_dir)
         return {
             "source_file": f.name,
             "error": str(exc),

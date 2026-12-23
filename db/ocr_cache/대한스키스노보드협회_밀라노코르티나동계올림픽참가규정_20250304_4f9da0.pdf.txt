@@ -1,9 +1,9 @@
 F ½s
 QUALIFICATION SYSTEM - XXV OLYMPIC WINTER GAMES - MILANO CORTINA 2026
 INTERNATIONAL SKI AND SNOWBOARD FEDERATION (FIS)
-FREESTYLE SKING
+FREESTYLE SKIING
 A. EVENTS (15)
-Men's events (7) Women's events (7)_
+Men's events (7) Women's events (7)
 Mixed events (1)
 Men's Aerials
 Women's Aerials
@@ -23,57 +23,18 @@ Women's Freeski Big Air
 B.
 QUOTA PLACES
 1. Total quota places for discipline :
-Events
-Quota places
-Host country
-Total
-quota places
-Aerials
-24
-1*
-25
-Moguis/Dual Moguls**
-29
-1*
-30
-Men
-Ski Cross
-31
-32
-Freeski Halfpipe
-24
-1*
-25
-Freeski Slopestyle / Freeski Big
-29
-1*
-30
-Air
-Aerials
-24
-1*
-25
-Moguis/Dual Mogulis**
-29
-1*
-30
-Women
-Ski Cross
-31
-1*
-32
-Freeski Halfpipe
-24
-25
-Freeski slopestyle / Freeski Big
-29
-1
-30
-Aire
-Total
-274
-10
-284
+Events | Quota places | Host country quota places | Total
+Men | Aerials | 24 | 1* | 25
+Men | Moguls/Dual Moguls** | 29 | 1* | 30
+Men | Ski Cross | 31 | 1* | 32
+Men | Freeski Halfpipe | 24 | 1* | 25
+Men | Freeski Slopestyle / Freeski Big Air** | 29 | 1* | 30
+Women | Aerials | 24 | 1* | 25
+Women | Moguls/Dual Moguls** | 29 | 1* | 30
+Women | Ski Cross | 31 | 1* | 32
+Women | Freeski Halfpipe | 24 | 1* | 25
+Women | Freeski Slopestyle / Freeski Big Air** | 29 | 1* | 30
+Total | 274 | 10 | 284
 Athletes must fulfil the requirements defined in article C.
 Version 1.2
 16/11/2023
@@ -83,26 +44,18 @@ FYs
 ** Freeski Slopestyle and Freeski Big Air as well as Moguls and Dual Moguls are calculated as one
 (1) event.
 2. Maximum number of athletes per National Olympic Committee (NOC) (per sport/discipline
-andlor per event):
+and/or per event):
 Maximum quota places per NOC
-Men
-16
-Women
-16
-Team
-1 Mixed Team Aerials per NOC
-Total
-30**
+Men | 16
+Women | 16
+Team | 1 Mixed Team Aerials per NOC
+Total | 30**
 3. Maximum number of athletes per event (where applicable)
-Maximum number of athletes
-per event
-Men's event name
-4 per events
-Women's event name
-4 per events
-Total
-30**
-**A maximum of 16 men or 16 women. The NoC is entitled to the maximum quota of 32 athletes (maximum 16 per
+Maximum number of athletes per event
+Men's event name | 4 per events
+Women's event name | 4 per events
+Total | 30**
+**A maximum of 16 men or 16 women. The NOC is entitled to the maximum quota of 32 athletes (maximum 16 per
 gender) if they are qualified with at least three (3) athletes in Aerials and are eligible to form a team to participate in
 the Mixed Team Aerials (refer to Section D.2).
 4. Type of allocation of quota places:
@@ -179,7 +132,7 @@ Number of quota places
 Qualification events
 D.1:
 D.1.
-Olympic Quota Allocation List
+D.1. Olympic Quota Allocation List
 Men
 Aerials: 22
 Quota places per NOCs with athletes that are eligible will be allocated
@@ -212,22 +165,22 @@ including the host country quota, from the top of the Olympic Quota
 Allocation List downwards until the maximum total quotas per event in
 Aerials, Ski Cross, Moguls, Freeski Halfpipe, Freeski Slopestyle/Freeski
 Big Air per gender is reached.
-Once an NoC has obtained the maximum number of four (4) places in the
+Once an NOC has obtained the maximum number of four (4) places in the
 respective event, its remaining athletes will no longer be counted, and
-the next eligible Noc on the Olympic Quota Allocation List will be
+the next eligible NOC on the Olympic Quota Allocation List will be
 allocated a place.
 If there is a tie for the final allocated quota place(s) on either the male or
 female Olympic Quota Allocation Lists, the athlete with the better rank on
-the Fis points list published on 19 January 2026 will be ranked ahead. 1
+the FIS points list published on 19 January 2026 will be ranked ahead. If
 there is still a tie, the athletes will be ranked according to the number of
 1st places, 2nd places, 3rd places, etc. achieved in the World Cup events
 during the Olympic qualification period (1 July 2024- 18 January 2026)
-and Fis world Championships 2025 in the respective event.
-In case an Noc is allocated quotas in the individual events that total more
-than the maximum of 30 athletes, it is up to the Noc to select a maximum
+and FIS World Championships 2025 in the respective event.
+In case an NOC is allocated quotas in the individual events that total more
+than the maximum of 30 athletes, it is up to the NOC to select a maximum
 of 30 (maximum 16 per gender) athletes across the various events on 19-20
-January 2026 when NoCs confirm the use of allocated quota places to Fis
-(see Section G. Qualification Timeline). The NoC is entitled to the maximum
+January 2026 when NOCs confirm the use of allocated quota places to FIS
+(see Section G. Qualification Timeline). The NOC is entitled to the maximum
 quota of 32 athletes (maximum 16 per gender) if they are qualified with at
 least three (3) athletes in Aerials and are eligible to form a team to participate
 in the Mixed Team Aerials (refer to Section D.2). The returned quota places
@@ -244,38 +197,38 @@ calculated as one (1) event. Only one (1) quota place for one (1) athlete will b
 allocated for both events.
 D.2:
 D.2 Allocation of quota places for the Mixed Team Aerials (AET)
-All eligible Nocs will be entitled to enter one (1) team with a minimum of
+All eligible NOCs will be entitled to enter one (1) team with a minimum of
 three (3) athletes in the Mixed Team Event with at least one (1) athlete of
 each gender. The athletes must be eligible in the individual Aerials event
 according to C.3.
 After the allocation of 22 male and 22 female quota places have been
-made through D.1, in the event there are less than eight (8) Nocs which
+made through D.1, in the event there are less than eight (8) NOCs which
 are allowed to form one (1) team, the next eligible NOC on the *AET
 Olympic Quota Allocation List which has one (1) athlete of each gender or
-two (2) athletes of the same gender wil be allocated an additional quota
+two (2) athletes of the same gender will be allocated an additional quota
 place in the respective gender in order to form a team. The allocation of
-the additional quota place is subject to the Noc having eligible athlete(s)
-(as per C.3 Additional lIF Eligibility Criteria) to occupy the quota place. The
-allocation will continue until there are eight (8) Noc teams.
+the additional quota place is subject to the NOC having eligible athlete(s)
+(as per C.3 Additional IF Eligibility Criteria) to occupy the quota place. The
+allocation will continue until there are eight (8) NOC teams.
 Thereafter, if there are any remaining quota places, they will be allocated
 according to the system described in D.1.
 *The AET Olympic Quota Allocation list is a ranking list per NOC that is calculated
 by adding the Olympic Quota Allocation points of the best two (2) Women and best
-two (2) Men Aerials athletes per NoC.
+two (2) Men Aerials athletes per NOC.
 D.3:
 D.3 Additional participation for athletes already qualified:
 D.3.1 Freeski Halfpipe - Up to one (1) additional athlete per gender and NOC,
-already entered by the Noc in Freeski Slopestyle / Big Air, may also
+already entered by the NOC in Freeski Slopestyle / Big Air, may also
 participate in Freeski Halfpipe subject to the athlete respecting the
-eligibility criteria for Freeski Haltpipe as detailed in Section C. Athlete
+eligibility criteria for Freeski Halfpipe as detailed in Section C. Athlete
 Eligibility The maximum field size for Freeski Halfpipe will be limited to a
 maximum of 30 competitors per gender.
-D.3.2 Freeski Slopestyle / Big Air- up to one (1) additional athlete per gender and
+D.3.2 Freeski Slopestyle / Big Air - Up to one (1) additional athlete per gender and
 NOC, already entered by the NOC in Freeski Halfpipe, may also participate
 in Freeski Slopestyle and/or Big Air subject to the athlete respecting the
 eligibility criteria for Freeski Slopestyle and Freeski Big Air as detailed in
 Section C. Athlete Eligibility. The maximum field size for Freeeski Slopestyle
-ind Freeski Bia Air will be limited to a maximum of 30 competitors pe
+and Freeski Big Air will be limited to a maximum of 30 competitors per
 gender.
 D.3.3 Additional participation for athletes already qualified in at least one event
 will be allowed and limited up to a maximum field size of 30 athletes per
@@ -309,8 +262,9 @@ be provided with log-in details prior to 19 January 2026.
 Please refer to Section G. Qualification Timeline for the timeline of the quota publication, confirmation
 and reallocation dates.
 CONFIRMATION OF HOST COUNTRY PLACES
-The Host Country must confirm via the FIS on-line system by 20" January 2026 the use of its Host
+The Host Country must confirm via the FIS on-line system by 20th January 2026 the use of its Host
 Country Places.
+F. REALLOCATION OF UNUSED QUOTA PLACES
 REALLOCATION OF UNUSED QUOTA PLACES
 Version 1.2
 16/11/2023
@@ -330,17 +284,17 @@ Milestone
 Qualification Period
 16- 30 March 2025
 FIS Snowboard, Freestyle and Freeski World Championships in St.
-Moritz Engadin (SUl)
+Moritz Engadin (SUI)
 Publication of Olympic Quota Allocation List and Continental Cup
 19 January 2026
-Olympic List by FIS. FIS inform Nocs and NFs of their allocated
+Olympic List by FIS. FIS inform NOCs and NFs of their allocated
 quota places through publication on the FIS Website and provide the
 login details to access the FIS online system for confirmation of
 quota places.
 19- 20 January 2026
-The Nocs to confirm to FIS the use of the allocated quota places.
+The NOCs to confirm to FIS the use of the allocated quota places.
 21- 22 January 2026
-FIS to reallocate all unused quota places and Nocs to confirm within
+FIS to reallocate all unused quota places and NOCs to confirm within
 12 hours
 26 January 2026
 Milano Cortina 2026 Sport Entries deadline

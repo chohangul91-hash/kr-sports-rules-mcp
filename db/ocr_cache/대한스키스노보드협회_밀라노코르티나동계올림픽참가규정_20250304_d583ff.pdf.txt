@@ -17,34 +17,18 @@ Women's Slalom
 Men's Team Combined
 Women's Team Combined
 B. QUOTA PLACES
-1.
-Total quota places for discipline :
-Quota places
-Host country quota
-places
-Total
-Men
-151
-2*
-153
-Women
-151
-2*
-153
-Total
-302
-4*
-306
-*Athletes must fulfil the requirements defined in Section c.
+1. Total quota places for discipline :
+Quota places | Host country quota places | Total
+Men | 151 | 2* | 153
+Women | 151 | 2* | 153
+Total | 302 | 4* | 306
+*Athletes must fulfil the requirements defined in Section C.
 2. Maximum number of athletes per National Olympic Committee (NOC) (per sport/ discipline
 and/or per event):
 Maximum quota places per NOC
-Men
-11
-Women
-11
-Total
-22
+Men | 11
+Women | 11
+Total | 22
 3. Maximum number of athletes per event (where applicable):
 Maximum number of athletes per event
 Version 2
@@ -52,22 +36,18 @@ Version 2
 Original version: English
 Page 1 of 6
 F Vs
-Men
-4
-Women
-4
-Men's Team Combined
-4 teams per NoC
-Women's Team Combined
-4 teams per NOC
+Men | 4
+Women | 4
+Men's Team Combined | 4 teams per NOC
+Women's Team Combined | 4 teams per NOC
 4. Type of allocation of quota places:
-The quota place/s is/are allocated to the NoC and is/are gender specific. The selection of
+The quota place/s is/are allocated to the NOC and is/are gender specific. The selection of
 athletes for any quota places are at the discretion of the NOC subject to the eligibility
 requirements.
 C. ATHLETE ELIGIBILITY
 Compliance with the Olympic Charter and other relevant rules
 All athletes must respect and comply with the provisions of the Olympic Charter currently in force,
-including but not imited to Rule 41 (Nationality of Competitors) and Rule 43 (World Anti-Doping Code
+including but not limited to Rule 41 (Nationality of Competitors) and Rule 43 (World Anti-Doping Code
 and the Olympic Movement Code on the Prevention of Manipulation of Competitions).
 Only those athletes who respect and comply with the Olympic Charter, the World Anti-Doping Code, and
 the Olympic Movement Code on the Prevention of the Manipulation of Competitions, including the
@@ -92,41 +72,34 @@ results in the respective event for Slalom and Giant Slalom, respectively the av
 (2) best results in the respective event for Downhill and Super-G during the qualification period
 of 1 July 2024 to 18 January 2026.
 Version 2
-21/062024
+21/06/2024
 Original version: English
 Page 2 of 6
 000
 F/
-For the level 2, 3 and 4 Giant Slalom and Slalom (ref. FIS points ist), only the races with at least
+For the level 2, 3 and 4 Giant Slalom and Slalom (ref. FIS points list), only the races with at least
 30 athletes ranked for men's races and at least 20 athletes ranked for women's races will be
 considered.
 For an athlete who has obtained one (1) to four (4) results in Slalom and Giant Slalom during the
 qualification period, 20% (+) of the average results achieved will be added for each missing result.
 For example, if an athlete obtained two (2) results, the total competition result (i.e., 5 results) is
-calculated as follows: calculate the average of the 2 results. For the 3d result, add 20% of the
-average of the 2 results. For the 4" result, add 20% of the 3d result, and for the Olympic FIS
-points, add 20% of the 4th result (average of the first two (2) results = 100; 3d result = 120; 4th
+calculated as follows: calculate the average of the 2 results. For the 3rd result, add 20% of the
+average of the 2 results. For the 4th result, add 20% of the 3rd result, and for the Olympic FIS
+points, add 20% of the 4th result (average of the first two (2) results = 100; 3rd result = 120; 4th
 result = 144; Olympic FIS points = 172.8).
 For an athlete who has obtained only one (1) result in Downhill and Super-G, during the
 qualification period, 20%(+) will be added to the single result. For example, if an athlete obtained
 one (1) result, the Olympic FIS points (i.e., 2 results) is calculated as follows: For the Olympic FIS
-points, add 20% to the 1st result (1s result = 100; Olympic FIS points = 120).
+points, add 20% to the 1st result (1st result = 100; Olympic FIS points = 120).
 If the status 'injured' was approved on the base FIS Point List (BL) 2026, this status and the
 corresponding valid FIS points on 19 January 2026 will be used for the Olympic FIS Points List
 and thereby also the Olympic Quota Allocation List.
-Alpine Event
-Olympic FIS points
-Downhill
-<=80.00 pts
-Super-G
-<=80.00 pts
-Team Combined
-Team Combined Downhill run <= 80.00 pts in Downhill
-Team Combined Slalom run <= 120.00 pts in Slalom
-Slalom
-<=120.00 pts
-Giant Slalom
-<=120.00 pts
+Alpine Event | Olympic FIS points
+Downhill | <=80.00 pts
+Super-G | <=80.00 pts
+Team Combined | Team Combined Downhill run <= 80.00 pts in Downhill / Team Combined Slalom run <= 120.00 pts in Slalom
+Slalom | <=120.00 pts
+Giant Slalom | <=120.00 pts
 D. QUALIFICATION PATHWAY
 QUOTA PLACES
 Men/Women
@@ -158,7 +131,7 @@ D.2:
 D.2 NOCs with athletes ranked in the Top 30 of the FIS World Cup Start List
 (WCSL)
 Each NOC with athlete(s) ranked in the top 30 of the WCSL published on 19
-January 2026 in each event Downhill, Super-G, Giant Slalom and Slalom wil
+January 2026 in each event Downhill, Super-G, Giant Slalom and Slalom will
 be allocated additional quota places up to a maximum of two (2) per gender,
 - One (1) male quota place per NOC with one (1) male athlete ranked in the
 top 30 in one (1) event. The athlete must meet the requirements and the
@@ -170,21 +143,28 @@ Two (2) male quota places per NOC with one (1) male athlete ranked in
 the top 30 in more than one (1) event, or two (2) or more male athletes
 ranked in the top 30 in one (1) event. The athlete(s) must meet the
 requirements and the qualification eligibility criteria as defined in C.1, C.2
-and C.3. Two (2) female quota places per NoC with one (1) female athlete
+and C.3. Two (2) female quota places per NOC with one (1) female athlete
 ranked in the top 30 in more than one (1) event, or two (2) or more female
 athletes ranked in the top 30 in one (1) event. The athlete(s) must meet
 the requirements and the qualification eligibility criteria as defined in C.1,
+C.2 and C.3.
 D.3:
 D.3 Remaining quota places using the Olympic Quota Allocation List per
 gender
 The remaining quota places to reach the maximum total of 153 male quota places
-and 153 female quota places, including the host country quota places, wil be
-allocated to Nocs per gender, based on the Olympic Quota Allocation List
+and 153 female quota places, including the host country quota places, will be
+allocated to NOCs per gender, based on the Olympic Quota Allocation List
+published on 19 January 2026.
 The Olympic Quota Allocation List is a global list of all male and female
 athletes, from the top 500 of the Olympic FIS points List in their best two (2)
 events from Downhill, Super-G, Giant Slalom, Slalom during the Olympic
+Qualification period from 1 July 2024 to 18 January 2026.
 The allocation will be made by allocating one (1) quota place per athlete, from
 the top of the Olympic Quota Allocation List downwards until the maximum
+quota of 153 is reached. Once an NOC has achieved the maximum total
+number of 11 places, its remaining athletes will no longer be counted, and the
+next eligible NOC on the Olympic Quota Allocation List will be allocated a
+place.
 Version 2
 21/06/2024
 Original version: English
@@ -198,7 +178,7 @@ system used for World Cup points and can be found on the FIS website
 Olympic quota section.
 An athlete will only be counted once either as Basic Quota, Top 30 of the
 WCSL or the Olympic Quota Allocation List, using the most favorable option
-for the NoC to obtain the highest number of quota places.
+for the NOC to obtain the highest number of quota places.
 HOST COUNTRY PLACES
 The Host Country will be allocated four (4) quota places in the Alpine events defined in section B.
 The Host Country will automatically qualify two (2) male and two (2) female athletes on the condition that
@@ -214,7 +194,7 @@ E. CONFIRMATION PROCESS FOR QUOTA PLACES
 CONFIRMATION OF QUOTA PLACES
 The confirmation process for quota places will be carried out via the FIS on-line system. Each NOC will
 be provided with login details prior to 19 January 2026.
-please refer to Section G. Qualification Timeline for the timeline of the quota publication, confirmation
+Please refer to Section G. Qualification Timeline for the timeline of the quota publication, confirmation
 and reallocation dates.
 CONFIRMATION OF HOST COUNTRY PLACES
 The Host Country must confirm via the FIS on-line system by 20 January 2026 the use of its Host Country
@@ -239,11 +219,11 @@ Milestone
 Qualification Period
 Publication of Olympic Quota Allocation List. FIS to inform
 19 January 2026
-NoCs and NFs of their allocated quota places through
-Ipublication on the FIS Website and provide the login details to
+NOCs and NFs of their allocated quota places through
+publication on the FIS Website and provide the login details to
 access the FIS online system for confirmation of quota places.
 19- 20 January 2026
-The Nocs to confirm to the Fis the use of the allocated quota
+The NOCs to confirm to the FIS the use of the allocated quota
 places.
 21- 22 January 2026
 FIS to reallocate all unused quota places and NOCs to confirm

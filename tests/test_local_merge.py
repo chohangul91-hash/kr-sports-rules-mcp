@@ -125,9 +125,19 @@ def test_reread_refuses_a_different_original_and_unreadable_text(tmp_path, monke
     work, pdf = _reread_setup(tmp_path, monkeypatch, None)
     with pytest.raises(lm.Stop, match="읽지 못한 문서"):
         lm.merge_reread([pdf], work)
+    (tmp_path / "newer").mkdir()
+    work, pdf = _reread_setup(tmp_path / "newer", monkeypatch, "개정된 정관 본문")
     pdf.write_bytes(b"newer edition")
     with pytest.raises(lm.Stop, match="같은 파일이 아닙니다"):
         lm.merge_reread([pdf], work)
+
+
+def test_reread_accepts_an_unrecorded_original_only_when_the_text_is_identical(tmp_path, monkeypatch):
+    """국제 연맹 문서는 수집 기록에 해시가 없어, 배포본과 글자가 모두 같은지로 원본을 확인한다."""
+    same = next(d[3] for d in BASE_DOCS if d[:2] == (A, "정관"))
+    work, pdf = _reread_setup(tmp_path, monkeypatch, same.replace(" ", "\n"))
+    (work / "base" / "crawler_state.json").write_text(json.dumps({"files": {}}), encoding="utf-8")
+    assert lm.merge_reread([pdf], work)[1] == {pdf.name}
 
 
 def test_targets_come_from_notice_and_failed_crawls(tmp_path):

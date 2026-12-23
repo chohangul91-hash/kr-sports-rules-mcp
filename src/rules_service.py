@@ -19,7 +19,7 @@ import time
 from bisect import bisect_right
 from collections.abc import Iterable
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -2551,6 +2551,10 @@ def _pick_executable_search_keyword(
     return "목적"
 
 
+_EN_ARTICLE_NUM_RE = re.compile(r"(Article|Rule|Section|Law)\s+(\d+(?:\.\d+)*)", re.IGNORECASE)
+MAX_CHILD_HINTS = 20
+
+
 def _is_heading_only_stub(row: sqlite3.Row) -> bool:
     """단일 줄의 짧은 표제(제목) 행인지 판별합니다."""
     content = (row["content"] or "").strip()
@@ -2566,31 +2570,33 @@ def _is_heading_only_stub(row: sqlite3.Row) -> bool:
 def _collect_child_subarticles(
     conn: sqlite3.Connection,
     target_rows: list[sqlite3.Row],
-    limit: int = 5,
+    limit: int = MAX_CHILD_HINTS,
 ) -> dict[int, list[sqlite3.Row]]:
-    """짧은 표제(제목) 행에 대해 동일 판본의 하위 세부 조항(예: Rule 1.3 -> Rule 1.3.1)을 조회합니다."""
+    """영문 번호 조항(예: Rule 1.3, Article 22)의 하위 조항(Rule 1.3.1, Rule 22.1)을 조회합니다.
+
+    'Article 22' 아래 조항이 'Rule 22.1'로 저장된 문서도 있어 번호로만 비교합니다. 부(Part)마다 번호가 다시
+    시작하는 규칙집에서 다른 부의 조항이 섞이지 않도록 바로 뒤에 이어진 구간을 보고, 단 편집으로 순서가 섞여
+    이어진 조항이 없을 때만 제목 행에 한해 문서 전체에서 찾습니다.
+    """
     out: dict[int, list[sqlite3.Row]] = {}
     for row in target_rows:
-        if not _is_heading_only_stub(row):
+        m = _EN_ARTICLE_NUM_RE.fullmatch((row["article_num"] or "").strip())
+        if m is None or "regulation_id" not in row.keys():
             continue
-        if "regulation_id" not in row.keys():
-            continue
-        art_num = (row["article_num"] or "").strip()
-        if not art_num:
-            continue
-        children = conn.execute(
-            """
-            SELECT * FROM articles
-            WHERE regulation_id = ?
-              AND id > ?
-              AND LOWER(article_num) LIKE LOWER(?) ESCAPE '\\'
-            ORDER BY id ASC
-            LIMIT ?
-            """,
-            [int(row["regulation_id"]), int(row["id"]), f"{_escape_like(art_num)}.%", limit],
-        ).fetchall()
+        prefix = f"{m.group(2)}."
+        after = "SELECT * FROM articles WHERE regulation_id = ? AND id > ?"
+        params: list[Any] = [int(row["regulation_id"]), int(row["id"])]
+        children: list[sqlite3.Row] = []
+        for r in conn.execute(f"{after} ORDER BY id LIMIT ?", [*params, limit * 10]):
+            child = _EN_ARTICLE_NUM_RE.fullmatch((r["article_num"] or "").strip())
+            if child is None or not child.group(2).startswith(prefix):
+                break
+            if not any(child.group(2).startswith(f"{c['article_num'].split()[-1]}.") for c in children):
+                children.append(r)
+        if not children and _is_heading_only_stub(row):
+            children = conn.execute(f"{after} AND article_num LIKE ? ORDER BY id LIMIT ?", [*params, f"% {prefix}%", limit]).fetchall()
         if children:
-            out[int(row["id"])] = list(children)
+            out[int(row["id"])] = children[:limit]
     return out
 
 
@@ -2718,7 +2724,8 @@ def _format_exact_article_rows(
         if row_children:
             if first_child_row is None:
                 first_child_row = row_children[0]
-            child_lines = ["※ 이 항목은 상위 제목(표제) 행입니다. 하위 세부 조항:"]
+            stub_note = "이 항목은 상위 제목(표제) 행입니다. " if _is_heading_only_stub(r) else ""
+            child_lines = [f"※ {stub_note}하위 세부 조항:"]
             for ch in row_children:
                 ch_title = _article_title_part(ch)
                 ch_ev = _row_evidence_id(ch)
@@ -2853,6 +2860,32 @@ def _format_ambiguous_candidates(
     lines.append("")
     lines.append(f"{HINT_PREFIX} {first_call} 처럼 원하는 후보의 evidence_id로 조회하세요.")
     return ServiceResult(text="\n".join(lines), is_error=True, error_code="AMBIGUOUS")
+
+
+def _nearest_numbered_article(conn: sqlite3.Connection, reg_ids: list[int], article_num: str) -> tuple[str, str | None] | None:
+    """영문 번호 규정에서 'Article 2.1'처럼 다른 이름으로 저장된 조항이나, 번호를 품은 상위 조항을 찾습니다.
+
+    반환값: (저장된 조항번호, 상위 조항 안에서 그 번호로 시작하는 줄 또는 None)
+    """
+    m = re.fullmatch(r"(?:제|article|rule|section|law)?(\d+(?:\.\d+)*)(?:조|항)?", re.sub(r"\s+", "", article_num), re.IGNORECASE)
+    if m is None:
+        return None
+    wanted = m.group(1)
+    ph = ",".join("?" for _ in reg_ids)
+    parts = wanted.split(".")
+    for n in range(len(parts), 0, -1):
+        num = ".".join(parts[:n])
+        rows = conn.execute(
+            f"SELECT article_num, content FROM articles WHERE regulation_id IN ({ph}) AND article_num IN (?, ?, ?, ?) ORDER BY id",
+            [*reg_ids, *(f"{kw} {num}" for kw in ("Article", "Rule", "Section", "Law"))],
+        ).fetchall()
+        for row in rows:
+            if num == wanted:
+                return row["article_num"], None
+            line = re.search(rf"(?m)^\s*({re.escape(wanted)}(?![\d.]*\d).{{0,40}})", row["content"] or "")
+            if line:
+                return row["article_num"], line.group(1).strip()
+    return None
 
 
 def svc_get_exact_article(
@@ -3251,6 +3284,22 @@ def svc_get_exact_article(
         ).fetchall()
 
         if not rows:
+            nearest = _nearest_numbered_article(conn, reg_ids, num_clean)
+            if nearest is not None:
+                stored_num, inner_line = nearest
+                res = svc_get_exact_article(
+                    org_name=org_clean,
+                    doc_type=doc_clean,
+                    article_num=stored_num,
+                    only_latest=only_latest,
+                    full=full,
+                    around=around or inner_line,
+                    db_path=db_path,
+                    as_of=as_of,
+                )
+                if inner_line is None or res.is_error:
+                    return res
+                return replace(res, text=f"※ '{num_clean}'은(는) {stored_num}에 포함된 세부 번호라 해당 조항을 보여 줍니다.\n{res.text}")
             primary_reg = best_regs[0]
             sample_nums = [
                 r["article_num"]

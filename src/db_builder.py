@@ -90,12 +90,15 @@ NON_REG_ALWAYS_KW = ("신구조문대비표", "대조표")
 RE_NON_REG_POST = re.compile(
     r"경영공시|결산및.*예산|사업계획서|(?:지원|신청|절차|지원금|사유|실시|선거)안내|개정(?:알림|안내)|인력모집|(?:방안|효과|실태)(?:에관한)?연구"
 )
+RE_NOTICE_POST = re.compile(r"(?:안내|알림|공모)$")  # 규정 전문이 첨부된 안내 글도 있어 조문이 거의 없을 때만 적용
 NON_REG_EXACT = frozenset({"보고서", "회의록", "경영공시", "제0차OOOO택견회선거관리위원회", "경기일정", "검색영역열기"})
 RE_BROKEN_TITLE = re.compile(
     r"^(?:PDF|HWPX?|DOCX?|FILE|DOCUMENT|DOWNLOAD|ATTACHMENT|한글\s*File|한글\s*다운|"
     r"파일|첨부|첨부파일|다운로드|문서|해당문서|원문|본문|자료|게시물|미상규정)(?:\s*\d+)?$"
     r"|^(?:.+_PDF_\d{8}_[0-9a-f]+|admin_\d+|규정제)$"
     r"|^(?:인사총무팀|각종위원회|사무처|위원회|현행규정|규정|복지|상벌)$"  # 게시판 메뉴·부서명이 제목으로 들어온 경우
+    r"|^.*관련.*(?:규정|정관|세칙)(?:및|과|와)(?:정관|세칙|규정)(?:등)?(?:안내)?$"  # '선거관련규정및세칙등안내'
+    r"|^.*(?:규정|세칙|정관),.*(?:규정|세칙),.*(?:규정|세칙|정관)$"  # 여러 규정을 쉼표로 묶은 게시글 제목
     r"|^(?:협회규정)?사무처관련규정$"  # 복무·여비규정 등을 묶어 올린 게시글 제목
     r"|^이사회\s*제정.*개정$"
     r"|.*강습회.*공고\.*$"  # 강습회 공고 글에 규칙 전문이 첨부된 경우 (조문이 없으면 앞 단계에서 이미 제외됨)
@@ -316,6 +319,8 @@ def is_non_regulation_doc(
     # 안내 글에 규정 전문이 첨부된 경우가 있으므로, 첨부 파일명까지 규정이 아닐 때만 제외
     if not RE_TITLE_SUFFIX.search(dt) and not RE_TITLE_SUFFIX.search(_clean_reg_title_candidate(orig_filename, "")):
         if any(RE_NON_REG_POST.search(re.sub(r"\s+", "", t)) for t in (dt, unicodedata.normalize("NFC", post_title))):
+            return True
+        if article_count < 5 and RE_NOTICE_POST.search(re.sub(r"\s+", "", dt)):
             return True
     if dt in NON_REG_EXACT:
         return True

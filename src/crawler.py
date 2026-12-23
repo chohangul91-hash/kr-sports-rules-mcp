@@ -436,7 +436,8 @@ def _fetch_paginated_pages(
                             break
 
         # 3b) 키워드 검색 폼 자동 제출 (자료실/공지 혼재 게시판에서도 규정/정관/지침/규칙 누락 방지)
-        if search_keywords:
+        #     검색창이 홈페이지 통합검색이면 공지·교육자료까지 걸리므로 출처 설정 skip_site_search로 끈다
+        if search_keywords and not (source or {}).get("skip_site_search"):
             for action, method, search_field, base_data, page_field in forms[:2]:
                 for kw in search_keywords:
                     try:

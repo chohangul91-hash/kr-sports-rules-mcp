@@ -150,6 +150,9 @@ def _doc(*lines):
     [
         ("강원특별자치도검도회", "kd_rule_1_g", ["심사위원회 내규"], "심사위원회내규"),
         ("충청남도검도회", "kd_rule_1_e", ["선수선발 내규"], "선수선발내규"),
+        ("대한씨름협회", "선거관련규정및세칙등안내", ["2020.12.08.", "회장선거관리규정", "대한씨름협회 회장선거관리규정"], "회장선거관리규정"),
+        ("대한씨름협회", "제42대통합씨름협회회장선거관리규정,회장선거관리규정,회장선거관리세칙", ["회장선거관리규정", "사단법인 통합씨름협회"], "회장선거관리규정"),
+        ("대한역도연맹", "심판위원회규정,심판원규정", ["대한역도연맹", "공인 심판원 규정"], "심판위원회규정,심판원규정"),
         ("대한주짓수회", "사무처관련규정", ["대한주짓수회", "여비규정", "제정 2020. 2. 12."], "여비규정"),
     ],
 )
@@ -204,6 +207,9 @@ def test_own_org_prefix(org, title, expected):
         ("경기인등록규정개정알림", 0, "공문.pdf", "", True),
         ("제41대회장선거안내", 62, "1대한씨름협회정관배포용.pdf", "제41대 회장 선거 안내", True),
         ("2021년스포츠윤리센터성폭력등폭력예방교육실시안내", 0, "", "", True),
+        ("학교폭력가해학생선수대회참가등제재관련사항알림", 0, "학교폭력 가해학생선수 제재 관련 알림.hwp", "", True),
+        ("임원공모", 0, "임원공모.hwp", "", True),
+        ("선거관련규정및세칙등안내", 42, "3-1 대한씨름협회 회장선거관리규정(전문).hwp", "선거관련 규정 및 세칙 등 안내", False),
         ("예산관리내규", 12, "예산관리내규.hwp", "", False),
         ("검도경기운영요령_안내서", 0, "안내서.pdf", "", False),
         ("전라북도체육회장선거정책토론회운영지침", 0, "운영지침 안내.hwp", "", False),
@@ -307,3 +313,17 @@ def test_kpc_document_is_not_skipped_when_another_file_took_its_name(tmp_path, m
     jobs = [kpc_crawler.KpcRuleJob(org_name="대한장애인체육회", title="정관", portal_url=u, hint_date=None) for u in bodies]
     saved = [kpc_crawler._save_kpc_doc(j, state, threading.Lock(), tmp_path)["file"] for j in jobs]
     assert len(set(saved)) == 2 and len(list(tmp_path.iterdir())) == 2
+
+
+@pytest.mark.parametrize("skip, searched", [(False, True), (True, False)])
+def test_site_wide_search_can_be_turned_off(skip, searched):
+    seen = []
+
+    def handler(req):
+        seen.append(str(req.url))
+        form = '<form action="/search" method="get"><input type="text" name="keyword"></form>'
+        return httpx.Response(200, html=f"<html><body>{form}<p>{len(seen)}</p></body></html>")
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        crawler._fetch_paginated_pages("https://e.kr/rule", client, source={"org_name": "단체", "skip_site_search": skip})
+    assert any("/search" in u for u in seen) is searched

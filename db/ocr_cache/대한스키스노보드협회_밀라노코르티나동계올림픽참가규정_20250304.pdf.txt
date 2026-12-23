@@ -4,8 +4,8 @@ QUALIFICATION SYSTEM - XXV OLYMPIC WINTER GAMES - MILANO CORTINA 2026
 INTERNATIONAL SKI AND SNOWBOARD FEDERATION (FIS)
 SKI JUMPING
 A. EVENTS (6)
-Men's events (3).
-Women's events (2)_
+Men's events (3)
+Women's events (2)
 Mixed events (1)
 Men's Normal Hill Individual
 Women's Normal Hill Individual
@@ -15,52 +15,31 @@ Women's Large Hill Individual
 Men's Super Team
 B. QUOTA PLACES
 1. Total quota places for discipline:
-Quota places
-Host country quota
-places
-Total
-Men
-49
-Women
-49
-11
-50
-50
-Total
-98
-2
-100
+Quota places | Host country quota places | Total
+Men | 49 | 1 | 50
+Women | 49 | 1 | 50
+Total | 98 | 2 | 100
 2. Maximum number of athletes per National Olympic Committee (NOC) (per sport/discipline
 and/or per event):
 Maximum quota places per NOC
-Men
-4
-Women
-4
-Total
-8
+Men | 4
+Women | 4
+Total | 8
 3. Maximum number of athletes per event (where applicable)
-Maximum number of
-athletes per event
-Men's event Individual
-4
-Women's event Individual
-4
-Total
-8
+Maximum number of athletes per event
+Men's event Individual | 4
+Women's event Individual | 4
+Total | 8
 Version 1.0
 12/10/2023
 Original version : English
 Page 1 of 7
 F ½s
 4. Maximum number of NOCs Teams per event (where applicable)
-Maximum number of NOC per
-event
-Men's Team event
-Mixed Team event
-11
-Total
-2
+Maximum number of NOC per event
+Men's Team event | 1
+Mixed Team event | 1
+Total | 2
 5. Type of allocation of quota places:
 The quota place/s is/are allocated to the NOC and is/are gender specific. The selection of athletes for
 any quota place(s) are at the discretion of the NOC subject to the eligibility requirements.
@@ -75,10 +54,10 @@ conditions of participation established by the IOC, plus the rules of FIS, may p
 Games Milano Cortina 2026.
 C.1. - Age requirements
 To be eligible to participate in the Olympic Games Milano Cortina 2026, athletes must be born on or
-before 1a January 2011 in accordance with Article 406.1. The Age Classification of Competitors of the
+before 1st January 2011 in accordance with Article 406.1. The Age Classification of Competitors of the
 International Ski Competition Rules.
 C.2. - Medical Requirements:
-To be eligible to participate in the Olympic Winter Games Milano Cortina 2026, all athletes must satisty
+To be eligible to participate in the Olympic Winter Games Milano Cortina 2026, all athletes must satisfy
 the medical requirements in accordance with Article 221: Medical Services, Examinations and Doping of
 the International Ski Competition Rules (ICR).
 C.3. - Additional IF Requirements
@@ -127,7 +106,7 @@ together 1 July 2024 - 18 January 2026 (Inter-)Continental Cup Olympic
 List) is used.
 The allocation will be made by assigning one (1) quota place per athlete
 from the top of the standings downwards until the total of 46 (or 45 if the
-host country isnit represented) men and 48 (or 47 if the host country isnit
+host country isn't represented) men and 48 (or 47 if the host country isn't
 represented) women athletes is reached, including the host country
 individual place.
 Version 1.0
@@ -143,20 +122,20 @@ the NOC Quota.
 Women quota: max four (4) female athletes per NOC
 Once an NOC has achieved the maximum number of four (4) men (up to
 rank 25 included or three (3) men quota places, respectively four (4)
-women quota places), its remaining athletes wilino longer be counted and
-the Noc with the next eligible athlete on the Olympic Quota Allocation List
+women quota places), its remaining athletes will no longer be counted and
+the NOC with the next eligible athlete on the Olympic Quota Allocation List
 will be allocated a quota place. If there are no more quota places to be
-allocated on the Olympic Quota Allocation List, the Noc with the next
+allocated on the Olympic Quota Allocation List, the NOC with the next
 eligible athlete on the (Inter-) Continental Cup Olympic List will be
 allocated a place.
 If there is a tie for the final allocated quota place(s) on either the men or
 women Olympic Quota Allocation Lists, the athlete with the best ranking
 on the World Cup standings 2025/2026 as of 19 January 2026 will be
-ranked ahead. If there is stil a tie, the end of season Worid Cup standings
+ranked ahead. If there is still a tie, the end of season World Cup standings
 2024/2025 will be used.
 If there is a tie for the final allocated quota place(s) on either the men or
-women (Inter-)Continental Cup Olympic Lists, the athlete with the bes
-ranking on the (Inter-) Continental Cup standings 2025/2026 as of 15
+women (Inter-)Continental Cup Olympic Lists, the athlete with the best
+ranking on the (Inter-) Continental Cup standings 2025/2026 as of 19
 January 2026 will be ranked ahead. If there is still a tie, the end of season
 (Inter-) Continental Cup standings 2024/2025 will be used.
 Athletes already counted for an NOC quota place in the Olympic Quota
@@ -169,10 +148,10 @@ D.2. Allocation of quota places for the Men's Individual and Super Team
 Men: 4 places
 competitions
 After the allocation of 46 (45 places + 1 host country) male quota places
-have been made, only the Nocs with one (1) or no (0) athletes on the Quota
+have been made, only the NOCs with one (1) or no (0) athletes on the Quota
 Allocation List will be allocated an additional quota place to enable the
-NoC to participate in Individual or Men's/Mixed Team competitions.
-Allocation will start with the Host Nation follawed by the Olympic
+NOC to participate in Individual or Men's/Mixed Team competitions.
+Allocation will start with the Host Nation followed by the Olympic
 Allocation Quota List and continue with the Continental Cup Olympic List.
 Version 1.0
 12/10/2023
@@ -183,7 +162,7 @@ D.3.
 D.3. Men remaining quota
 MEN
 If there are any remaining places, they will be allocated with a maximum of
-one (1) quota place to Nocs that have already up to three (3) Quota in the
+one (1) quota place to NOCs that have already up to three (3) Quota in the
 Quota Allocated List up to maximum number of four (4) Quotas until the
 total of 50 male athletes (49 Athletes + 1 Host Country Quota) is reached
 according to the
@@ -198,17 +177,17 @@ Mixed Team competition
 After the allocation of 48 (47 places + 1host country) female quota places
 have been made, only the eligible athletes of the NOCs with at least 2 Men
 and 1 Women athletes included on the Quota Allocated List will be
-allocated an additional quota place to enable the NoC to participate in
+allocated an additional quota place to enable the NOC to participate in
 Mixed Team and Individual competitions.
 Allocation will start with the Host Nation, followed by Olympic Allocation
 Quota and continue with the Inter-Continental Cup Olympic List.
 D.5.
 D.5. Women remaining quota
 WOMEN
-If there are any remaining places, they will be allocated to NoCs that have
-no (O) athletes in the Quota Allocated List.
+If there are any remaining places, they will be allocated to NOCs that have
+no (0) athletes in the Quota Allocated List.
 Thereafter, if there are any remaining places, they will be allocated with a
-maximum of (1) quota place to NoCs that have three (3) or less athletes in
+maximum of (1) quota place to NOCs that have three (3) or less athletes in
 the Quota Allocated List.
 up to maximum number of four (4) Quotas until the total of 50 female
 athletes (49 Athletes + 1 Host Country Quota) is reached according to the
@@ -243,11 +222,11 @@ be provided with log-in details prior to 19 January 2026.
 Please refer to Section G. Qualification Timeline for the timeline of the quota publication, confirmation
 and reallocation dates.
 CONFIRMATION OF HOST COUNTRY PLACES
-The Host Country must confirm via the FIS on-ine system by 20t January 2026 the use of its Host Country
+The Host Country must confirm via the FIS on-line system by 20th January 2026 the use of its Host Country
 places.
-F REALOGATON OF WUBEDOUDIARGES
+F. REALLOCATION OF UNUSED QUOTA PLACES
 REALLOCATION OF UNUSED QUOTA PLACES
-If an allocated quota place is not confirmed by the NOC by the confirmation of quota place deadline (20m
+If an allocated quota place is not confirmed by the NOC by the confirmation of quota place deadline (20th
 January 2026), or is declined by the NOC, the quota place will be reallocated to the next eligible NOC
 according to the system described in D.1.
 REALLOCATION OF UNUSED HOST COUNTRY PLACES
@@ -271,15 +250,15 @@ quota places through publication on the FIS Website and provide the
 login details to access the FIS online system for confirmation of
 quota places.
 19- 20 January 2026
-The Nocs to confirm to the FIs the use of the allocated quota
+The NOCs to confirm to the FIS the use of the allocated quota
 places.
 21- 22 January 2026
-FIS to reallocate all unused quota places and NoCs to confirm within
+FIS to reallocate all unused quota places and NOCs to confirm within
 12 hours
 26 January 2026
 Milano Cortina 2026 Sport Entries deadline
 6-22 February 2026
-olympic Winter Games Milano Cortina 2026
+Olympic Winter Games Milano Cortina 2026
 * To Be Determined
 Version 1.0
 12/10/2023

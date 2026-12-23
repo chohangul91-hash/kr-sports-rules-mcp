@@ -2,7 +2,7 @@ O0
 ½
 QUALIFICATION SYSTEM - XXV OLYMPIC WINTER GAMES - MILANO CORTINA 2026
 INTERNATIONAL SKI AND SNOWBOARD FEDERATION (FIS)
-CROSS-COUNTRY SKING
+CROSS-COUNTRY SKIING
 A. EVENTS (12)
 Men's events (6)
 Women's events (6)
@@ -20,46 +20,26 @@ Men's 50km Mass Start Classic
 Women's 50km Mass Start Classic
 B. QUOTA PLACES
 1. Total quota places for discipline:
-Quota places
-Host country quota
-places
-Total
-Men
-144
-4*
-148
-Women 144
-4*
-148
-Total
-288
-8*
-296
+Quota places | Host country quota places | Total
+Men | 144 | 4* | 148
+Women | 144 | 4* | 148
+Total | 288 | 8* | 296
 * Athletes must fulfil the requirements defined in article C.
 2. Maximum number of athletes per National Olympic Committee (NOC) (per sport/discipline
 and/or per event):
-Maximum quota
-places per NOC
-Men
-8
-Women
-8
-Total
-16
+Maximum quota places per NOC
+Men | 8
+Women | 8
+Total | 16
 Version 2
 21/06/2024
 Original version : English
 Page 1 of 6
 F/VS
 3. Maximum number of athletes per event (where applicable)
-Maximum number of athletes
-per event
-Men's events
-4 per individual event
-1 team per team event
-Women events
-4 per individual event
-1 team per team event
+Maximum number of athletes per event
+Men's events | 4 per individual event, 1 team per team event
+Women events | 4 per individual event, 1 team per team event
 4. Type of allocation of quota places:
 The quota place/s is/are allocated to the NOC and is/are gender specific. The selection of athletes for
 any quota place(s) are at the discretion of the NOC subject to the eligibility requirements.
@@ -92,38 +72,17 @@ Original version : English
 Page 2 of 6
 F V5
 Only athletes who have up to a maximum of 350.00 Distance FIS points (on the list published on
-19 January 2026) are eligible for selection by their NoC to participate in the 10 km (women) or 10
+19 January 2026) are eligible for selection by their NOC to participate in the 10 km (women) or 10
 km (men) events and team events (relay and team sprint).
 • B Qualification Eligibility Criteria Sprint
 Only athletes who have up to a maximum of 350.00 Sprint FIS points (on the list published on 19
 January 2026) are eligible for selection by their NOC to participate in the sprint event and team
 sprint.
-.
-Qualification eligibility in the different Cross-Country events:
-10 km C+ 10 km F
-Sprint
-10km
-Skiathlon &
-Relay
-Team Sprint
-50km Mass Start
-S150.00 distance
-≤ 350.00
-points*
-≤ 350 distance
-≤ 150.00 distance
-≤ 350.00
-distance points*
-≤ 350.00 sprint
-points*
-points*
-distance points*
-or
-5 350.00 sprint
-points*
-points*
+• Qualification eligibility in the different Cross-Country events:
+Sprint | 10km | 10 km C + 10 km F Skiathlon & 50km Mass Start | Relay | Team Sprint
+≤150.00 distance points* or ≤ 350.00 sprint points* | ≤ 350 distance points* | ≤ 150.00 distance points* | ≤ 350.00 distance points* | ≤ 350.00 distance points* or ≤ 350.00 sprint points*
 *Points on the FIS points lists (Distance or Sprint) published on 19 January 2026
-• Participation in the Relay (4 x 7.kkm Men and 4x7.5 km Women):
+• Participation in the Relay (4 x 7.5km Men and 4 x 7.5 km Women):
 For the relay events, each NOC is allowed to use a maximum of one (1) athlete per gender from
 Biathlon or Nordic Combined who is already qualified and entered in their respective event at the
 2026 Olympic Winter Games. These athletes must have a valid FIS Code and meet the athlete
@@ -141,7 +100,7 @@ D.1. Basic Quota
 Within the maximum of one (1) athlete per NOC and per gender the basic quotas
 will be assigned as follows:
 D.1.1 Basic quota male
-The basic quota for one (1) male athlete will be assigned to all NoCs who have at
+The basic quota for one (1) male athlete will be assigned to all NOCs who have at
 least one (1) male athlete scoring 300.00 FIS points (including penalty) or less at
 one (1) individual competition held at the FIS Nordic World Championships 2025
 Version 2
@@ -157,25 +116,19 @@ one (1) individual competition held at the FIS Nordic World Championships 2025
 (including the qualification race) or at the FIS Under-23 World Championships
 2025 (list is available after the respective event on the FIS Website, fis-ski.com).
 D.2:
-0.2. NOC quota
-The number of athletes per NoC and per gender is calculated according to the
+D.2. NOC quota
+The number of athletes per NOC and per gender is calculated according to the
 FIS Cross-Country Nation Rankings 2024-2025 (calculation rules will be
-published in June 2024) per gender as follows (according to availabilty:
-RANK
-QUOTA
-(Nation Ranking per gender) (for the respective gender)
-1-5
-4
-6- 10
-3
-11- 20
-2
-21- 30
-1
+published in June 2024) per gender as follows (according to availability):
+RANK (Nation Ranking per gender) | QUOTA (for the respective gender)
+1 – 5 | 4
+6 – 10 | 3
+11 – 20 | 2
+21 - 30 | 1
 D.3
 D.3 Remaining quota places
 The remaining quota places, up to a maximum total of 138 per gender, will be
-allocated to Nocs based on the FIs Cross Country Nation Ranking 2024-2025
+allocated to NOCs based on the FIS Cross Country Nation Ranking 2024-2025
 per gender in four (4) allocation rounds:
 • Round 1: the allocation will be made by assigning one (1) quota place
 per nation ranked from 1to 5 from the top of the standing downwards;
@@ -188,7 +141,7 @@ Round 4: the allocation will be made by assigning one (1) quota place
 per nation from the top of the standing downwards;
 • During this process once an NOC has achieved the maximum total
 number of eight (8) places per gender it will no longer be counted and
-the next eligible Noc on the FIs Cross-Country Nation Ranking 2024-
+the next eligible NOC on the FIS Cross-Country Nation Ranking 2024-
 2025 per gender will be allocated a place.
 The remaining 10 quota places by gender will be assigned to all NOCs
 which were not able to achieve a quota until the end of the season
@@ -211,21 +164,21 @@ Country World Cup events during the 1st World Cup period 2025/26.
 HOST COUNTRY PLACES
 In case the host country is not allocated a total of four (4) quota places per gender through qualification
 pathway according to D.1, D.2 and D.3, it will be allocated additional quota places until four (4) athletes
-per gender is reached. Athletes selected by NoC must meet the athlete eligibility as described in Section
+per gender is reached. Athletes selected by NOC must meet the athlete eligibility as described in Section
 C.
 E. CONFIRMATION PROCESS FOR QUOTA PLACES
 CONFIRMATION OF QUOTA PLACES
 The confirmation process for quota places will be carried out via the FIS online system. Each NOC will
 be provided with login details prior to 19 January 2026.
 All athletes (including the athletes from the host country) must be eligible according to Section C. If an
-NoC is not able to fulfil its allocated quota with eligible athletes, the quota places will be reallocated
+NOC is not able to fulfil its allocated quota with eligible athletes, the quota places will be reallocated
 according to Section F.
 All NOCs (including the host country) must confirm the use of their allocated quota places before the
 confirmation of quota place deadline.
 CONFIRMATION OF HOST COUNTRY PLACES
 The Host Country must confirm the use of its Host City Places via the FIS on-line system by 20 January
 2026.
-E REALOOTON OF INUED 0WOTA RLAGES
+F. REALLOCATION OF UNUSED QUOTA PLACES
 REALLOCATION OF UNUSED QUOTA PLACES
 If an allocated quota place is not confirmed by the NOC by the confirmation of quota place deadline 20
 January 2026, or is declined by the NOC, the quota place will be reallocated according to Round 4 in D.3
@@ -238,7 +191,7 @@ F/
 ½s
 REALLOCATION OF UNUSED HOST COUNTRY PLACES
 Unused Host Country Place(s) will be reallocated to the next eligible NOC according to Round 4 in D.3.
-C. QUAUFCATION TIMELNE
+G. QUALIFICATION TIMELINE
 Date
 Milestone
 1 July 2024 - 18 January 2026
@@ -248,21 +201,22 @@ Period to achieve FIS Points
 2025 FIS Under-23 World Championships in Schilpario (ITA)
 TBD*
 First World Cup period 2025/2026
-126 February - 9 March 2025
+26 February - 9 March 2025
 FIS Nordic World Championships 2025 (including the
 qualification race) in Trondheim
-IFIS informs NOCs and NFs of their allocated quota places
+FIS informs NOCs and NFs of their allocated quota places
 19 January 2026
-ithrough publication on the Fis website and provide the login
-10eals 10 aces the Fis onine syaten for contination or quotal
+through publication on the FIS Website and provide the login
+details to access the FIS online system for confirmation of quota
+places.
 19- 20 January 2026
 21- 22 January 2026
 FIS to reallocate all unused quota places and NOCs to confirm
 within 12 hours
 26 January 2026
-(Milano Cortina 2026 sport Entries deadine
-16- 22 February 2026
-lOlympic Winter Games Milano Cortina 2026
+Milano Cortina 2026 Sport Entries deadline
+6 – 22 February 2026
+Olympic Winter Games Milano Cortina 2026
 *To Be Confirmed
 Version 2
 21/06/2024

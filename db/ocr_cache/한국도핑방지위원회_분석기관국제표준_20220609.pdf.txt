@@ -59,8 +59,8 @@ AND DEFINITIONS ································
 3.1 Defined terms from the 2021 Code that are used in the International Standard for
 Laboratories ································································································································· 13
 3.2 Defined Terms from the International Standard for Laboratories ···································· 17
-3.3 3.4 Defined Terms from the International Standard for Testing and Investigations ·········· 22
-Defined Terms from the International Standard for Results Management ···················· 23
+3.3 Defined Terms from the International Standard for Testing and Investigations ·········· 22
+3.4 Defined Terms from the International Standard for Results Management ···················· 23
 3.5 Interpretation ······························································································································ 23
 PART TWO: LABORATORY ACCREDITATION AND LABORATORY APPROVAL
 FOR THE ABP REQUIREMENTS AND OPERATING STANDARDS ·························································· 24
@@ -89,10 +89,10 @@ for the ABP ··································
 1.3 WADA 분석기관 인증 기본 틀 및 ABP 분석기관 승인 ························································ 12
 2.0 규약 조항 ···················································································································································· 13
 3.0 정의 및 해석 ··············································································································································· 13
-3.1 3.2 3.3 3.4 2021 규약에 정의된 용어 중 분석기관 국제표준에서 사용된 용어 ···································· 13
-분석기관 국제표준에서 정의된 용어 ························································································ 17
-검사 및 조사 국제표준에서 정의된 용어 ················································································ 22
-결과관리 국제표준에서 정의된 용어 ························································································ 23
+3.1 2021 규약에 정의된 용어 중 분석기관 국제표준에서 사용된 용어 ···································· 13
+3.2 분석기관 국제표준에서 정의된 용어 ························································································ 17
+3.3 검사 및 조사 국제표준에서 정의된 용어 ················································································ 22
+3.4 결과관리 국제표준에서 정의된 용어 ························································································ 23
 3.5 해석 ·············································································································································· 23
 2장 : 분석기관 인증, ABP 분석기관 승인 요건 및 운영 표준 ······························································ 24
 4.0 WADA 분석기관 인증 및 ABP 분석기관 승인을 위한 절차 및 요건 ················································· 24
@@ -106,7 +106,7 @@ for the ABP ··································
 4.2.2 최초 인증비용 납부 ···································································································· 27
 4.2.3 윤리규정(부록 A) 준수 ······························································································· 27
 4.2.4 분석기관의 독립성 및 공정성 ··················································································· 27
-5.0 4.2.5 Pre-Probationary Test and On-Site Assessment ·················································· 27
+4.2.5 Pre-Probationary Test and On-Site Assessment ·················································· 27
 4.3 Probationary Laboratory for WADA Accreditation ································································ 29
 4.3.1 Participating in the WADA EQAS Program ···························································· 29
 4.3.2 Planning and Implementing Research and Development Activities ················· 29
@@ -131,18 +131,18 @@ for the ABP ··································
 Restriction ··················································································································· 50
 4.6.6 Reinstatement of Suspended Accreditation or Lifting of the Analytical Testing
 Restriction ··················································································································· 56
-4.7 4.6.7 Voluntary Cessation of Laboratory Operations ···················································· 59
-Process and Requirements for WADA Laboratory Approval for the ABP ······················· 60
+4.6.7 Voluntary Cessation of Laboratory Operations ···················································· 59
+4.7 Process and Requirements for WADA Laboratory Approval for the ABP ······················· 60
 4.7.1 Applicant Laboratory for WADA Approval for the ABP ······································ 60
 4.7.2 Candidate Laboratory for WADA Approval for the ABP ······································ 61
 4.7.3 Granting of WADA Approval for the ABP ····························································· 63
 4.7.4 Maintaining Status as an ABP Laboratory ···························································· 64
-Application of ISO/IEC 17025 to the Analysis of Samples ······························································· 66
-5.1 5.2 Introduction and Scope ·········································································································· 66
-Structural and Resource Requirements ················································································· 66
+5.0 Application of ISO/IEC 17025 to the Analysis of Samples ······························································· 66
+5.1 Introduction and Scope ·········································································································· 66
+5.2 Structural and Resource Requirements ················································································· 66
 5.2.1 General ························································································································ 66
-5.0 4.3 4.4 4.5 4.6 4.7 4.2.5 사전 예비검사 및 현장 평가 ····················································································· 27
-WADA 인증 예비 분석기관 ······································································································· 29
+4.2.5 사전 예비검사 및 현장 평가 ····················································································· 27
+4.3 WADA 인증 예비 분석기관 ······································································································· 29
 4.3.1 WADA EQAS 프로그램 참여 ···················································································· 29
 4.3.2 연구수립활동의 계획 및 이행 ··················································································· 29
 4.3.3 지식 공유의 계획 및 이행 ························································································ 29
@@ -151,13 +151,13 @@ WADA 인증 예비 분석기관 ························
 4.3.6 분석적 검사절차 ········································································································· 30
 4.3.7 분석기관의 독립성 및 공정성 ··················································································· 30
 4.3.8 전문인배상책임보험 ···································································································· 30
-WADA 인증 분석기관 ················································································································ 31
+4.4 WADA 인증 분석기관 ················································································································ 31
 4.4.1 WADA 인증 취득 ······································································································· 31
 4.4.2 WADA 인증 유지 ······································································································· 33
-WADA에 의한 시료 이동 ·········································································································· 39
+4.5 WADA에 의한 시료 이동 ·········································································································· 39
 4.5.1 분석 또는 추가분석을 위한 시료 이동 ···································································· 39
 4.5.2 분석기관 품질평가를 위한 시료 이동 ······································································ 40
-WADA 인증 상태 모니터링 ······································································································· 40
+4.6 WADA 인증 상태 모니터링 ······································································································· 40
 4.6.1 WADA 인증 유지 ······································································································· 40
 4.6.2 재인증 비용 ················································································································· 40
 4.6.3 인증 증명서 발급 및 공개 ························································································ 40
@@ -165,16 +165,16 @@ WADA 인증 상태 모니터링 ························
 4.6.5 인증 정지나 취소, 또는 분석적 검사제한의 결과 ·················································· 50
 4.6.6 정지된 인증의 회복 또는 분석적 검사제한의 해제 ··············································· 56
 4.6.7 자발적 분석기관 운영 중단 ······················································································· 59
-WADA ABP 분석기관 승인을 위한 절차 및 요건 ································································· 60
+4.7 WADA ABP 분석기관 승인을 위한 절차 및 요건 ································································· 60
 4.7.1 WADA ABP 승인 신청 분석기관 ············································································· 60
 4.7.2 WADA ABP 승인 후보 분석기관 ············································································· 61
 4.7.3 WADA ABP 승인 부여 ······························································································ 63
 4.7.4 ABP 분석기관 상태 유지 ·························································································· 64
-시료 분석에 대한 ISO/IEC 17025 인증의 적용 ····················································································· 66
-5.1 5.2 서론 및 범위 ······························································································································· 66
-구조 및 자원 요건 ····················································································································· 66
+5.0 시료 분석에 대한 ISO/IEC 17025 인증의 적용 ····················································································· 66
+5.1 서론 및 범위 ······························································································································· 66
+5.2 구조 및 자원 요건 ····················································································································· 66
 5.2.1 일반 ······························································································································ 66
-6.0 5.2.2 Laboratory Personnel ································································································ 66
+5.2.2 Laboratory Personnel ································································································ 66
 5.2.3 Laboratory Facilities and Environmental Conditions ··········································· 69
 5.2.4 Laboratory Equipment ······························································································· 73
 5.2.5 Metrological Traceability ··························································································· 73
@@ -199,7 +199,7 @@ WADA ABP 분석기관 승인을 위한 절차 및 요건 ···········�
 5.4.3 Document Control ····································································································· 117
 5.4.4 Control and Storage of Technical Records ·························································· 117
 5.4.5 Cooperation with Customers and with WADA ····················································· 117
-WADA External Quality Assessment Scheme (EQAS) ········································································· 120
+6.0 WADA External Quality Assessment Scheme (EQAS) ········································································· 120
 6.1 Types of EQAS ························································································································· 120
 6.1.1 Blind EQAS ················································································································ 120
 6.1.2 Double-Blind EQAS ··································································································· 120
@@ -236,20 +236,20 @@ WADA External Quality Assessment Scheme (EQAS) ················�
 6.0 WADA 외부품질평가제도(EQAS) ············································································································ 120
 6.1 EQAS의 종류 ···························································································································· 120
 6.1.1 블라인드 테스트 EQAS ··························································································· 120
-6.2 6.1.2 이중블라인드 테스트 EQAS ···················································································· 120
+6.1.2 이중블라인드 테스트 EQAS ···················································································· 120
 6.1.3 교육용 EQAS ············································································································ 120
-EQAS 시료 수량 및 조성 ······································································································· 120
+6.2 EQAS 시료 수량 및 조성 ······································································································· 120
 6.2.1 EQAS 시료 수량 ······································································································ 120
 6.2.2 EQAS 시료의 조성 ·································································································· 121
 6.2.3 EQAS에서 사용되는 분석기관 분석적 검사절차 ·················································· 123
-7.0 6.3 Reporting of EQAS results ····································································································· 123
+6.3 Reporting of EQAS results ····································································································· 123
 6.3.1 Reporting Blind EQAS Results ············································································· 124
 6.3.2 Reporting Double-Blind EQAS Results ·································································· 124
 6.3.3 Reporting Educational EQAS Results ···································································· 125
 6.3.4 Reporting Results for EQAS Samples Containing Non-Threshold Substances
 ········································································································································ 125
 6.3.5 Reporting Results for EQAS Samples Containing Threshold Substances ······ 125
-Evaluation of Laboratory EQAS and Routine Analytical Testing Performance ······························ 127
+7.0 Evaluation of Laboratory EQAS and Routine Analytical Testing Performance ······························ 127
 7.1 Evaluation of EQAS Results ··································································································· 127
 7.1.1 EQAS Samples Containing Non-Threshold Substances ····································· 128
 7.1.2 EQAS Samples Containing Threshold Substances ·············································· 128
@@ -257,9 +257,10 @@ Evaluation of Laboratory EQAS and Routine Analytical Testing Performance ···�
 7.2.1 False Adverse Analytical Finding ·········································································· 130
 7.2.2 False Negative Finding ··························································································· 137
 7.2.3 Further Procedural Evaluations ············································································· 138
-7.3 7.4 Overall Laboratory Evaluation ································································································ 138
-Points Scale Table for Assessment of Laboratory and Probationary Laboratory Performance 140
-Probationary Period and Probationary Laboratory Evaluation ········································· 142
+7.3 Overall Laboratory Evaluation ································································································ 138
+Points Scale Table for Assessment of Laboratory and Probationary Laboratory Performance
+140
+7.4 Probationary Period and Probationary Laboratory Evaluation ········································· 142
 7.4.1 Analytical Testing Procedures Utilized by Probationary Laboratories for the
 Analysis of EQAS samples ····················································································· 142
 7.4.2 False Adverse Analytical Finding Result ····························································· 142
@@ -273,26 +274,26 @@ ISL ANNEX A - CODE OF ETHICS FOR LABORATORIES and ABP LABORATORIES ······�
 2.1 Research on Human Subjects ··············································································· 145
 2.2 Controlled Substances ····························································································· 145
 3.0 Analysis ······································································································································ 145
-3.1 3.2 3.3 Analytical Testing for Anti-Doping Organizations (Signatories or WADA) ······ 146
-Analytical Testing for non-Signatories ································································· 146
-Clinical or Forensic Analysis ·················································································· 146
-7.0 6.3 EQAS 결과의 보고 ·················································································································· 123
+3.1 Analytical Testing for Anti-Doping Organizations (Signatories or WADA) ······ 146
+3.2 Analytical Testing for non-Signatories ································································· 146
+3.3 Clinical or Forensic Analysis ·················································································· 146
+6.3 EQAS 결과의 보고 ·················································································································· 123
 6.3.1 블라인드 테스트 EQAS 결과의 보고 ····································································· 124
 6.3.2 이중블라인드 테스트 EQAS 결과의 보고 ····························································· 124
 6.3.3 교육용 EQAS 결과의 보고 ····················································································· 125
 6.3.4 한계치가 없는 약물을 포함한 EQAS 시료의 결과 보고 ····································· 125
 6.3.5 한계치가 있는 약물을 포함한 EQAS 시료의 결과 보고 ····································· 125
-분석기관 EQAS 및 정기 분석적 검사 결과 평가 ················································································ 127
+7.0 분석기관 EQAS 및 정기 분석적 검사 결과 평가 ················································································ 127
 7.1 EQAS 결과 평가 ······················································································································ 127
 7.1.1 한계치가 없는 약물을 포함한 EQAS 시료 ··························································· 128
 7.1.2 한계치가 있는 약물을 포함한 EQAS 시료 ··························································· 128
-7.2 7.3 7.4 분석기관 성과 평가 ················································································································· 130
+7.2 분석기관 성과 평가 ················································································································· 130
 7.2.1 거짓 비정상분석결과 ································································································ 130
 7.2.2 거짓 음성결과 ··········································································································· 137
 7.2.3 추가 절차 평가 ········································································································· 138
-종합적 분석기관 평가 ·············································································································· 138
+7.3 종합적 분석기관 평가 ·············································································································· 138
 분석기관 및 예비 분석기관 성과 평가를 위한 점수 산정방식표 ······································· 140
-예비 기간 및 예비 분석기관 평가 ························································································· 142
+7.4 예비 기간 및 예비 분석기관 평가 ························································································· 142
 7.4.1 예비 분석기관의 EQAS 시료 분석용 분석적 검사절차 ······································· 142
 7.4.2 거짓 비정상분석결과 ································································································ 142
 7.4.3 거짓 음성결과 ··········································································································· 142
@@ -308,9 +309,9 @@ ISL 부록 A – 분석기관 및 ABP 분석기관 윤리규정 ········
 3.1 도핑방지기구(가맹기구 또는 WADA) 분석적 검사 ··············································· 146
 3.2 비가맹기구 분석적 검사 ·························································································· 146
 3.3 임상 또는 법의학 분석 ···························································································· 146
-4.0 3.4 3.5 Other Analytical Activities ························································································ 146
-Sharing of Knowledge ······························································································· 147
-Duty to Preserve the Integrity of the World Anti-Doping Program and to Avoid any
+3.4 Other Analytical Activities ························································································ 146
+3.5 Sharing of Knowledge ······························································································· 147
+4.0 Duty to Preserve the Integrity of the World Anti-Doping Program and to Avoid any
 Detrimental Conduct ················································································································ 147
 5.0 Breach and Enforceability ······································································································ 148
 ISL ANNEX B – ACCREDITATION REQUIREMENTS FOR MAJOR EVENTS ·························································· 149
@@ -320,13 +321,13 @@ ISL ANNEX B – ACCREDITATION REQUIREMENTS FOR MAJOR EVENTS ··········
 1.3 Pre-Event Report ······································································································ 152
 1.4 Additional Professional Liability Insurance Coverage ········································ 153
 1.5 “B” Confirmation ······································································································· 153
-2.0 3.0 1.6 Documentation and Reporting ··············································································· 153
-Major Event Analytical Testing in “Satellite” Laboratory Facilities ································· 153
+1.6 Documentation and Reporting ··············································································· 153
+2.0 Major Event Analytical Testing in “Satellite” Laboratory Facilities ································· 153
 2.1 Participating in WADA Assessment(s) ·································································· 153
 2.2 Documenting ISO/IEC 17025 Accreditation of the Satellite Facility ··············· 154
 2.3 Professional Liability Insurance Coverage ··························································· 154
 2.4 Obtaining a Temporary and Limited WADA Accreditation Certificate ············· 154
-Monitoring and Assessment during a Major Event ··························································· 155
+3.0 Monitoring and Assessment during a Major Event ··························································· 155
 3.1 Reporting of False Analytical Findings during a Major Event ························ 155
 ISL ANNEX C – PROCEDURAL RULES FOR THE DISCIPLINARY COMMITTEE OF THE INTERNATIONAL STANDARD
 FOR LABORATORIES ·································································································································· 156
@@ -336,10 +337,10 @@ PART II - General Provisions ·························�
 PART III - Scope of the Committee’s Review ···················································································· 157
 PART IV - Recommendation ·················································································································· 158
 Part V – Expedited Proceedings or Single Hearing before CAS ···················································· 159
-4.0 5.0 3.4 기타 분석 활동 ········································································································· 146
+3.4 기타 분석 활동 ········································································································· 146
 3.5 지식의 공유 ·············································································································· 147
-세계 도핑방지 프로그램의 무결성 유지 및 유해 행위 방지 의무 ····································· 147
-위반 및 집행 ···························································································································· 148
+4.0 세계 도핑방지 프로그램의 무결성 유지 및 유해 행위 방지 의무 ····································· 147
+5.0 위반 및 집행 ···························································································································· 148
 ISL 부록 B – 주요 국제경기대회 인증 요건 ········································································································ 149
 1.0 분석기관 시설에서의 주요 국제경기대회 분석적 검사 ························································ 149
 1.1 WADA 평가 참여 ····································································································· 149
@@ -1507,18 +1508,18 @@ Management in a given case.
 3.5.1 The official text of the International Standard for Laboratories shall be published in
 English and French. In the event of any conflict between the English and French
 versions, the English version shall prevail.
-Like the Code , the International Standard for Laboratories has been drafted giving
+3.5.2 Like the Code , the International Standard for Laboratories has been drafted giving
 consideration to the principles of proportionality, human rights, and other applicable
 legal principles. It shall be interpreted and applied in that light.
-The comments annotating various provisions of the International Standard for
+3.5.3 The comments annotating various provisions of the International Standard for
 Laboratories shall be used to guide its interpretation.
-Unless otherwise specified, references to Sections and Articles are references to
+3.5.4 Unless otherwise specified, references to Sections and Articles are references to
 Sections and Articles of the International Standard for Laboratories.
-Where the term “days” is used in the International Standard for Laboratories, it shall
+3.5.5 Where the term “days” is used in the International Standard for Laboratories, it shall
 mean calendar days unless otherwise specified.
-The Annexes to the International Standard for Laboratories have the same mandatory
+3.5.6 The Annexes to the International Standard for Laboratories have the same mandatory
 status as the rest of the International Standard .
-3.5.2 3.5.3 3.5.4 3.5.5 3.5.6 23
+23
 1장: 서론, 규약 조항, 국제표준 조항, 정의
 3.4 결과관리 국제표준에서 정의된 용어
 수첩(Passport): 표지자 의 종적 프로파일, 해당 선수 에게서만 나타나는 이질적 요인, 표지자 평가에
@@ -1529,14 +1530,14 @@ status as the rest of the International Standard .
 도핑방지기구 .
 3.5 해석
 3.5.1 분석기관 국제표준 의 공식 내용은 영어와 프랑스어로 출간된다. 영문판과 프랑스어판이
-3.5.2 3.5.3 충돌하는 경우 영문판이 우선한다.
-규약 과 마찬가지로 분석기관 국제표준 은 비례의 원칙, 인권, 기타 적용 가능한 법적 원칙을
+충돌하는 경우 영문판이 우선한다.
+3.5.2 규약 과 마찬가지로 분석기관 국제표준 은 비례의 원칙, 인권, 기타 적용 가능한 법적 원칙을
 고려하여 작성되으므로 이를 참고하여 해석 및 적용하여야 한다.
-분석기관 국제표준 의 여러 조항에 첨부된 주해는 조항 해석의 길잡이로서 사용되어야
-3.5.4 3.5.5 3.5.6 별도 언급이 없다면 조항은 분석기관 국제표준 의 조항을 가리킨다.
+3.5.3 분석기관 국제표준 의 여러 조항에 첨부된 주해는 조항 해석의 길잡이로서 사용되어야
+3.5.4 별도 언급이 없다면 조항은 분석기관 국제표준 의 조항을 가리킨다.
 한다.
-별도 언급이 없다면 분석기관 국제표준 에서 사용되는 용어 “일”은 역일을 가리킨다.
-분석기관 국제표준 의 부록은 국제표준 본문과 동일한 의무적 지위를 가진다.
+3.5.5 별도 언급이 없다면 분석기관 국제표준 에서 사용되는 용어 “일”은 역일을 가리킨다.
+3.5.6 분석기관 국제표준 의 부록은 국제표준 본문과 동일한 의무적 지위를 가진다.
 23
 PART TWO: LABORATORY ACCREDITATION AND LABORATORY APPROVAL FOR THE ABP REQUIREMENTS AND
 OPERATING STANDARDS
@@ -1877,7 +1878,7 @@ LabEG가 4.2항에 따라 후보 분석기관 요건을 만족스럽게 완료�
 PART TWO: LABORATORY ACCREDITATION AND LABORATORY APPROVAL FOR THE ABP REQUIREMENTS AND
 OPERATING STANDARDS
 4.3 Probationary Laboratory for WADA Accreditation
-4.3.1 4.3.2 4.3.3 4.3.4 Participating in the WADA EQAS Program
+4.3.1 Participating in the WADA EQAS Program
 During the probationary period, the laboratory shall successfully analyze at least
 fifteen (15) blind EQAS samples, distributed over multiple EQAS rounds within a period
 of twelve (12) months (see Section 6.0 for a description of the EQAS). During this
@@ -1888,7 +1889,7 @@ samples to WADA in accordance with Article 6.3.1 within a period determined by
 WADA . The general composition and content of the blind EQAS samples and the
 evaluation of laboratory EQAS results are described in Sections 6.0 and 7.0,
 respectively.
-Planning and Implementing Research and Development Activities
+4.3.2 Planning and Implementing Research and Development Activities
 The probationary laboratory shall develop a plan for its research and development
 activities in the field of anti-doping science, for the initial three (3)-year period after
 obtaining WADA accreditation, allocating at least 7% of the operational annual budget
@@ -1903,11 +1904,11 @@ others, is not sufficient to be considered as a research and development activit
 As part of its laboratory monitoring activities, WADA may request documented
 evidence of the research and development activities in the field of anti-doping science
 implemented by the probationary laboratory.
-Planning and Implementing Sharing of Knowledge
+4.3.3 Planning and Implementing Sharing of Knowledge
 During the probationary period, the probationary laboratory shall demonstrate its
 willingness and ability to collaborate and share knowledge with other Laboratories. A
 description of this sharing of knowledge is provided in the Code of Ethics (Annex A).
-Compliance with the Code of Ethics (Annex A)
+4.3.4 Compliance with the Code of Ethics (Annex A)
 The probationary laboratory shall implement and comply with the provision(s) of the
 Code of Ethics. Probationary laboratories shall not conduct any anti-doping Analytical
 Testing activities for Signatories or WADA and shall not accept Samples directly from
@@ -2466,8 +2467,8 @@ research and development activity.]
 The Laboratory shall supply an annual progress report to WADA documenting
 research and development results in the field of anti-doping science. The
 Laboratory shall also relate research and development plans for the following
-4.4.2.7 year.
-Document Implemented Sharing of Knowledge
+year.
+4.4.2.7 Document Implemented Sharing of Knowledge
 The Laboratory shall demonstrate its willingness and ability to share
 knowledge with other Laboratories. The Laboratory shall disseminate the
 results of its research and development activities to other Laboratories. The
@@ -2477,15 +2478,15 @@ collaborative research projects with other Laboratories, and to exchange
 experience, protocols, arrange for visits of specialists and provide training to
 other Laboratories and probationary laboratories in specific areas of Analytical
 Testing .
-4.4.2.8 4.4.2.9 The Laboratory shall supply an annual report on sharing of knowledge with
+The Laboratory shall supply an annual report on sharing of knowledge with
 other Laboratories to WADA . A description of sharing of knowledge is
 provided in the Code of Ethics (Annex A).
-Maintain Professional Liability Insurance Coverage
+4.4.2.8 Maintain Professional Liability Insurance Coverage
 Laboratories shall provide documentation to WADA including evidence that
 professional liability risk insurance coverage is maintained of no less than
 two (2) million USD annually (for example, evidence of timely payment of
 applicable fees and premiums).
-Providing renewed letter(s) of support
+4.4.2.9 Providing renewed letter(s) of support
 Letter(s) of support, as described in Article 4.1.3, from Signatories shall be
 provided to WADA every two (2) years confirming three (3) years of support
 or unless otherwise approved by WADA.
@@ -2677,7 +2678,7 @@ WADA 는 분석기관에게 시료 이전을 요청할 수 있다. 이 경우, �
 39
 PART TWO: LABORATORY ACCREDITATION AND LABORATORY APPROVAL FOR THE ABP REQUIREMENTS AND
 OPERATING STANDARDS
-4.6 4.5.2 Removal of Samples for Laboratory Quality Assessment
+4.5.2 Removal of Samples for Laboratory Quality Assessment
 WADA may also direct the re-analysis of anonymized Samples , which have met the
 conditions described in Article 5.3.12, for purposes of Laboratory quality assurance
 and education, including the implementation of a system of transfer of Samples
@@ -2685,7 +2686,7 @@ reported as Negative Findings between Laboratories. In this regard, the number o
 Samples directed by WADA for re-analysis may vary.
 [Comment: A transfer of Samples with Negative Findings shall apply only to Samples
 collected by Signatories.]
-WADA Monitoring of Accreditation Status
+4.6 WADA Monitoring of Accreditation Status
 WADA shall regularly review the compliance of Laboratories with the requirements listed in the
 ISL and related Technical Documents and Technical Letters. In addition, WADA shall also conduct
 an annual review of EQAS results and of relevant routine Analytical Testing issues reported to
@@ -7314,7 +7315,7 @@ o 초기검사절차 및 확인절차 분석 데이터 및 계산
 103
 PART TWO: LABORATORY ACCREDITATION AND LABORATORY APPROVAL FOR THE ABP REQUIREMENTS AND
 OPERATING STANDARDS
-5.3.8.2 5.3.8.3 o Compliance of test data with the Analytical Testing Procedure’s
+o Compliance of test data with the Analytical Testing Procedure’s
 validation results (e.g. MU);
 o Assessment of the existence of significant data or information that
 would cast doubt on or refute the Laboratory findings;
@@ -7328,7 +7329,7 @@ of characteristic Phase-I or Phase-II Metabolites.]
 - When the Confirmation Procedure result(s) are rejected as Adverse
 Analytical Finding(s) or Atypical Finding(s) based on the results
 review, the reason(s) for the rejection shall be recorded.
-Traceability of Results and Documentation
+5.3.8.2 Traceability of Results and Documentation
 The Laboratory shall have documented procedures to ensure that it maintains
 a record related to each Sample analyzed. In the case of an Adverse
 Analytical Finding or Atypical Finding , the record shall include the data
@@ -7348,7 +7349,7 @@ Prohibited Substance or Prohibited Method or their Metabolite(s) or
 Marker(s) was detected, unless requested by a hearing body or
 disciplinary panel as part of a Results Management process or
 Laboratory disciplinary proceedings.
-Confidentiality of the Analytical Data and Athlete’s Identity
+5.3.8.3 Confidentiality of the Analytical Data and Athlete’s Identity
 Confidentiality of the analytical data and Athlete ’s identity shall be observed
 by all parties (e.g . Laboratory, Testing Authority, Results Management
 Authority, WADA, other parties informed including, where different,
@@ -8293,7 +8294,7 @@ testing laboratory.
 5.4.2 Management Reviews
 Management reviews will be conducted to meet the requirements of ISO/IEC 17025.
 5.4.3 Document Control
-5.4.4 5.4.5 The control of documents that make up the Management System shall meet the
+The control of documents that make up the Management System shall meet the
 requirements of ISO/IEC 17025. The Laboratory Director (or designee) shall approve
 the Management System documentation and all other documents used by Laboratory
 staff members involved in Analytical Testing .
@@ -8306,7 +8307,7 @@ applicable effective date for consideration by WADA . Any failure by the Laborat
 implement mandatory requirements by the established effective date, without a prior
 approval by WADA , shall be considered a noncompliance and may affect the
 Laboratory accreditation status.
-Control and Storage of Technical Records
+5.4.4 Control and Storage of Technical Records
 The Laboratory shall keep a copy of all Sample records to the extent needed to
 produce Laboratory Documentation Packages or Certificates of Analysis, in accordance
 with the TD LDOC, in a secure storage until Sample disposal or anonymization (see
@@ -8314,7 +8315,7 @@ Article 5.3.12).
 In addition, this information shall be stored for ten (10) years from collection date for
 all Sample data and chain-of-custody information related to the Athlete Biological
 Passport (e.g. hematological and steroid profile Markers )
-Cooperation with Customers and with WADA
+5.4.5 Cooperation with Customers and with WADA
 Cooperation with customers shall be handled in accordance with ISO/IEC 17025.
 - Ensuring Responsiveness to WADA
 The Laboratory Director or his/her designee shall:
@@ -8667,15 +8668,15 @@ o At less than (<) 50% of the Threshold for those exogenous
 Threshold Substances specified in the TD DL whose presence shall
 be reported if detected in the presence of diuretics or masking
 agents.
-6.2.2.4 6.2.3 Laboratories shall determine the Markers of the “steroid profile” in all urine
+Laboratories shall determine the Markers of the “steroid profile” in all urine
 EQAS samples (unless specifically noted as not required in an educational
 EQAS sample).
-Blood EQAS Samples for the analysis of ABP blood Markers
+6.2.2.4 Blood EQAS Samples for the analysis of ABP blood Markers
 These EQAS samples are distributed to Laboratories and ABP Laboratories on
 a regular basis (e.g. monthly) with the purpose of evaluating their
 proficiency in the analysis and reporting of the blood Markers that constitute
 the hematological module of the ABP .
-Laboratory Analytical Testing Procedures Used in EQAS
+6.2.3 Laboratory Analytical Testing Procedures Used in EQAS
 All procedures associated with the Analytical Testing of the EQAS samples by the
 Laboratory are to be conducted in a manner similar to that applied to routine
 Samples , unless otherwise specified by WADA . No effort shall be made to optimize
@@ -8959,7 +8960,7 @@ WADA 인증을 유지하기 위해서는 단일 EQAS 시험 및 연속 십이(12
 127
 PART TWO: LABORATORY ACCREDITATION AND LABORATORY APPROVAL FOR THE ABP REQUIREMENTS AND
 OPERATING STANDARDS
-7.1.1 7.1.2 EQAS Samples Containing Non-Threshold Substances
+7.1.1 EQAS Samples Containing Non-Threshold Substances
 When a qualitative determination of a Non-Threshold Substance has been reported,
 the Laboratory result will be evaluated on the basis of the correct reporting of the
 finding (e.g. Adverse Analytical Finding , Negative Finding) as intended in the
@@ -8980,7 +8981,7 @@ Laboratory should report their finding(s) if the analyses are compliant with its
 data, SOPs, the ISL and the TD IDCR. Laboratories unable to report such substance(s)
 are encouraged, on receipt of the EQAS report, to consider re- assessment of their
 Analytical Testing Procedure.
-EQAS Samples Containing Threshold Substances
+7.1.2 EQAS Samples Containing Threshold Substances
 For EQAS samples containing Threshold Substances at levels greater than (>) 50% of
 the Threshold, the quantitative determination will be statistically evaluated (e.g. z -
 score, degree of equivalence analysis) to determine the compatibility of the reported
@@ -9044,7 +9045,7 @@ EQAS 시료에서 적용되는 MRPL의 50% 미만 농도에 해당되는 한계�
 128
 PART TWO: LABORATORY ACCREDITATION AND LABORATORY APPROVAL FOR THE ABP REQUIREMENTS AND
 OPERATING STANDARDS
-7.1.2.1 7.1.2.2 Unsatisfactory Quantitative Result for Threshold Substances (absolute z-score
+7.1.2.1 Unsatisfactory Quantitative Result for Threshold Substances (absolute z-score
 ≥ 3.0) 24
 The Laboratory shall provide WADA with a satisfactory Corrective Action
 Report for an unsatisfactory quantitative result. The Corrective Action Report
@@ -9066,7 +9067,7 @@ A satisfactory Corrective Action Report shall include only the necessary
 supporting documentation (e.g. raw analytical data, data review files,
 evidence of procurement of Reference Materials ) which demonstrates the
 implemented actions described in the Corrective Action Report .]
-Questionable Quantitative Result (absolute z-score > 2.0 and < 3.0)
+7.1.2.2 Questionable Quantitative Result (absolute z-score > 2.0 and < 3.0)
 The Laboratory shall perform an internal investigation to determine the root
 cause(s) of the questionable result and implement appropriate corrective
 measures to resolve them.
@@ -10065,7 +10066,7 @@ ISL, TD, TL 미준수 2
 141
 PART TWO: LABORATORY ACCREDITATION AND LABORATORY APPROVAL FOR THE ABP REQUIREMENTS AND
 OPERATING STANDARDS
-7.4 7.4.1 Probationary Period and Probationary Laboratory Evaluation
+7.4 Probationary Period and Probationary Laboratory Evaluation
 The probationary EQAS is a part of the initial evaluation of a probationary laboratory seeking
 WADA accreditation. In addition to providing blind EQAS samples, WADA may provide, upon
 request and at the expense of the probationary laboratory, samples from past EQAS rounds in
@@ -10084,13 +10085,13 @@ period are annulled and are not carried forward onto the accredited phase.
 The blind EQAS samples shall be distributed in multiple rounds each year and will consist of a
 minimum of fifteen (15) blind samples. At least three (3) blind EQAS samples will contain
 Threshold Substances. Blank samples may also be included.
-Analytical Testing Procedures Utilized by Probationary Laboratories for the Analysis of
+7.4.1 Analytical Testing Procedures Utilized by Probationary Laboratories for the Analysis of
 EQAS samples
 All procedures associated with the handling and analysis of the EQAS samples by the
 probationary laboratory are to be conducted using validated procedures in a manner
 identical to those expected to be applied during routine Analytical Testing , unless
 otherwise specified by WADA .
-False Adverse Analytical Finding Result
+7.4.2 False Adverse Analytical Finding Result
 Any False Adverse Analytical Finding of a technical/methodological nature reported
 automatically suspends a probationary laboratory from further consideration for WADA
 accreditation. The probationary laboratory will only be eligible for re-instatement into
@@ -10106,7 +10107,7 @@ take and report proper corrective and preventive action(s) within ten (10) days 
 date of the letter from WADA (unless informed otherwise by WADA ). The corrective
 action, if approved by WADA , shall be implemented in the routine operations of the
 probationary laboratory as soon as possible.
-7.4.2 142
+142
 2장: 분석기관 인증, ABP 분석기관 승인 요건 및
 운영 표준
 7.4 예비 기간 및 예비 분석기관 평가

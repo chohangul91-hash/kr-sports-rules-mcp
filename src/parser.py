@@ -42,7 +42,7 @@ from bs4 import (  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
-PARSER_VERSION = "2026-12-23.1"
+PARSER_VERSION = "2026-12-23.2"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DOCS_DIR = BASE_DIR / "raw_docs"
@@ -3123,7 +3123,7 @@ def chunk_regulation_blocks(blocks: list[tuple[str, bool]]) -> list[ParsedChunk]
                 state.cur_lines.append(line)
 
     state.flush()
-    return _split_oversized_articles(_drop_header_only_duplicate_stubs(state.chunks))
+    return _refine_english_numbering(_split_oversized_articles(_drop_header_only_duplicate_stubs(state.chunks)))
 
 
 # ---- 초대형 조항 재분리 ----
@@ -3228,16 +3228,24 @@ def _is_next_clause(prev: tuple[int, ...], cur: tuple[int, ...], max_depth: int)
     return False
 
 
-def _clause_candidates(lines: list[str]) -> list[_Clause]:
-    """번호 조항으로 볼 수 있는 줄 [(줄 번호, 번호 문자열, 번호 튜플, 나머지 글자)]을 모읍니다."""
+def _clause_candidates(lines: list[str], *, footnoted: bool = False) -> list[_Clause]:
+    """번호 조항으로 볼 수 있는 줄 [(줄 번호, 번호 문자열, 번호 튜플, 나머지 글자)]을 모읍니다.
+
+    footnoted면 '… or a Prohibited Method 9'처럼 각주 번호로 끝나 목차의 쪽 번호와 구별되지 않는 제목도,
+    바로 다음 줄이 목차 줄이 아니면 받아들입니다.
+    """
     out: list[_Clause] = []
     for i, ln in enumerate(lines):
         hit = _RE_CLAUSE_LINE.match(_normalize_line_chars(ln).strip())
         if not hit:
             continue
         rest = (hit.group(2) or "").strip()
-        if _RE_CLAUSE_REST_REJECT.match(rest) or RE_TOC_LINE.search(rest) or RE_TOC_PLAIN_PAGE.search(rest):
+        if _RE_CLAUSE_REST_REJECT.match(rest) or RE_TOC_LINE.search(rest):
             continue
+        if RE_TOC_PLAIN_PAGE.search(rest):
+            following = next((t for x in lines[i + 1 : i + 4] if (t := _normalize_line_chars(x).strip())), "")
+            if not footnoted or not following or RE_TOC_PLAIN_PAGE.search(following) or RE_TOC_LINE.search(following):
+                continue
         out.append((i, hit.group(1), tuple(int(x) for x in hit.group(1).split(".")), rest))
     return out
 
@@ -3445,6 +3453,170 @@ def _split_oversized_article(
         else:
             out.append(piece)
     return out
+
+
+# ---- 영문 번호 조항 보정 ----
+# 세계도핑방지규약의 '2.1 Presence of a Prohibited Substance … in an Athlete’s Sample'처럼 제목이 긴 번호 조항은
+# 머리로 인식되지 않아 앞 조항에 묻히고, 문장 중간에서 줄이 바뀐 'Article 2.1 anti-doping …'은 조항으로 오인됩니다.
+_RE_EN_NUMBERED = re.compile(r"^(Article|Rule|Section|Law)\s+(\d+(?:\.\d+)*)$")
+_RE_EN_CONTENTS_LINE = re.compile(r"[.·]{6,}[\s-]*\d{1,4}[\s-]*$")
+_RE_EN_KEYWORD_HEAD = re.compile(r"^(?:Article|Rule|Section|Law)s?\s+\d", re.IGNORECASE)
+_RE_EN_WRAPPED_REF = re.compile(r"^(?:Article|Rule|Section|Law)s?\s+\d+(?:\.\d+)*\.?\s+[a-z]")
+_RE_DANGLING_END = re.compile(
+    r"(?:\b(?:of|to|in|with|by|under|from|per|and|or|the|see|as|for|on|at|than|that|this|Code|Articles?|Rule|Sections?|Law)|[,(–-])$"
+)
+_RE_SENTENCE_END = re.compile(r"[.:;!?)\]”\"]\d{0,3}$")
+_RE_FILL_START = re.compile(r"^(?:[a-z]\)\s*)?[A-Z\"“‘]")
+_RE_FILL_PROSE = re.compile(r"\b(?:shall|must|may|will|should|is|are|was|were|has|have)\b|[.,;:]$")
+_Numbers = tuple[int, ...]
+
+
+def _last_line(text: str) -> str:
+    return next((t for ln in reversed(text.split("\n")) if (t := ln.strip())), "")
+
+
+def _is_wrapped_reference(c: ParsedChunk, prev: ParsedChunk) -> bool:
+    """문장 중간에서 줄이 바뀐 'Article 2.1 anti-doping …' 같은 참조나 목차 줄이 조항으로 갈라진 것인지 봅니다."""
+    num, before = _en_numbers(c), _en_numbers(prev)
+    if num is not None and prev.chunk_type == "preamble" and _RE_EN_CONTENTS_LINE.search(c.content.split("\n", 1)[0]):
+        return True  # '8.1. Authority ........ 29' 같은 목차 줄
+    if num is None or not _RE_EN_KEYWORD_HEAD.match(c.content):
+        return False
+    tail = _last_line(prev.content)
+    if _RE_DANGLING_END.search(tail):
+        # 앞 조항도 'Article N' 꼴이고 번호가 바로 이어지면, 앞 조항의 끝이 우연히 끊긴 진짜 조항입니다.
+        return not (before and _RE_EN_KEYWORD_HEAD.match(prev.content) and num[:-1] == before[:-1] and num[-1] == before[-1] + 1)
+    return "." in c.article_num and bool(_RE_EN_WRAPPED_REF.match(c.content)) and not _RE_SENTENCE_END.search(tail)
+
+
+def _fold_wrapped_references(chunks: list[ParsedChunk]) -> list[ParsedChunk]:
+    out: list[ParsedChunk] = []
+    for c in chunks:
+        if out and _is_wrapped_reference(c, out[-1]):
+            text = f"{out[-1].content}\n{c.content}"
+            out[-1] = replace(out[-1], content=text, has_table=out[-1].has_table or c.has_table)
+        else:
+            out.append(c)
+    return out
+
+
+def _en_numbers(c: ParsedChunk | None) -> _Numbers | None:
+    m = _RE_EN_NUMBERED.match(c.article_num) if c is not None and c.chunk_type == "article" else None
+    return tuple(int(x) for x in m.group(2).split(".")) if m else None
+
+
+def _follows(prev: _Numbers, cur: _Numbers) -> int:
+    """cur가 prev 바로 다음 번호면 0, 하나 건너뛴 번호면 1, 이어지지 않으면 -1. 두 번호의 깊이는 같습니다."""
+    if cur[:-1] == prev[:-1]:
+        step = cur[-1] - prev[-1]
+    elif len(cur) == 2 and cur[1] in (0, 1):
+        step = cur[0] - prev[0]
+    else:
+        return -1
+    return step - 1 if step in (1, 2) else -1
+
+
+def _bridge(cands: list[_Clause], own: _Numbers | None, nxt: _Numbers | None) -> list[_Clause]:
+    """own과 nxt 사이를 빠짐없이 잇는 번호 줄의 연쇄를 찾습니다. own이 없으면(전문) 'N.1'에서 시작해야 합니다.
+
+    뒤에 이미 인식된 조항 번호까지 이어져야 인정하므로, 본문의 참조나 항 번호가 조항으로 갈라지지 않습니다.
+    뒤 번호를 모르면(nxt=None) own과 앞자리가 같은 번호가 건너뛰지 않고 둘 이상 이어질 때만 인정합니다.
+    """
+    best: list[tuple[int, int] | None] = []  # 각 후보에서 끝나는 연쇄의 (점수, 직전 후보)
+    for i, (_, _, num, _) in enumerate(cands):
+        score, back = -1, -1
+        if own is None:
+            score = 0 if num[-1] == 1 else -1
+        elif (gap := _follows(own, num)) >= 0:
+            score = 2 - gap
+        for j in range(i):
+            if best[j] is not None and (gap := _follows(cands[j][2], num)) >= 0 and best[j][0] + 2 - gap >= score:
+                score, back = best[j][0] + 2 - gap, j
+        best.append((score, back) if score >= 0 else None)
+    depth = len(cands[0][2]) if cands else 0
+    ends = []
+    for i, b in enumerate(best):
+        num = cands[i][2]
+        if b is None:
+            continue
+        if nxt is None:
+            if own is not None and num[0] == own[0] and b[0] == 2 * (num[-1] - own[-1]) >= 4:
+                ends.append((b[0], i))
+            continue
+        gap = -1 if num == nxt[:depth] and len(nxt) > depth else _follows(num, nxt[:depth])  # '4.2' 다음이 '4.2.1'
+        if gap >= 0 or num == nxt[:depth]:
+            ends.append((b[0] - gap, i))
+    if not ends:
+        return []
+    chain, k = [], max(ends)[1]
+    while k >= 0:
+        chain.append(cands[k])
+        k = best[k][1]
+    return chain[::-1]
+
+
+def _fill_title(rest: str, following: str) -> str:
+    """번호 뒤의 글자가 제목이면 각주 번호를 떼어 돌려주고, 문장의 첫 줄이면 빈 문자열을 돌려줍니다."""
+    if len(rest) > 120 or _RE_FILL_PROSE.search(rest):
+        return ""
+    if len(rest) > 60 and re.match(r"(?:If|When|Where|Each|Every|Any|All|An?|The|In|For|Unless|At|By|As|It|This)\b", rest):
+        return ""
+    words = [w for w in re.findall(r"[A-Za-z][\w’'-]*", rest) if len(w) > 3]
+    if re.match(r"\s*[a-z]", following) and sum(w[0].isupper() for w in words) * 2 < len(words):
+        return ""
+    return re.sub(r"\s+\d{1,3}$", "", rest)
+
+
+def _numbering_span(own: _Numbers | None, nxt: _Numbers | None) -> tuple[int, _Numbers | None, _Numbers | None]:
+    """앞뒤 조항 번호에서 (찾을 번호의 깊이, 시작 번호, 끝 번호)를 정합니다."""
+    if own is None:
+        return 2, None, nxt if nxt and len(nxt) > 1 else None
+    if nxt and 1 < len(nxt) == len(own) and own[:-1] == nxt[:-1]:
+        return len(own), own, nxt
+    lower = (*own, 0)[:2]
+    if nxt and len(nxt) == 1:
+        nxt = (*nxt, 0) if nxt[0] == own[0] + 1 else None
+    return 2, lower, nxt if nxt and nxt[:2] > lower else None
+
+
+def _fill_numbering_gaps(chunks: list[ParsedChunk]) -> list[ParsedChunk]:
+    """앞뒤 조항 번호 사이에 빠진 번호 조항(2.1~2.8 등)을 앞 조항의 본문에서 떼어 냅니다. 글자는 버리지 않습니다."""
+    out: list[ParsedChunk] = []
+    for c, nxt_chunk in zip(chunks, [*chunks[1:], None]):
+        own, nxt = _en_numbers(c), _en_numbers(nxt_chunk)
+        depth, lower, upper = _numbering_span(own, nxt)
+        if (own is None and c.chunk_type != "preamble") or (lower is None and upper is None):
+            out.append(c)
+            continue
+        lines = c.content.split("\n")
+        following = nxt_chunk.content.split("\n", 1)[0] if nxt_chunk else ""
+        cands = [
+            x
+            for x in _clause_candidates([*lines, following], footnoted=True)
+            if 0 < x[0] < len(lines)
+            and len(x[2]) == depth
+            and _RE_FILL_START.match(x[3])
+            # 앞줄이 문장 중간에서 끊겼으면 참조입니다. 조항의 제목 줄('… of the Code') 바로 다음은 예외입니다.
+            and (x[0] == 1 or not _RE_DANGLING_END.search(_last_line("\n".join(lines[max(0, x[0] - 3) : x[0]]))))
+        ]
+        chain = _bridge(cands, lower, upper)
+        # 'Article 2' 아래의 '2.1 …'은 이미 갈라진 이웃('Rule 2.9')과 같은 이름을 씁니다.
+        kind = (nxt_chunk if nxt and len(nxt) > 1 and not _RE_EN_KEYWORD_HEAD.match(following) else c).article_num.split()[0]
+        if own is not None and len(own) == 1 and kind == "Article":
+            kind = "Rule"
+        head = "\n".join(lines[: chain[0][0]] if chain else lines).strip()
+        out.append(replace(c, content=head, has_table="| --- |" in head) if chain else c)
+        for (start, num, _, rest), end in zip(chain, [*(x[0] for x in chain[1:]), len(lines)]):
+            text = "\n".join(lines[start:end]).strip()
+            title = _fill_title(rest, lines[start + 1] if start + 1 < end else "")
+            out.append(ParsedChunk("article", f"{kind} {num}", title, c.chapter, text, "| --- |" in text))
+    return out
+
+
+def _refine_english_numbering(chunks: list[ParsedChunk]) -> list[ParsedChunk]:
+    if sum(_en_numbers(c) is not None for c in chunks) < 5:
+        return chunks
+    return _fill_numbering_gaps(_fold_wrapped_references(chunks))
 
 
 _RE_STUB_BODY_WORD = re.compile(

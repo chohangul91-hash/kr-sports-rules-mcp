@@ -53,10 +53,10 @@ AND DEFINITIONS ................................................................
 1.0 INTRODUCTION AND SCOPE ....................................................................................................... 5
 2.0 CODE PROVISIONS ....................................................................................................................... 5
 3.0 DEFINITIONS AND INTERPRETATION ......................................................................................... 6
-3.1 3.2 3.3 Defined Terms from the 2021 Code that are Used in the International Standard for Results
+3.1 Defined Terms from the 2021 Code that are Used in the International Standard for Results
 Management ........................................................................................................................... 6
-Defined Terms from the International Standard for Testing and Investigations .................... 13
-Defined Terms from the International Standard for Laboratories .......................................... 13
+3.2 Defined Terms from the International Standard for Testing and Investigations .................... 13
+3.3 Defined Terms from the International Standard for Laboratories .......................................... 13
 3.4 Defined Term from the International Standard for Therapeutic Use Exemptions .................. 14
 3.5 Defined Term from the International Standard for Protection of Privacy and Personal
 Information ............................................................................................................................ 14
@@ -81,7 +81,8 @@ PART THREE: RESULTS MANAGEMENT – PRE-ADJUDICATION ............................
 PART FOUR: RESULTS MANAGEMENT – ADJUDICATION ............................................................. 32
 8.0 HEARING PROCESS .................................................................................................................... 32
 9.0 DECISIONS ................................................................................................................................... 35
-ISRM – January 2023 Page 3 of 54
+ISRM – January 2023
+Page 3 of 54
 목차
 제1부 서론, 규약 조항, 국제표준 조항 및 정의....................................................................................................................... 5
 1.0 서론 및 범위................................................................................................................................................................ 5
@@ -877,7 +878,7 @@ ISRM – January 2023 Page 15 of 54
 이질적 요소 및 표지자 평가에 도움이 되는 다른 관련 정보를 말한다.
 15/54쪽
 Passport Custodian: The Anti-Doping Organization responsible for Result Management of
-3.7.2 the Athlete’s Passport and for sharing any relevant information associated to that Athlete’s
+the Athlete’s Passport and for sharing any relevant information associated to that Athlete’s
 Passport with other Anti-Doping Organization(s).
 Results Management Authority: The Anti-Doping Organization responsible for conducting
 Results Management in a given case.
@@ -886,31 +887,32 @@ Whereabouts Failure: A Filing Failure or a Missed Test.
 3.7.1 The official text of the International Standard for Results Management shall be
 published in English and French. In the event of any conflict between the English and
 French versions, the English version shall prevail.
-Like the Code, the International Standard for Results Management has been drafted
+3.7.2 Like the Code, the International Standard for Results Management has been drafted
 giving consideration to the principles of proportionality, human rights, and other
 applicable legal principles. It shall be interpreted and applied in that light.
-The comments annotating various provisions of the International Standard for Results
+3.7.3 The comments annotating various provisions of the International Standard for Results
 Management shall be used to guide its interpretation.
-Unless otherwise specified, references to Sections and Articles are references to
+3.7.4 Unless otherwise specified, references to Sections and Articles are references to
 Sections and Articles of the International Standard for Results Management.
-Where the term “days” is used in the International Standard for Results Management,
+3.7.5 Where the term “days” is used in the International Standard for Results Management,
 it shall mean calendar days unless otherwise specified.
-The Annexes to the International Standard for Results Management have the same
+3.7.6 The Annexes to the International Standard for Results Management have the same
 mandatory status as the rest of the International Standard.
-3.7.3 3.7.4 3.7.5 3.7.6 ISRM – January 2023 Page 16 of 54
+ISRM – January 2023
+Page 16 of 54
 3.7 해석
 수첩관리기관: 선수의 수첩에 대한 결과관리 및 선수의 수첩에 관련된 여하한 관련 정보를 다른 도핑방지기구에
 공유할 책임이 있는 도핑방지기구를 말한다.
 결과관리기구: 주어진 사건에서 결과관리를 시행할 책임이 있는 도핑방지기구를 말한다.
 소재지정보 불이행: 제출불이행 또는 검사불이행을 말한다. 3.7 해석
-3.7.1 3.7.2 3.7.3 3.7.4 3.7.5 3.7.6 「결과관리 국제표준」의 공식 문서는 영문과 불문으로 발행된다. 영문본과 불문본 간의 충돌이 있을
+3.7.1 「결과관리 국제표준」의 공식 문서는 영문과 불문으로 발행된다. 영문본과 불문본 간의 충돌이 있을
 경우 영문본이 우선한다.
-규약과 마찬가지로 「결과관리 국제표준」은 과잉금지의 원칙, 인권 및 기타 적용되는 법 원칙을 고려
+3.7.2 규약과 마찬가지로 「결과관리 국제표준」은 과잉금지의 원칙, 인권 및 기타 적용되는 법 원칙을 고려
 하여 초안이 작성되었다. 이에 비추어 해석 및 적용되어야 한다.
-「결과관리 국제표준」의 여러 조항에 관한 주해가 해석 지침으로 사용되어야 한다.
-달리 명시하지 않는 한, 절 및 조항에 대한 참조는 「결과관리 국제표준」의 절과 조항에 대한 참조가 3.
-「결과관리 국제표준」 에서 사용되는 “일”이라는 용어는 달리 명시하지 않는 한 역일을 의미한다.
-「결과관리 국제표준」의 부록은 나머지 「결과관리 국제표준」와 동일한 의무적 지위를 갖는다.
+3.7.3 「결과관리 국제표준」의 여러 조항에 관한 주해가 해석 지침으로 사용되어야 한다.
+3.7.4 달리 명시하지 않는 한, 절 및 조항에 대한 참조는 「결과관리 국제표준」의 절과 조항에 대한 참조가 3.
+3.7.5 「결과관리 국제표준」 에서 사용되는 “일”이라는 용어는 달리 명시하지 않는 한 역일을 의미한다.
+3.7.6 「결과관리 국제표준」의 부록은 나머지 「결과관리 국제표준」와 동일한 의무적 지위를 갖는다.
 16/54쪽
 PART TWO: RESULTS MANAGEMENT – GENERAL PRINCIPLES
 4.0 General Principles
@@ -1051,16 +1053,16 @@ or another Prohibited Substance subject to specific Results Management
 requirements in a Technical Document, the Results Management
 Authority shall in addition comply with Article 5.1.2.2. The Athlete shall be
 Page 19 of 54
-5.1.1.2 5.1.1.3 5.1.2 통보
-5.1.2.1 5.1.1.1.2 최초기 검토에서 선수가 TUE 승인을 받았다는 것이 확인되면, 결과관리기구는
+5.1.2 통보
+5.1.1.1.2 최초기 검토에서 선수가 TUE 승인을 받았다는 것이 확인되면, 결과관리기구는
 구체적인 TUE 요건을 충족했는지 결정하기 위해 필요한 후속 검토를 시행해야
 한다.
-「검사 및 조사 국제표준」 또는 「분석기관 국제표준」로부터의 명백한 이탈
+5.1.1.2 「검사 및 조사 국제표준」 또는 「분석기관 국제표준」로부터의 명백한 이탈
 결과관리기구는 「검사 및 조사 국제표준」 그리고/또는 「분석기관 국제표준」의 이탈 여
 부를 판단하기 위해 비정상분석결과를 검토해야 한다. 여기에는 비정상분석결과를 뒷받침
 하는 분석기관에서 발행한 분석기관 종합문서(검토 당시 이용 가능하다면), 관련 도핑검사
 서, 검사 관련 문서에 대한 검토가 포함될 수 있다.
-허용되는 경로를 통한 명백한 섭취
+5.1.1.3 허용되는 경로를 통한 명백한 섭취
 비정상분석결과가 금지목록 상의 특정한 경로를 통해 허용되는 금지약물과 관련된 경우, 결
 과관리기구는 관련 문건을(예를 들어 도핑검사서) 참고하여 금지약물이 허용되는 경로로 투
 여된 것인지 결정해야 하며, 만일 그러하다면 전문가에게 자문을 구하여 비정상분석결과가
@@ -1068,7 +1070,7 @@ Page 19 of 54
 [제5.1.1.3항 주해: 명백히 하기 위해, 최초기 검토의 결과는 이후 결과관리 단계에서 선수가
 자신에 의한 금지약물의 사용이 허용된 경로에서 비롯되었다고 주장하는 것을 막지 않는
 다.]
-비정상분석결과에 대한 검토가 「치료목적사용면책 국제표준」에 따른 적용가능한 TUE나
+5.1.2.1 비정상분석결과에 대한 검토가 「치료목적사용면책 국제표준」에 따른 적용가능한 TUE나
 그와 대한 자격, 비정상분석결과를 야기한 「검사 및 조사 국제표준」 또는 「분석기관 국제
 표준」로부터의 이탈, 비정상분석결과가 승인된 경로로 관련 금지약물을 섭취한 것에서 야
 기되었다는 사실을 밝히지 못할 경우, 결과관리기구는 즉시 선수에게 다음을 통지해야 한다.
@@ -1144,12 +1146,15 @@ B시료 분석을 요청할 선수의 권리와 그러한 요청을 하지 않�
 도핑방지규정 위반을 시인하고 (적용될 경우)규약 제10.8.1항 하의 자격정지 기간 1년
 단축 혜택을 누릴 기회, 또는 규약 제10.8.2항에 따른 사건 해결 합의를 할 기회, 그리고
 20/54쪽
-5.1.2.2 5.1.2.3 ISRM – January 2023 h) b) under Code Article 10.8.1 (if applicable) or to seek to enter into a case
+ISRM – January 2023
+h)
+b)
+under Code Article 10.8.1 (if applicable) or to seek to enter into a case
 resolution agreement under Code Article 10.8.2; and
 Any matters relating to Provisional Suspension (including the possibility
 for the Athlete to accept a voluntary Provisional Suspension) as per
 Article 6 (if applicable).
-In addition, in the event that the Adverse Analytical Finding relates to the
+5.1.2.2 In addition, in the event that the Adverse Analytical Finding relates to the
 Prohibited Substances set out below, the Results Management Authority
 shall:
 a) Salbutamol or Formoterol: draw the attention of the Athlete in the
@@ -1173,7 +1178,7 @@ Other Prohibited Substance subject to specific Results Management
 requirements in a Technical Document or other document issued by
 WADA: follow the procedures set out in the relevant Technical Document
 or other document issued by WADA.
-The Results Management Authority shall also indicate the scheduled date,
+5.1.2.3 The Results Management Authority shall also indicate the scheduled date,
 time and place for the “B” Sample analysis for the eventuality that the Athlete
 or Results Management Authority chooses to request an analysis of the “B”
 Sample; it shall do so either in the notification letter described in Article 5.1.2.1
@@ -1187,23 +1192,27 @@ The timing of the “B” Sample confirmation analysis may be strictly fixed in 
 short term with no postponement possible, when circumstances so justify it.
 Page 21 of 54
 c)
-5.1.2.2 5.1.2.3 h) (적용될 경우) 제6조에 따른 임시자격정지와 관련된(선수가 자발적으로 임시자격정지
+h)
+(적용될 경우) 제6조에 따른 임시자격정지와 관련된(선수가 자발적으로 임시자격정지
 를 수용할 수 있는 가능성 포함) 여하한 사안.
-또한, 비정상분석결과가 이하에 규정된 금지약물과 관련될 경우, 결과관리기구는 다음과 같
+5.1.2.2 또한, 비정상분석결과가 이하에 규정된 금지약물과 관련될 경우, 결과관리기구는 다음과 같
 이 해야 한다.
-a) 살부타몰 또는 프로모테롤:통지문을 통지서 상의 선수가 통제된 성분동태학을 통해 비
+a)
+살부타몰 또는 프로모테롤:통지문을 통지서 상의 선수가 통제된 성분동태학을 통해 비
 정상분석결과가 금지목록 S에 명시된 성분의 최대 복용량 흡입을 통한 치료적 복용
 량의 결과였음을 입증할 수 있다는 사실에 선수가 주목하게 한다. 선수는 또한 통제된
 성분동태학의 주요 원칙에 주목할 수 있어야 하며 그들에게 통제된 성분동태학 연구를
 수행하는 분석기관 목록을 제공해야 한다. 선수는 7일 이내에 통제된 성분동태학 연구
 를 수행하길 원하는지 알려야 하며, 그러하지 않을 경우 결과관리기구는 결과관리를
 진행해야 한다.
-b) 소변의 사람 융모성 성선자극호르몬: 2019년 「남성 선수의 소변 사람 융모성 성선자
+b)
+소변의 사람 융모성 성선자극호르몬: 2019년 「남성 선수의 소변 사람 융모성 성선자
 극호르몬(hCG) 및 황체형성호르몬(LH) 결과 보고 및 관리에 관한 기술문서」
 (TDCG/LH) 제6조 또는 해당 기술문서의 후속 개정본에 규정된 절차에 따른다.
-c) 기술문서 또는 WADA가 발행한 기타 문서에서 특정한 결과관리 요구사항의 대상이 되
+c)
+기술문서 또는 WADA가 발행한 기타 문서에서 특정한 결과관리 요구사항의 대상이 되
 는 금지약물: 관련 기술문서 또는 WADA가 발행한 기타 문서에 규정된 절차에 따른다.
-또한 결과관리기구는 또한 선수 또는 결과관리기구가 B시료 분석을 요청하는 만일의 사태
+5.1.2.3 또한 결과관리기구는 또한 선수 또는 결과관리기구가 B시료 분석을 요청하는 만일의 사태
 를 대비하여 B시료 분석을 위한 계획된 일정, 시간 및 장소를 명시해야 한다. 이는 제5.1.2.1
 항에 명시된 통지 문 또는 선쉬(또는 결과관리기구)가 B시료 분석을 요청한 즉시 발송하는
 후속 서신에서 이루어져야 한다 [제5.
@@ -1253,33 +1262,33 @@ simultaneously be provided by the Results Management Authority to the
 Athlete’s National Anti-Doping Organization(s), International Federation and
 WADA and shall promptly be reported into ADAMS.
 ISRM – January 2023 Page 22 of 54
-5.1.2.4 5.1.2.5 5.1.2.6 5.1.2.7 5.1.2.8 이는 특히 주요 경기대회 중, 직후 또는 직전에 시행하는 검사의 경우, 또는 B시료 분석의 연
+이는 특히 주요 경기대회 중, 직후 또는 직전에 시행하는 검사의 경우, 또는 B시료 분석의 연
 기가 시료 악화의 위험을 중대하게 증가시킬 경우에 그러하나 이에 국한되지 않는다.]
-선수가 B시료 분석을 요청하면서 자신 또는 자신의 대리인이 결과관리기구가 지정한 계획
+5.1.2.4 선수가 B시료 분석을 요청하면서 자신 또는 자신의 대리인이 결과관리기구가 지정한 계획
 된 일정에 따를 수 없다고 주장할 경우, 결과관리기구는 분석기관과 협조하여 (최소한) 두 개
 의 대체 일자를 제안해야 한다.
 [제5.1.2.4항 주해: 대체 일자는 다음을 고려해야 한다.
 (1)선수가 이에 따를 수 없는 이유 그리고 (2) 시료의 분해를 피해야 할 필요성과 적기의 결
 과관리를 보장할 필요성]
-선수 및 그들의 대리인이 제안된 대체 일자에도 따를 수 없다고 주장할 경우, 결과관리기구
+5.1.2.5 선수 및 그들의 대리인이 제안된 대체 일자에도 따를 수 없다고 주장할 경우, 결과관리기구
 는 분석기관에 이와 무관하게 진행할 것을 지시해야 하며 독립된 입회인을 임명하여 B시료
 를 담은 용기가 조작행위의 대상이 되지 않았으며 식별번호가 채취문건 상의 번호와 일치한
 다는 것을 입증하도록 해야 한다.
 [제5.1.2.5항 주해: 선수가 자신이 참석할 것이고/또는 대리인을 보낼 것이라고 하더라도 독
 립된 입회인은 지정될 수 있다.]
-B시료 분석의 결과가 A시료 분석 결과를 확정할 경우, 결과관리기구는 즉시 선수에게 해당
+5.1.2.6 B시료 분석의 결과가 A시료 분석 결과를 확정할 경우, 결과관리기구는 즉시 선수에게 해당
 결과를 통지하고 선수가 답변서를 제공하거나 보충할 짧은 기한을 주어야 한다. 선수는 또한
 가능할 경우, 규약 제10.8.1항 하의 자격정지 기간 1년 이상 단축 혜택을 누리기 위한 도핑
 방지규정 위반 자인의 기회, 그리고/또는 규약 제7.4.4항에 따라 자발적으로 임시자격정지
 를 수용할 기회를 갖는 5.
-선수의 답변서를 수령시, 결과관리기구는 규정된 기한 안에 제한 없이 추가 정보 그리고/또
+5.1.2.7 선수의 답변서를 수령시, 결과관리기구는 규정된 기한 안에 제한 없이 추가 정보 그리고/또
 는 문서를 선수에게 요청하거나, 해당 답변서의 유효성을 평가하기 위해 제3자와 협의할 수
 있다.
 [제5.1.2.7항 주해: 양성 결과가 허용되는 경로가 있는(예를 들어, 흡입, 경피 전달, 또는 안
 과적 사용) 금지약물가 관련이 있고 선수가 양성 결과가 허용되는 경로에서 비롯되었음을 주
 장할 경우, 결과관리기구는 결과관리를 진행하기 전에 제3재(과학 전문가 포함)와의 접촉을
 통해 이러한 설명의 신빙성을 평가해야 한다.]
-본 제5.1.2항에 따라 선수에게 제공된 모든 사항은 결과관리기구에 의해 즉시 선수의 국가도
+5.1.2.8 본 제5.1.2항에 따라 선수에게 제공된 모든 사항은 결과관리기구에 의해 즉시 선수의 국가도
 핑방지기구, 국제경기연맹 및 WADA에 제공되어야 하며 즉시 ADAMS에 보고되어야 한다.
 22/54쪽
 [Comment to Article 5.1.2.8: To the extent not already set out in the
@@ -1349,12 +1358,13 @@ b) 국제경기대회 직전 주요 주요경기대회 주관단체 또는 국�
 제공한 목록에 있는 여하한 선수에 관한 비정형 분석결과가 있는지를 공개하도록 하는 요청을 받으
 면, 결과관리기구는 선수에게 비정형 분석결과를 통지한 후 해당되는 선수를 확인해주어야 한다.
 23/54쪽
-5.3 c) If the Atypical Finding is, in the opinion of qualified medical or expert personnel,
+c)
+If the Atypical Finding is, in the opinion of qualified medical or expert personnel,
 likely to be connected to a serious pathology that requires urgent medical attention.
 5.2.3 If after the investigation is completed the Results Management Authority decides to
 pursue the Atypical Finding as an Adverse Analytical Finding, then the procedure shall
 follow the provisions of Article 5.1 mutatis mutandis.
-Matters not Involving an Adverse Analytical Finding or Atypical Finding
+5.3 Matters not Involving an Adverse Analytical Finding or Atypical Finding
 5.3.1 Specific cases
 5.3.1.1 Report of a potential Failure to Comply
 The pre-adjudication phase of Results Management of a possible Failure to
@@ -1364,13 +1374,13 @@ to Comply.
 The pre-adjudication phase of Results Management of potential Whereabouts
 Failures shall take place as provided in Annex B – Results Management for
 Whereabouts Failures.
-5.3.2 5.3.1.3 Athlete Biological Passport Cases
+5.3.1.3 Athlete Biological Passport Cases
 The pre-adjudication phase of Results Management of Atypical Passport
 Findings or Passports submitted to an Expert by the Athlete Passport
 Management Unit when there is no Atypical Passport Finding shall take place
 as provided in Annex C – Results Management Requirements and
 Procedures for the Athlete Biological Passport.
-Notification for specific cases and other anti-doping rule violations under Article
+5.3.2 Notification for specific cases and other anti-doping rule violations under Article
 5.3
 5.3.2.1 At such time as the Results Management Authority considers that the Athlete
 or other Person may have committed (an) anti-doping rule violation(s), the
@@ -1383,12 +1393,14 @@ Management Authority considers demonstrate that the Athlete or other
 Person may have committed (an) anti-doping rule violation(s);
 d) The Athlete or other Person’s right to provide an explanation within a
 reasonable deadline;
-b) ISRM – January 2023 Page 24 of 54
+b)
+ISRM – January 2023
+Page 24 of 54
 5.2.3 조사를 완료한 후에 결과관리기구가 비정형 분석결과를 비정상분석결과로 보고자 할 경우, 그 절차는
 필요한 부부만 수정하여 제5.1항의 규정을 따라야 한다.
 5.3 비정상분석결과 또는 비정형 분석결과를 수반하지 않는 문제
 5.3.1 구체적인 사례
-5.3.2 5.3.1.1 잠재적 준수불이행 보고
+5.3.1.1 잠재적 준수불이행 보고
 준수불이행에 관한 결과관리의 사전검토단계는 부록A‑준수불이행에 관한 검토에 규정된 대
 로 수행해야 한다. 5.3.1.2 소재지정보 불이행
 5.3.1.2 통보
@@ -1398,14 +1410,18 @@ b) ISRM – January 2023 Page 24 of 54
 비정상 수첩결과 또는 선수수첩관리단이 전문가에게 제출했고 비정상 수첩결과가 발견되지
 않은 수첩에 관한 결과관리의 사전검토단계는 부록C‑선수생체수첩을 위한 결과관리 요구사
 항 및 절차에 규정된 대로 수행해야 한다.
-구체적인 사례 및 기타 제5.3항 하의 도핑방지규정 위반에 관한 통지
+5.3.2 구체적인 사례 및 기타 제5.3항 하의 도핑방지규정 위반에 관한 통지
 5.3.2.1 결과관리기구가 선수 또는 기타 관계자가 도핑방지규정 위반을 범했다고 볼 경우, 결과관리
 기구는 선수에게 다음을 즉시 통지해야 한다.
-a) 관련 도핑방지규정 위반 및 해당되는 결과조치
-b) 혐의가 근거한 관련 사실 관계
-c) 결과관리기구가 선수 또는 기타 관계자의 도핑방지위반을 범했다고 입증하는 것이라고
+a)
+관련 도핑방지규정 위반 및 해당되는 결과조치
+b)
+혐의가 근거한 관련 사실 관계
+c)
+결과관리기구가 선수 또는 기타 관계자의 도핑방지위반을 범했다고 입증하는 것이라고
 여기는 사실을 뒷받침하는 관련 증거
-d) 합리적인 시한 내에 설명을 제공할 선수 또는 기타 관계자의 권리
+d)
+합리적인 시한 내에 설명을 제공할 선수 또는 기타 관계자의 권리
 24/54쪽
 f) e) The opportunity for the Athlete or other Person to provide Substantial
 Assistance as set out in Code Article 10.7.1, to admit the anti-doping rule
@@ -1445,10 +1461,12 @@ team selection. Upon notification under Article 5, the International Federation 
 Athlete or other Person shall be responsible for Provisional Suspension beyond the
 scope of the Event.
 ISRM – January 2023 Page 25 of 54
-e) 선수 또는 기타 관계자의 규약 제10.7.1항에 규정된 대로 실질적 협조를 제공할 기회,
+e)
+선수 또는 기타 관계자의 규약 제10.7.1항에 규정된 대로 실질적 협조를 제공할 기회,
 도핑방지규정 위반을 시인하고 (적용될 경우)규약 제10.8.1항 하의 자격정지 기간 1년
 단축 혜택을 누릴 기회, 또는 규약 제10.8.2항에 따른 사건 해결 합의를 할 기회, 그리고
-f) (적용될 경우) 제6조에 따른 임시자격정지와 관련된(선수가 자발적으로 임시자격정지
+f)
+(적용될 경우) 제6조에 따른 임시자격정지와 관련된(선수가 자발적으로 임시자격정지
 를 수용할 수 있는 가능성 포함) 여하한 사안.
 5.3.2.2 선수 또는 기타 관계자의 설명을 수령시, 결과관리기구는 규정된 기한 안에 제한 없이 추가
 정보 그리고/또는 문서를 선수 또는 기타 관계자에게 요청하거나, 해당 설명의 유효성을 평
@@ -1466,9 +1484,9 @@ f) (적용될 경우) 제6조에 따른 임시자격정지와 관련된(선수�
 다 6.
 6.0 임시자격정지
 6.1 범위
-6.1.1 6.1.2 원칙적으로 임시자격정지는 제8조에 따른 청문의 최종 결정이 내려지기 전에 규약 제10.14.1항에 따라
+6.1.1 원칙적으로 임시자격정지는 제8조에 따른 청문의 최종 결정이 내려지기 전에 규약 제10.14.1항에 따라
 선수 또는 기타 관계자가 여하한 경기 또는 활동에 참가하는 것을 일시적으로 금지되는 것을 의미한다.
-결과관리기구가 경기대회의 주관단체이거나 팀 선발의 책임이 있는 경우, 해당 결과관리기구의 규정은
+6.1.2 결과관리기구가 경기대회의 주관단체이거나 팀 선발의 책임이 있는 경우, 해당 결과관리기구의 규정은
 임시자격정지가 해당 경기에서 팀 선발의 범위로만 제한된다고 규정해야 한다. 제5조에 따른 통지 후
 에,선 선수 또는 기타 관계자의 국제경기연맹이 그러한 경기를 넘어서는 범위에서 임시자격정지에 관
 한 책임을 진다.
@@ -1540,7 +1558,7 @@ ISRM – January 2023 Page 26 of 54
 정지를 취소하는 것 포함) 막지 않는다.]
 26/54쪽
 6.2.3 General Provisions
-6.2.3.1 6.2.3.2 6.2.3.3 6.2.3.4 6.2.3.5 Notwithstanding Articles 6.2.1 and 6.2.2, a Provisional Suspension may not
+6.2.3.1 Notwithstanding Articles 6.2.1 and 6.2.2, a Provisional Suspension may not
 be imposed unless the rules of the Anti-Doping Organization provide the
 Athlete or other Person with: (a) an opportunity for a Provisional Hearing,
 either before imposition of the Provisional Suspension or on a timely basis
@@ -1550,16 +1568,16 @@ imposition of a Provisional Suspension. The rules of the Anti-Doping
 Organization shall also provide for an opportunity for an expedited appeal
 against the imposition of a Provisional Suspension, or the decision not to
 impose a Provisional Suspension, in accordance with Code Article 13.
-A Provisional Suspension shall start on the date on which it is notified (or
+6.2.3.2 A Provisional Suspension shall start on the date on which it is notified (or
 deemed to be notified) by the Results Management Authority to the Athlete or
 other Person.
-The period of Provisional Suspension shall end with the final decision of the
+6.2.3.3 The period of Provisional Suspension shall end with the final decision of the
 hearing panel conducted under Article 8, unless earlier lifted in accordance
 with this Article 6. However, the period of Provisional Suspension shall not
 exceed the maximum length of the period of Ineligibility that may be imposed
 on the Athlete or other Person based on the relevant anti-doping rule
 violation(s).
-If a Provisional Suspension is imposed based on an “A” Sample Adverse
+6.2.3.4 If a Provisional Suspension is imposed based on an “A” Sample Adverse
 Analytical Finding and a subsequent “B” Sample analysis does not confirm
 the “A” Sample analysis result, then the Athlete shall not be subject to any
 further Provisional Suspension on account of a violation of Code Article 2.1.
@@ -1567,7 +1585,7 @@ further Provisional Suspension on account of a violation of Code Article 2.1.
 nonetheless decide to maintain and/or re-impose a Provisional Suspension
 on the Athlete based on another anti-doping rule violation notified to the
 Athlete, e.g. a violation of Code Article 2.2.]
-In circumstances where the Athlete (or the Athlete’s team as may be provided
+6.2.3.5 In circumstances where the Athlete (or the Athlete’s team as may be provided
 in the rules of the applicable Major Event Organization or International
 Federation) has been removed from an Event based on a violation of Code
 Article 2.1 and the subsequent “B” Sample analysis does not confirm the “A”
@@ -1580,26 +1598,27 @@ Provisional Suspension if done so prior to the later of: (i) the expiration of t
 from the report of the “B” Sample (or waiver of the “B” Sample) or ten (10) days from
 notification of any other anti-doping rule violation, or (ii) the date on which the Athlete
 first competes after such report or notification. Other Persons on their own initiative may
-ISRM – January 2023 Page 27 of 54
+ISRM – January 2023
+Page 27 of 54
 6.2.3 일반규정
-6.2.3.1 6.2.3.2 6.2.3.3 6.2.3.4 6.2.3.5 제6.2.1항및 제6.2.2항에도 불구하고, 도핑방지기구의 규정이 선수 또는 관계자에게 다음
+6.2.3.1 제6.2.1항및 제6.2.2항에도 불구하고, 도핑방지기구의 규정이 선수 또는 관계자에게 다음
 을 제공 하지 않는 한, 임시자격정지는 부과될 수 없다. (a) 임시자격정지/ 부과 전 또는 부과
 후 적절한 시점의 임시청문 기회, 또는 (b) 임시자격정지 부과 이후 적절한 시점에 규약 제8
 조에 따른 신속청문의 기회. 도핑방지기구의 규정은 또한 규약 제13조에 따라 임시자격정지
 부과나 임시자격정지를 부과하지 않기로 한 결정에 대한 신속항소의 기회를 규정해야 한다.
-임시자격정지는 결과관리기구에 의해 선수 또는 관계자에게 통지된(또는 통지되었다고 간
+6.2.3.2 임시자격정지는 결과관리기구에 의해 선수 또는 관계자에게 통지된(또는 통지되었다고 간
 주하는) 날짜에 시작한다.
-임시자격정지 기간은 제6조에 따라 그전에 취소되지 않는 한,제8조에 따라 수행된 제재위원
+6.2.3.3 임시자격정지 기간은 제6조에 따라 그전에 취소되지 않는 한,제8조에 따라 수행된 제재위원
 회의 최종 결정시에 종료된다. 제6조에 따라 그 전에 취소될 경우에는 그러하지 아니하다.
 그러나 임시자격정지 기간은 관련 도핑방지규정 위반에 근거하여 선수 또는 관계자에게 부
 과될 수 있는 최대 자격정지 기간을 초과할 수 없다.
-임시자격정지가 A시료의 비정상분석결과에 따라 부과되고 후속 B시료 분석이 A시료 분석
+6.2.3.4 임시자격정지가 A시료의 비정상분석결과에 따라 부과되고 후속 B시료 분석이 A시료 분석
 결과를 확정하지 않을 경우, 선수는 더 이상 규약 제2.1항 위반으로 인한 임시자격정지의 대
 상이 되지 않는다.
 [제6.2.3.4조 주석: 그럼에도 결과관리기구는 선수에게 통지된 다른 도핑방지규정위반(예를
 들어 규 약 2.2항 위반에 근거하여 선수에 부과된 임시자격정지를 유지하거나/또는 다시 부
 과할 것을 결정할 수 있다.]
-선쉬(또는 해당되는 주요 국제경기대회 주관단체 또는 국제경기연맹 규정에 따라 선수의
+6.2.3.5 선쉬(또는 해당되는 주요 국제경기대회 주관단체 또는 국제경기연맹 규정에 따라 선수의
 팀)가 규약 제2.1항 위반에 근거하여 경기대회에서 출전이 금지되고, 후속 B시료 분석이 A
 시료 분석결과를 입증하지 않을 경우, 경기대회에 영향을 미치지 않으면서 선수 또는 팀이
 복귀할 수 있다면, 선수 또는 팀은 경기대회에 계속해서 참가할 수 있다.
@@ -1789,24 +1808,26 @@ If the Athlete or other Person and the Results Management Authority agree to pro
 with a single hearing before CAS, it shall be the responsibility of the Results
 Management Authority to liaise in writing with WADA to determine whether it agrees to
 7.6.2 ISRM – January 2023 Page 30 of 54
-7.2 7.3 7.4 7.5 g) 선수 또는 기타 관계자가 규약 제10.7.1항에 따라 실질적 협조를 제공하면 결과조치를 보류할 수 있다는 것,
+g)
+선수 또는 기타 관계자가 규약 제10.7.1항에 따라 실질적 협조를 제공하면 결과조치를 보류할 수 있다는 것,
 협의통지서 수령일자로부터 20일 이내에 도핑방지규정 위반을 시인하면 규약 제10.8.1조 경우)하의 자격
 정지 기간 1년 이상 단축 혜택을 누릴 수 있다는 것, 그리고/또는 도핑방지규정 위반을 시인함으로써 규약
 제10.8.2항에 따른 사건 해결 합의에 이를 수 있다는 것을 명시해야 한다.
-h) (적용될 경우) 제6조에 따른 임시자격정지와 관련된 여하한 사안을 명시해야 한다.
-선수 또는 기타 관계자에 통지된 협의통지서는 동시에 결과관리기구에 의해 선수의 국가도핑방지기구, 국제경
+h)
+(적용될 경우) 제6조에 따른 임시자격정지와 관련된 여하한 사안을 명시해야 한다.
+7.2 선수 또는 기타 관계자에 통지된 협의통지서는 동시에 결과관리기구에 의해 선수의 국가도핑방지기구, 국제경
 기연맹 및 WADA에 통지되어야 하며 즉시 ADAMS에 보고되어야 한다.
 [제7.2항 주해: 혐의통지서에 명시되지 않은 범위에서 이러한 통지는 (해당될 경우)다음 정보를 포함해야 한다.
 선수 또는 기타 관계자의 이름, 국가,종목 및 세부종목, 그리고 규약 제2.1항 위반과 관련하여 검사가 경기기간
 중 또는 경기기간 외에 이루어졌는지 여부, 시료 채취 일자, 분석기관이 보고한 분석 결과 및 기타 「검사 및 조
 사 국제표준」이 요구하는 정보, 그리고 다른 도핑방지규정 위반과 관련하여 위반한 도핑방지규정 및 위반 협의
 의근거.]
-선수 또는 기타 관계자가 (i) 도핑방지규정 위반을 시인하고 제시된 결과조치를 수용하거나 (il) 제7.1.f항에 따
+7.3 선수 또는 기타 관계자가 (i) 도핑방지규정 위반을 시인하고 제시된 결과조치를 수용하거나 (il) 제7.1.f항에 따
 라 위반을 시인하고 결과조치를 수용한 것으로 간주될 경우, 결과관리기구는 즉시 결정을 발부하고 이를 제9조
 에 따라 통지해야 한다.
-만약 선수 또는 기타 관계자가 혐의통지된 이후에 결과관리기구가 협의통지를 철회한다면, 선수 또는 기타 관계
+7.4 만약 선수 또는 기타 관계자가 혐의통지된 이후에 결과관리기구가 협의통지를 철회한다면, 선수 또는 기타 관계
 자에 통지해야 하며, 규약 제13.2.3항에 따라 항소 권리가 있는 도핑방지기구에 통지해야(이유와 함께) 한다.
-제7.6항에 따라, 선수 또는 기타 관계자가 청문을 요청할 경우, 사건은 결과관리기구의 제재위원회로 회부되며
+7.5 제7.6항에 따라, 선수 또는 기타 관계자가 청문을 요청할 경우, 사건은 결과관리기구의 제재위원회로 회부되며
 제8조에 따라 처리되어야 한다.
 [제7.5항 주해: 결과관리기구가 승인 받은 제3자에게 결과관리의 판결과정을 위임할 경우. 사건은 승인 받은 제
 3자에게로 회부된다.]
@@ -1875,7 +1896,7 @@ The chairperson of the pool can be appointed (or appoint themselves if applicabl
 ISRM – January 2023 Page 32 of 54
 제4부: 결과관리 – 결정
 8.0 청문절차
-8.1 8.2 8.3 결과관리기구의 규정은 자신의 도핑방지규정 권한 하에 있는 선수 또는 기타 관계자가 도핑방지규정 위반을 범
+8.1 결과관리기구의 규정은 자신의 도핑방지규정 권한 하에 있는 선수 또는 기타 관계자가 도핑방지규정 위반을 범
 했는지 결정하고 관련 결과조치를 부여하기 위한 관할권을 제재위원회에 부여할 수 있다. 결과관리기구(또는 규
 약 제20조에 따라 승인 받은 제3자)은 그러한 제재위원회에 고발해야 한다.
 [제8.1조 주석: 결과관리기구는 또한 승인 받은 제3자에게 결과관리 중 결정을 위임할 수 있다.
@@ -1884,13 +1905,13 @@ ISRM – January 2023 Page 32 of 54
 회담, 회상 회의 기술 또는 기타 온라인 소통 도구를 포함한다. 사건의 상황에 따라, 구두 청문회 없이 서면 문서
 에 기초하여 “서면으로” 청문회를 하는 것이 공정하거나 필요할 수 있다. 예를 들어 모든 사실관계에 동의하고
 남은 문제가 결과조치일 뿐일 때 그러하다.]
-제8.1항의 목적상, 구체적인 사건에서 제재위원으로 임명될 수 있는 보다 광범위한 제재위원회 위원 명단이 준
+8.2 제8.1항의 목적상, 구체적인 사건에서 제재위원으로 임명될 수 있는 보다 광범위한 제재위원회 위원 명단이 준
 비되어야 한다.명단의 지명되는 것은 법적, 스포츠 관련 그리고/또는 과학 전문지식을 포함하여 도핑방지 경험
 에 근거해야 한다.명단의 모든 구성원은 최소 2년의 임기를 갖는다(갱신될 수 있다)
 [제8.2항 주해: 광범위한 명단에 포함된 잠재적 제재위원의 수는 해당 도핑방지기구의 제휴기관의 수 및 도핑방
 지의 역사(과거에 범해졌던 도핑방지규정 위반의 수 포함)에 달려 있다. 잠재적 제재위원의 수는 최소한 청문 절
 차가 적시에 수행되고 이해충돌의 상황이 있을 경우 대체가능성을 보장하기에 충분한 정도여야 한다.]
-적용 가능한 규정은 개별 사건의 판결정을 위해 독립된 개인 또는 단체가 자신의 재량으로 특정 제재위원회의
+8.3 적용 가능한 규정은 개별 사건의 판결정을 위해 독립된 개인 또는 단체가 자신의 재량으로 특정 제재위원회의
 규모 및 구성을 결정하도록 규정해야 한다. 지명된 제재위원 중 최소한 한 명은 법학 배경을 갖고 있어야 한다.
 [제8.3항 주해: 예를 들어, 독립된 개인이 제재위원회 인력풀의 지명된 위원장일 수 있다. 관련 규정은 또한 독립
 된 개인 또는 단체가 이해충돌 상황에 있을 경우의 운영방식을 규정하는 것이 바람직하다(예를 들어, 이해충돌
@@ -1942,8 +1963,8 @@ The objective is to ensure that members of the hearing panel or individuals othe
 in the decision of the hearing panel, are not involved in the investigation of, or decisions to
 proceed with, the case.]
 ISRM – January 2023 Page 33 of 54
-8.4 8.5 8.6 단일 결정자가 지명되면, 그 결정자는 법학 관련 이력이 있어야 한다.]
-제재위원회 지명 시, 각 제재위원은 각서에 밝힌 상황 이외에 자신이 알고 있는 한, 당사자들이 보았을 때 자신의
+단일 결정자가 지명되면, 그 결정자는 법학 관련 이력이 있어야 한다.]
+8.4 제재위원회 지명 시, 각 제재위원은 각서에 밝힌 상황 이외에 자신이 알고 있는 한, 당사자들이 보았을 때 자신의
 공정성에 문제를 제기할 수 있는 어떠한 사실 또는 상황도 없다는 각서에 서명해야 한다. 그러한 사실 또는 상황
 이 청문 절차의 후반부 단계에서 발생할 경우, 관련 제재위원은 즉시 이를 당사자들에게 공개해야 한다.
 [제8.4항 주해: 예를 들어, 사건 그리고/또는 당사자들과 어떤 방식으로든 연관된 여하한 위원은(예를 들어 가족
@@ -1951,14 +1972,14 @@ ISRM – January 2023 Page 33 of 54
 관하여 의견을 개진한 과거 이력) 각서에 자신의 공정한 직무 수행을 방해할 수 있는 모든 상황을 공개해야 한다.
 제재위원의 공정성을 평가하기 위해서 결과관리기구는 때때로 갱신되고 [https://www.ibanet.org에서 확인
 할 수 있으며 IBA 국제중재에서의 이해충돌 지침에 규정된 원칙을 고려해야 한다.]
-당사자들에게 사건을 심리 및 결정하도록 지명된 제재위원의 신원을 당사자들에게 통지해야 하며 청문 절차 시
+8.5 당사자들에게 사건을 심리 및 결정하도록 지명된 제재위원의 신원을 당사자들에게 통지해야 하며 청문 절차 시
 작 시점에 그들의 각서를 제시해야 한다. 당사자들은 잠재적 이해충돌의 근거가 있을 경우 이의제기의 근거를 인
 지한 날로부터 7일 이내에 여하한 청문위원의 지명에 이의를 제기할 자신의 권리에 대한 정보를 제공받아야 한
 다.모든 이의제기는 광범위한 제재위원회 위원단에 속한 독립된 개인이나 독립된 기관에 의해 결정되어야 한다.
 [제8.5항 주해: 예를 들어 독립된 개인이 제재위원회 위원장이 임명될 수 있다. 관련 규정은 또한 독립된 개인이
 이의제기 대상이거나 특정 제재위원회 구성원일 경우 해결 방안(예를 들어, 임명된 독립된 개인이 이러한 경우
 부의장 또는 다른 임명된 가장 오래된 청문의원으로 대체될 수 있다는 것) 해결 방안을 규정해야 한다.]
-결과관리기구의 활동을 규율하는 규정들은 제재위원의 운영상 독립을 보장해야 한다.
+8.6 결과관리기구의 활동을 규율하는 규정들은 제재위원의 운영상 독립을 보장해야 한다.
 [제8.6항 주해: 규약의 정의에 따르면, 운영상 독립이란 (1) 결과관리기구 또는 그 관련 단체(예: 회원 경기연맹
 또는 연합체)의 이사, 직원, 위원회 위원, 자문위원 및 임원, 그리고 해당 사안의 조사 및 사전 결정에 관여한 사
 람은 그 결과관리기구의 제재위원 또는 서기(해당 서기가 심의 과정 그리고/또는 결정문 초안 작성에 관여하는
@@ -1966,14 +1987,17 @@ ISRM – January 2023 Page 33 of 54
 수 있어야 한다는 것을 의미한다. 제재위원회 위원이나 그 밖에 제재위원회 결정에 관여하는 사람이 해당 사건
 의 조사나 사건 진행 결정에 관여하지 않도록 하는 것이 목적이다.]
 33/54쪽
-8.7 8.8 c) 8.9 Anti-Doping Organizations shall provide adequate resources to ensure that hearing panels are
+c)
+8.7 Anti-Doping Organizations shall provide adequate resources to ensure that hearing panels are
 able to fulfil their tasks efficiently and independently and otherwise in accordance with this
 Article 8.
 [Comment to Article 8.7: All agreed fees and reasonable expenses of the hearing panels shall
 be timely paid by the Results Management Authority.]
-The Hearing Process shall respect, at a minimum, all of the following principles:
-a) The hearing panel must remain fair, impartial and Operationally Independent at all times;
-b) The Hearing Process shall be accessible and affordable;
+8.8 The Hearing Process shall respect, at a minimum, all of the following principles:
+a)
+The hearing panel must remain fair, impartial and Operationally Independent at all times;
+b)
+The Hearing Process shall be accessible and affordable;
 [Comment to Article 8.8 b): Procedural fees, if any, shall be set at a level that does not
 prevent the accused Person from accessing the hearing. When necessary, the Results
 Management Authority and/or the relevant hearing panel should consider establishing a
@@ -2000,15 +2024,20 @@ other Person has provided his/her written consent to the same.
 the interest of morals, public order, national security, where the interests of Minors or the
 protection of the private life of the parties so require, where publicity would prejudice the
 interests of justice or where the proceedings are exclusively related to questions of law.]
-Hearing Processes held in connection with Events may be conducted by an expedited process
+8.9 Hearing Processes held in connection with Events may be conducted by an expedited process
 as permitted by the rules of the relevant Anti-Doping Organization and the hearing panel.
-ISRM – January 2023 Page 34 of 54
-8.7 8.8 8.9 도핑방지기구는 제재위원회가 효율적이고 독립적으로 자신의 업무를 수행할 수 있으며 그러하지 않을 경우 본
+ISRM – January 2023
+Page 34 of 54
+8.7 도핑방지기구는 제재위원회가 효율적이고 독립적으로 자신의 업무를 수행할 수 있으며 그러하지 않을 경우 본
 제8조에 따른다는 것을 보장하는 충분한 근거를 제공해야 한다.
 [제8.7항 주해:제재위원회의 모든 합의된 수수료 및 합리적인 경비는 결과관리기구가 즉시 지급해야 한다.]
-청문절차는 최소한 다음 원칙을 따라야 한다.
+8.8 청문절차는 최소한 다음 원칙을 따라야 한다.
 a)제재위원회는 항상 공정하고 공평하며 운영상 독립된 상태여야 한다.
-b) c) d) e) 청문절차는 접근하기 쉽고 비용이 감당할 만 해야 한다.
+b)
+c)
+d)
+e)
+청문절차는 접근하기 쉽고 비용이 감당할 만 해야 한다.
 [제8.8.b항 주해: 절차 수수료가 있다면, 이는 혐의통지된 관계자가 청문에 접근하는 것을 막지 않는 수준이
 이하로 설정되어야 한다. 필요할 경우, 결과관리기구 그리고/또는 제재위원회는 그러한 접근을 보장하기 위
 해 법적 조력 제도를 두는 것을 고려할 수 있다.]
@@ -2028,7 +2057,7 @@ b) c) d) e) 청문절차는 접근하기 쉽고 비용이 감당할 만 해야 �
 [제8.8.e항 주해: 그러나 이러한 요청은 도덕적 고려, 공공질서, 국가안보를 위해, 또는 미성년자의 이익이
 나 당사자들의 사생활 보호가 필요한 경우, 공개가 정의의 이익을 해칠 수 있는 경우, 또는 절차가 오직 법률
 문제에만 관련될 경우, 제재위원회가 거부할 수 있다.]
-경기대회와 관련된 청문절차는 관련 도핑방지기구 및 제재위원회의 규정이 허용하는 대로 신속한 절차로 수행
+8.9 경기대회와 관련된 청문절차는 관련 도핑방지기구 및 제재위원회의 규정이 허용하는 대로 신속한 절차로 수행
 될 수 있다.
 34/54쪽
 9.0 Decisions
@@ -2172,17 +2201,17 @@ e) 선수 또는 기타 관계자의 항소 제기 방식 및 기한
 36/54쪽
 French, the Results Management Authority shall provide an English or French summary of the
 decision and of the supporting reasons as well as a searchable version of the decision.
-9.2.1 9.2.2 9.2.3 9.2.4 An Athlete or other Person subject to a period of Ineligibility shall be made aware by
+9.2.1 An Athlete or other Person subject to a period of Ineligibility shall be made aware by
 the Results Management Authority of their status during Ineligibility, including the
 Consequences of a violation of the prohibition of participation during Ineligibility,
 pursuant to Code Article 10.14. The Results Management Authority shall ensure that
 the period of Ineligibility is duly respected within its sphere of competence. The Athlete
 or other Person should also be made aware that they may still provide Substantial
 Assistance.
-An Athlete subject to a period of Ineligibility should also be made aware by the Results
+9.2.2 An Athlete subject to a period of Ineligibility should also be made aware by the Results
 Management Authority that they remain subject to Testing during the period of
 Ineligibility.
-Where, further to notification of the decision, an Anti-Doping Organization with a right
+9.2.3 Where, further to notification of the decision, an Anti-Doping Organization with a right
 of appeal requests a copy of the full case file pertaining to the decision, it shall be
 provided promptly by the Results Management Authority.
 [Comment to Article 9.2.5: The case file shall contain all documents relating to the case.
@@ -2191,13 +2220,13 @@ Laboratory results and/or Laboratory Documentation Package(s) (if issued), any
 submissions and exhibits and/or correspondence of the parties and all other documents
 relied upon by the hearing body. The case file should be sent by email in an organized
 manner with a table of contents.]
-If the decision concerns an Adverse Analytical Finding or Atypical Finding, and after
+9.2.4 If the decision concerns an Adverse Analytical Finding or Atypical Finding, and after
 any deadline to appeal has elapsed and no appeal has been filed against the decision,
 the Results Management Authority shall promptly notify the relevant Laboratory that the
 matter has been finally disposed of.
 10.0 Appeals
-10.2 10.1 The rules governing appeal rights and avenues are set out at Code Article 13.
-With respect to national appellate instances within the meaning of Code Article 13.2.2:
+10.1 The rules governing appeal rights and avenues are set out at Code Article 13.
+10.2 With respect to national appellate instances within the meaning of Code Article 13.2.2:
 a) The appointment of hearing panel members and the Hearing Process on appeal are
 governed by Article 8 mutatis mutandis. In addition to being fair, impartial and
 Operationally Independent, a hearing panel on appeal shall also be Institutionally
@@ -2206,33 +2235,36 @@ Independent;
 shall be fully Institutionally Independent from the Results Management Authority. They
 must therefore not in any way be administered by, connected or subject to the Results
 Management Authority.]
-b) The appeal decision rendered by an appeal body shall comply with the requirements of
+b)
+The appeal decision rendered by an appeal body shall comply with the requirements of
 Article 9.1;
-ISRM – January 2023 Page 37 of 54
+ISRM – January 2023
+Page 37 of 54
 결정이 영문이나 불문이 아닐 경우, 결과관리기구는 영문 또는 불문으로 결정의 개요와 그 근거 및 검색 가능한
 결정 버전을 제공해야 한다.
-9.2.1 9.2.2 9.2.3 9.2.4 자격정지 기간 중인 선수 또는 기타 관계자에게 결과관리기구는 위반의 결과조치로서 규약 제10.14항
+9.2.1 자격정지 기간 중인 선수 또는 기타 관계자에게 결과관리기구는 위반의 결과조치로서 규약 제10.14항
 에 따라 자격정지 기간 중 출전 금지라는 자격정지 기간 중 지위에 관하여 알려야 한다. 결과관리기구는
 그의 권한 범위 안에서 자격정지 기간이 준수될 것을 보장해야 한다. 선수 또는 기타 관계자에게 여전히
 실질적인 협조의 제공이 한다는 것 또한 알려야 한다.
-자격정지 기간 중인 선수에게 결과관리기구는 자격정지 기간에도 검사 대상이 된다는 것을 알려야 한다.
-결정의 통지에 더하여 항소 권리가 있는 도핑방지기구가 결정에 관련된 전체 사건 문서를 요청할 경우,
+9.2.2 자격정지 기간 중인 선수에게 결과관리기구는 자격정지 기간에도 검사 대상이 된다는 것을 알려야 한다.
+9.2.3 결정의 통지에 더하여 항소 권리가 있는 도핑방지기구가 결정에 관련된 전체 사건 문서를 요청할 경우,
 결과관리기구는 이를 즉시 제공해야 한다.
 [제9.2.5항 주해: 사건 문서는 사건에 관련된 모든 서류를 포함해야 한다.
 분석 관련 사건의 경우, 최소한 도핑검사서, 분석기관 결과 그리고/또는 분석기관 종합문서(교부된 경
 우), 여하한 제출 문건 및 증거물 그리고/또는 당사자들 간의 서신 및 기타 청문 기구가 결정을 내리기
 위해 참고한 모든 문서를 포함해야 한다. 사건 문서는 목차와 함께 체계적으로 이메일로 전달한다.]
-결정이 비정상분석결과 또는 비정형 분석결과와 관련되고 항소 기한이 경과하고 결정에 대한 항소가
+9.2.4 결정이 비정상분석결과 또는 비정형 분석결과와 관련되고 항소 기한이 경과하고 결정에 대한 항소가
 제기되지 않았다면, 결과관리기구는 관련 분석기관에 사건이 최종적으로 처리되었음을 즉시 통지해야
 한다.
 10.0 항소
-10.1 10.2 항소 권리 및 방식을 규율하는 규정은 규약 제13조에 규정되었다.
-규약 제13.2.2항의 의미상, 국내 항소 사건에 관하여,
+10.1 항소 권리 및 방식을 규율하는 규정은 규약 제13조에 규정되었다.
+10.2 규약 제13.2.2항의 의미상, 국내 항소 사건에 관하여,
 a)제재위원 지명 및 항소에 대한 청문절차는 제8조를 필요한 부분만 수정하여 규율한다. 항소 제재위원회는 공
 정하고 공평하며 운영상 독립되어야 하며 여기에 더하여 제도상으로도 독립되어 있어야 한다.
 [제10.2.a]항 주해: 본 조항의 목적상, 항소 제재위원회는 결과관리기구으로부터 제도상 독립되어야 한다.
 따 따라서 결과관리기구에 통제를 받거나 체계상 연결되어 있거나 종속되어 있어서는 안 된다.]
-b) 항소 기구에 의한 항소 결정은 제9.1항의 요건을 따라야 한다.
+b)
+항소 기구에 의한 항소 결정은 제9.1항의 요건을 따라야 한다.
 37/54쪽
 11.0 c) The appeal decision shall promptly be notified by the Results Management Authority to
 the Athlete or other Person and to the other Anti-Doping Organizations that would have

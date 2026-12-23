@@ -6,7 +6,7 @@ JANUARY 2021
 세계도핑방지규약
 국제표준
 교육 국제표준2021년 1월
-I n t e r n a t i o n a l S t a n d a r d for E d u c a t i o n
+International Standard for Education
 The World Anti-Doping Code International Standard for Education is a
 mandatory International Standard developed as part of the World
 Anti-Doping Program. It was developed in consultation with Signatories,
@@ -30,7 +30,7 @@ Table of Contents
 PART ONE: INTRODUCTION, CODE PROVISIONS, INTERNATIONAL STANDARD PROVISIONS
 AND DEFINITIONS 4
 1.0 INTRODUCTION AND SCOPE ·················································································································· 4
-2.0 C O D E P R O V I S I O N S·································································································································· 5
+2.0 CODE PROVISIONS·································································································································· 5
 3.0 DEFINITIONS AND INTERPRETATION.
 ··································································································· 5
 3.1 Defined terms from the Code that are used in the International Standard for Education · 5
@@ -46,7 +46,7 @@ PART TWO: STANDARDS FOR EDUCATION 10
 4.5 Monitoring ···································································································································· 12
 5.0 IMPLEMENTING EDUCATION PROGRAMS ····························································································· 12
 6.0 EVALUATING EDUCATION PROGRAMS ·································································································· 14
-PART THREE: ROLES & RESPONSIBILITIES, COOPERATION AND ACCOUNTABILITY OF S I G N A T O R I E S 15
+PART THREE: ROLES & RESPONSIBILITIES, COOPERATION AND ACCOUNTABILITY OF SIGNATORIES 15
 7.0 ROLES & RESPONSIBILITIES OF SIGNATORIES ··················································································· 15
 7.1 Overview ······································································································································· 15
 7.2 National Anti-Doping Organizations························································································· 15
@@ -58,7 +58,7 @@ PART THREE: ROLES & RESPONSIBILITIES, COOPERATION AND ACCOUNTABILITY OF S I G N 
 8.0 COOPERATION WITH AND RECOGNITION OF OTHER SIGNATORIES ················································ 18
 9.0 ACCOUNTABILITY ···································································································································· 18
 PART ONE: INTRODUCTION, CODE PROVISIONS, INTERNATIONAL STANDARD PROVISIONS AND DEFINITIONS
-PART ONE: INTRODUCTION, C O D E PROVISIONS, I N T E R N A T I O N A L S T A N D A R D PROVISIONS AND
+PART ONE: INTRODUCTION, CODE PROVISIONS, INTERNATIONAL STANDARD PROVISIONS AND
 DEFINITIONS
 1.0 Introduction and Scope
 The International Standard for Education is a mandatory International Standard developed as part of the
@@ -94,7 +94,7 @@ Encouraging Signatories to engage and leverage the resources and expertise of ot
 governments, researchers and educational institutions.
 b) c) d)
 PART ONE: INTRODUCTION, CODE PROVISIONS, INTERNATIONAL STANDARD PROVISIONS AND DEFINITIONS
-2.0 C o d e Provisions
+2.0 Code Provisions
 The following articles in the 2021 Code are directly relevant to the International Standard for
 Education ; they can be obtained by referring to the Code itself:
 • Introduction
@@ -102,16 +102,16 @@ Education ; they can be obtained by referring to the Code itself:
 • Code Article 20 Additional Roles and Responsibilities of Signatories and WADA
 • Code Article 21 Additional Roles and Responsibilities of Athletes and other Persons
 3.0 Definitions and Interpretation
-3.1 Defined terms from the 2021 C o d e that are used in the I n t e r n a t i o n a l S t a n d a r d for E d u c a t i o n
-A D A M S : The Anti- Doping Administration and Management System is a Web-based database
+3.1 Defined terms from the 2021 Code that are used in the International Standard for Education
+ADAMS : The Anti- Doping Administration and Management System is a Web-based database
 management tool for data entry, storage, sharing, and reporting, designed to assist stakeholders and
 WADA in their anti-doping operations in conjunction with data protection legislation.
-A n t i -D o p i n g O r g a n i z a t i o n : WADA or a Signatory that is responsible for adopting rules for initiating,
+Anti-Doping Organization : WADA or a Signatory that is responsible for adopting rules for initiating,
 implementing or enforcing any part of the Doping Control process. This includes, for example, the
 International Olympic Committee, the International Paralympic Committee, other Major Event
 Organizations that conduct Testing at their Events, International Federations, and National Anti-Doping
 Organizations.
-A t h l e t e : Any Person who competes in sport at the international level (as defined by each International
+Athlete : Any Person who competes in sport at the international level (as defined by each International
 Federation) or the national level (as defined by each National Anti-Doping Organization). An
 Anti-Doping Organization has discretion to apply anti-doping rules to an Athlete who is neither an
 International-Level Athlete nor a National-Level Athlete , and thus to bring them within the definition
@@ -137,32 +137,32 @@ authority. All International and National-Leve l Athletes are subject to the ant
 PART ONE: INTRODUCTION, CODE PROVISIONS, INTERNATIONAL STANDARD PROVISIONS AND DEFINITIONS
 rules of the Code, with the precise definitions of international and national level sport to be set forth
 in the anti-doping rules of the International Federations and National Anti-Doping Organizations.]
-A t h l e t e B i o l o g i c a l P a s s p o r t : described in the International Standard for Laboratories. The program and
+Athlete Biological Passport : described in the International Standard for Laboratories. The program and
 methods of gathering and collating data as Standard for Testing and Investigations and International
 Standard for Laboratories.
-A t h l e t e S u p p o r t P e r s o n n e l : Any coach, trainer, manager, agent, team staff, official, medical,
+Athlete Support Personnel : Any coach, trainer, manager, agent, team staff, official, medical,
 paramedical personnel, parent or any other Person working with, treating or assisting an Athlete
 participating in or preparing for sports Competition .
-C o d e : The World Anti-Doping Code .
-C o m p e t i t i o n : A single race, match, game or singular sport contest. For example, a basketball game or
+Code : The World Anti-Doping Code .
+Competition : A single race, match, game or singular sport contest. For example, a basketball game or
 the finals of the Olympic 100-meter race in athletics. For stage races and other sport contests where
 prizes are awarded on a daily or other interim basis the distinction between a Competition and an
 Event will be as provided in the rules of the applicable International Federation.
-D o p i n g C o n t r o l : All steps and processes from test distribution planning through to ultimate disposition
+Doping Control : All steps and processes from test distribution planning through to ultimate disposition
 of any appeal and the enforcement of Consequences , including all steps and processes in between,
 including but not limited to, Testing , investigations, whereabouts, TUEs , Sample collection and
 handling, laboratory analysis, Results Management , and investigations or proceedings relating to
 violations of Article 10.14 (Status During Ineligibility or Provisional Suspension ).
-E d u c a t i o n : The process of learning to instill values and develop behaviors that foster and protect the
+Education : The process of learning to instill values and develop behaviors that foster and protect the
 spirit of sport, and to prevent intentional and unintentional doping.
-E v e n t : A series of individual Competitions conducted together under one ruling body (e.g., the
+Event : A series of individual Competitions conducted together under one ruling body (e.g., the
 Olympic Games, World Championships of an International Federation, or Pan American Games).
-E v e n t V e n u e s : Those venues so designated by the ruling body for the Event .
-I n t e r n a t i o n a l E v e n t : An Event or Competition where the International Olympic Committee, the
+Event Venues : Those venues so designated by the ruling body for the Event .
+International Event : An Event or Competition where the International Olympic Committee, the
 International Paralympic Committee, an International Federation, a Major Event Organization, or another
 international sport organization is the ruling body for the Event or appoints the technical officials for
 the Event.
-I n t e r n a t i o n a l -L e v e l A t h l e t e : Athletes who compete in sport at the international level, as defined by
+International-Level Athlete : Athletes who compete in sport at the international level, as defined by
 each International Federation, consistent with the International Standard for Testing and Investigations.
 [Comment: Consistent with the International Standa rd for Testing and Investigations, the International
 Federation is free to determine the criteria it will use to classify Athletes as International-Level
@@ -172,112 +172,112 @@ by type of license, etc. However, it must publish those criteria in clear and co
 Athletes are able to ascertain quickly and easily when they will become classified as
 International-Level Athletes. For example, if the criteria include participation in certain International
 Events, then the International Federation must publish a list of those International Events.]
-I n t e r n a t i o n a l S t a n d a r d : A standard adopted by WADA in support of the Code . Compliance with an
+International Standard : A standard adopted by WADA in support of the Code . Compliance with an
 International Standard (as opposed to another alternative standard, practice or procedure) shall be
 sufficient to conclude that the procedures addressed by the International Standard were performed
 properly. International Standards shall include any Technical Documents issued pursuant to the
 International Standard .
-M a j o r E v e n t O r g a n i z a t i o n s : The continental associations of National Olympic Committees and other
+Major Event Organizations : The continental associations of National Olympic Committees and other
 international multisport organizations that function as the ruling body for any continental, regional or
 other International Event .
-M i n o r : A natural Person who has not reached the age of eighteen years.
-N a t i o n a l A n t i - D o p i n g O r g a n i z a t i o n : The entity(ies) designated by each country as possessing the
+Minor : A natural Person who has not reached the age of eighteen years.
+National Anti-Doping Organization : The entity(ies) designated by each country as possessing the
 primary authority and responsibility to adopt and implement anti-doping rules, direct the collection of
 Sample s, manage test results and conduct Results Management at the national level. If this
 designation has not been made by the competent public authority(ies), the entity shall be the
 country’s National Olympic Committee or its designee.
-N a t i o n a l E v e n t : A sport Event or Competition involving International - or National-Level Athletes that is
+National Event : A sport Event or Competition involving International - or National-Level Athletes that is
 not an International Event .
-N a t i o n a l -L e v e l A t h l e t e : Athletes who compete in sport at the national level, as defined by each
+National-Level Athlete : Athletes who compete in sport at the national level, as defined by each
 National Anti- Doping Organization, consistent with the International Standard for Testing and
 Investigations.
-N a t i o n a l O l y m p i c C o m m i t t e e : The organization recognized by the International Olympic Committee. The
+National Olympic Committee : The organization recognized by the International Olympic Committee. The
 term National Olympic Committee shall also include the National Sport Confederation in those
 countries where the National Sport Confederation assumes typical National Olympic Committee
 responsibilities in the anti-doping area.
-P e r s o n : A natural Person or an organization or other entity.
-R e g i o n a l A n t i - D o p i n g O r g a n i z a t i o n : A regional entity designated by member countries to coordinate
+Person : A natural Person or an organization or other entity.
+Regional Anti-Doping Organization : A regional entity designated by member countries to coordinate
 and manage delegated areas of their national anti -doping programs, which may include the adoption
 and implementation of anti-doping rules, the planning and collection of Samples , the management of
 results, the review of TUEs , the conduct of hearings, and the conduct of Education programs at a
 regional level.
-R e g i s t e r e d T e s t i n g P o o l : The pool of highest-priority Athletes established separately at the
+Registered Testing Pool : The pool of highest-priority Athletes established separately at the
 international level by International Federations and at the national level by National Anti-Doping
 Organizations, who are subject to focused In-Competition and Out-of-Competition Testing as part of
 that International Federation's or National Anti-Doping Organization 's test distribution
 PART ONE: INTRODUCTION, CODE PROVISIONS, INTERNATIONAL STANDARD PROVISIONS AND DEFINITIONS
 plan and therefore are required to provide whereabouts information as provided in Article 5.5 and
 the International Standard for Testing and Investigations.
-S i g n a t o r i e s : Those entities accepting the Code and agreeing to implement the Code , as provided in
+Signatories : Those entities accepting the Code and agreeing to implement the Code , as provided in
 Article 23.
-S t r i c t L i a b i l i t y : The rule which provides that under Article 2.1 and Article 2.2, it is not necessary that
+Strict Liability : The rule which provides that under Article 2.1 and Article 2.2, it is not necessary that
 intent, Fault , negligence, or knowing Use on the Athlete’s part be demonstrated by the Anti-Doping
 Organization in order to establish an anti-doping rule violation.
-T e s t i n g : The parts of the Doping Control process involving test distribution planning, Sample
+Testing : The parts of the Doping Control process involving test distribution planning, Sample
 collection, Sample handling, and Sample transport to the laboratory.
-T h e r a p e u t i c U s e E x e m p t i o n ( T U E ) : A Therapeutic Use Exemption allows an Athlete with a medical
+Therapeutic Use Exemption (TUE) : A Therapeutic Use Exemption allows an Athlete with a medical
 condition to use a Prohibited Substance or Prohibited Method , but only if the conditions set out in
 Article 4.4 and the International Standard for Therapeutic Use Exemptions are met.
-W A D A : The World Anti-Doping Agency.
-3.2 Defined terms from the I n t e r n a t i o n a l S t a n d a r d for C o d e Compliance
-C o d e Compliance: Compliance with all of the requirements in the Code and/or the International
+WADA : The World Anti-Doping Agency.
+3.2 Defined terms from the International Standard for Code Compliance
+Code Compliance: Compliance with all of the requirements in the Code and/or the International
 Standards that apply to the Signatory in question, as well as with any special requirements imposed
 by the WADA Executive Committee in accordance with Article A.3(r).”
-3.3 Defined terms specific to the I n t e r n a t i o n a l S t a n d a r d for E d u c a t i o n
-Anti-Doping E d u c a t i o n : Delivering training on anti-doping topics to build competencies in clean sport
+3.3 Defined terms specific to the International Standard for Education
+Anti-Doping Education : Delivering training on anti-doping topics to build competencies in clean sport
 behaviors and make informed decisions.
 Awareness Raising: Highlighting topics and issues related to clean sport.
-E d u c a t i o n Plan: A document that includes: a situation assessment; identification of an Education Pool;
+Education Plan: A document that includes: a situation assessment; identification of an Education Pool;
 objectives; Education activities and monitoring procedures as required by Article 4.
-E d u c a t i o n Pool: A list of target groups identified through a system assessment process.
-E d u c a t i o n Program: A collection of Education activities undertaken by a Signatory to achieve the
+Education Pool: A list of target groups identified through a system assessment process.
+Education Program: A collection of Education activities undertaken by a Signatory to achieve the
 intended learning objectives.
 Educator: A person who has been trained to deliver Education and is authorized by a Signatory for
 this purpose.
-Event-Based E d u c a t i o n : Any type of Education activity which takes place at or in association with an
+Event-Based Education : Any type of Education activity which takes place at or in association with an
 Event .
-Guidelines for E d u c a t i o n : A non-mandatory document in the World Anti-Doping Program that provides
+Guidelines for Education : A non-mandatory document in the World Anti-Doping Program that provides
 guidance on Education and is made available to Signatories by WADA .
 PART ONE: INTRODUCTION, CODE PROVISIONS, INTERNATIONAL STANDARD PROVISIONS AND DEFINITIONS
-3.4.2 3.4.3 Information Provision: Making available accurate, up to date content related to clean sport.
+Information Provision: Making available accurate, up to date content related to clean sport.
 Prevention: Refers to interventions undertaken to stop doping from occurring. There are four
 key interrelated strategies to Prevention: Education ; deterrence; detection; and enforcement.
-Values-Based E d u c a t i o n : Delivering activities that emphasize the development of an individual’s
+Values-Based Education : Delivering activities that emphasize the development of an individual’s
 personal values and principles. It builds the learner’s capacity to make decisions to behave ethically.
 3.4 Interpretation
 3.4.1 The official text of the International Standard for Education shall be published in English and
 French. In the event of any conflict between the English and French versions, the English
 version shall prevail.
-Like the Code , the International Standard for Education has been drafted giving consideration
+3.4.2 Like the Code , the International Standard for Education has been drafted giving consideration
 to the principles of proportionality, human rights, and other applicable legal principles. It
 shall be interpreted and applied in that light.
-The comments annotating various provisions of the International Standard for Education shall
+3.4.3 The comments annotating various provisions of the International Standard for Education shall
 be used to guide its interpretation.
 3.4.4 Unless otherwise specified, references to Sections and Articles are references to Sections
 and Articles of the International Standard for Education .
 PART TWO: STANDARDS FOR EDUCATION
-PART TWO: STANDARDS FOR E D U C A T I O N
+PART TWO: STANDARDS FOR EDUCATION
 Overview
 Code Article 18.1 requires Signatories to plan, implement, monitor and evaluate Education Programs.
 Articles 4, 5 and 6 describe the requirements of Signatories related to these mandatory activities.
 Signatories should take into consideration cultural and sport contexts and the needs of the learners when
 developing Education Programs.
 Signatories shall develop and deliver an Education Program that incorporates the following four components:
-• Values-Based E d u c a t i o n : Delivering activities that emphasize the development of an individual’s personal
+• Values-Based Education : Delivering activities that emphasize the development of an individual’s personal
 values and principles. It builds the learner’s capacity to make decisions to behave ethically.
 • Awareness Raising: Highlighting topics and issues related to clean sport.
 • Information Provision: Making available accurate, up to date content related to clean sport.
-• Anti-Doping E d u c a t i o n : Delivering training on anti-doping topics to build competencies in clean sport
+• Anti-Doping Education : Delivering training on anti-doping topics to build competencies in clean sport
 behaviors and make informed decisions.
 All components should be aligned in the Education Program. All activities should be complementary, underpinned
 by values, and foster and protect the spirit of sport.
 Signatories should reflect on the role of Education in their organization and be clear on their vision and the
 ultimate outcome they would like to see from their Education Program. This vision and outcome should inform
 the objectives that are set out in the Education Plan.
-4.0 Planning an E d u c a t i o n Program
+4.0 Planning an Education Program
 Education Programs should be evidence based, informed by Education theory, and where possible,
 informed by social science research.
-4.1 Developing an E d u c a t i o n Plan
+4.1 Developing an Education Plan
 4.1.1 Signatories shall document their Education activities through an Education Plan. The plan shall
 be provided to WADA and other Signatories upon request with an overview/summary in
 English or French.
@@ -292,16 +292,16 @@ The assessment process shall consider the following:
 •
 •
 PART TWO: STANDARDS FOR EDUCATION
-4.2.1 4.2.2 System Assessment: Signatories shall describe the environment within which they operate,
+4.2.1 System Assessment: Signatories shall describe the environment within which they operate,
 including the sports system/structures and the national/international context.
-Identification of Target Groups: Signatories shall list all potential target groups for their
+4.2.2 Identification of Target Groups: Signatories shall list all potential target groups for their
 Education Program, primarily Athletes and Athlete Support Personnel. Signatories shall also
 identify other agencies/organizations who may be responsible for delivering or have the
 potential to deliver Education .
 4.2.3 Resources: Signatories shall identify human, financial and material resources available or
 potentially available to support their Education Program.
 4.2.4 Current Education Activities: Signatories shall describe all their current Education activities.
-4.3 Establishing an E d u c a t i o n Pool
+4.3 Establishing an Education Pool
 4.3.1 From the target groups identified in 4.2.2, Signatories shall determine the priority groups to
 be included in the Education Pool.
 4.3.2 Athletes: Signatories shall consider Athletes, who are subject to their anti-doping rules for
@@ -347,7 +347,7 @@ objectives shall be measurable and time specific.
 4.5 Monitoring
 The Education Plan shall include monitoring procedures for the activities in the Education Program to
 aid reporting and evaluation and foster continuous improvement.
-5.0 Implementing E d u c a t i o n Programs
+5.0 Implementing Education Programs
 5.1 Values -Based Education should remain a focus, particularly in children and youth through school
 and/or sports club programs, and in cooperation with the relevant public authorities and other
 stakeholders.
@@ -406,7 +406,7 @@ activities are appropriate for the stage of development of the Athletes. Signato
 involving Athletes in the delivery of Education activities where appropriate.
 [Comment to Article 5: To assist Signatories, WADA offers a full suite of Education tools to help reach
 various target groups.]
-6.0 Evaluating E d u c a t i o n Programs
+6.0 Evaluating Education Programs
 6.1 Signatories shall evaluate their Education Program annually. The evaluation should inform the following
 year’s Education Plan. The evaluation report shall be provided to WADA upon request with an
 overview/summary in English or French.
@@ -418,19 +418,19 @@ be used to inform evaluation procedures.
 [Comment to Article 6.3: WADA offers social science research evidence to inform both evaluation of
 programs and design of Education activities.]
 PART THREE: ROLES & RESPONSIBILITIES, COOPERATION AND ACCOUNTABILITY OF SIGNATORIES
-PART THREE: ROLES & RESPONSIBILITIES, COOPERATION AND ACCOUNTABILITY OF S I G N A T O R I E S
-7.0 Roles & Responsibilities of S i g n a t o r i e s
+PART THREE: ROLES & RESPONSIBILITIES, COOPERATION AND ACCOUNTABILITY OF SIGNATORIES
+7.0 Roles & Responsibilities of Signatories
 7.1 Overview
 7.1.1 Code Article 18.1 states that: “All Signatories shall, within their scope of responsibility and in
 cooperation with each other, plan, implement, monitor and evaluate and promote Education
 programs in line with the requirements set out in the International Standard for Education .”
 The objectives of Part Three are:
 a) to provide clarity on the primary responsibilities of each Signatory related to Education ;
-b) c) 7.2 to outline how cooperation can minimize duplication and maximize efforts to enhance the
+b) to outline how cooperation can minimize duplication and maximize efforts to enhance the
 effectiveness of Education Programs; and
-to summarize the requirements of the International Standard for Education upon which
+c) to summarize the requirements of the International Standard for Education upon which
 Signatories will be held accountable.
-N a t i o n a l A n t i -D o p i n g O r g a n i z a t i o n s
+7.2 National Anti-Doping Organizations
 7.2.1 Each National Anti-Doping Organization shall be the authority on Education as it relates to
 clean sport within their respective country. National Anti-Doping Organizations should support
 the principle that an Athlete’s first experience with anti-doping should be through Education
@@ -477,18 +477,18 @@ non-International-Level Athletes and their Athlete Support Personnel under their
 International Federations are required to instruct that Event-Based Education programs
 conducted on their behalf by other Signatories, National Federations or third parties are done
 in accordance with the requirements set out in the International Standard for Education.]
-7.4 M a j o r E v e n t O r g a n i z a t i o n s
+7.4 Major Event Organizations
 7.4.1 Major Event Organizations shall ensure the provision of Education activities at Events that are
 directly under their authority as per Code Article 20.6.8. Event-Based Education
 PART THREE: ROLES & RESPONSIBILITIES, COOPERATION AND ACCOUNTABILITY OF SIGNATORIES
 has the potential to reach and positively impact wider audiences, including the general public
 and media.
-7.5 7.6 7.4.2 Major Event Organizations shall consider Event-Based Education at all Events where Testing
+7.4.2 Major Event Organizations shall consider Event-Based Education at all Events where Testing
 will take place and where they are the Testing authority. Athletes and Athlete Support
 Personnel competing and participating at their Events should receive Education prior to the
 Event . This should be done in cooperation with the local organizing committee, National
 Anti-Doping Organization and relevant International and National Federations.
-N a t i o n a l O l y m p i c C o m m i t t e e s /National Paralympic Committees
+7.5 National Olympic Committees /National Paralympic Committees
 7.5.1 As per Code Article 20.4.6, where a National Anti-Doping Organization does not exist, the
 National Olympic Committee (or, as applicable, the National Paralympic Committee) shall be
 the authority on Education in their country subject to Article 7.2.
@@ -498,20 +498,20 @@ Anti-Doping Organization to ensure that Athletes and Athlete Support Personnel s
 participate in the Olympic/Paralympic Games (or any Event where the National Olympic
 Committee or, as applicable, the National Paralympic Committee, participates or hosts) shall
 receive Education in advance of the Event as per Article 5.
-The National Olympic Committee (or, as applicable, the National Paralympic Committee) shall
+7.5.3 The National Olympic Committee (or, as applicable, the National Paralympic Committee) shall
 require National Federations to conduct Education in coordination with the applicable
 National Anti-Doping Organization as per Code Article 20.4.12.
-R e g i o n a l A n t i -D o p i n g O r g a n i z a t i o n s
+7.6 Regional Anti-Doping Organizations
 7.6.1 Regional Anti-Doping Organizations shall support their member countries to conduct
 Education Programs and shall promote Education as per Code Article 21.4.7.
 7.6.2 Regional Anti-Doping Organizations shall work with National Anti-Doping Organizations,
 governments and National Olympic Committees (or, as applicable, the National Paralympic
 Committee) within their regions to provide support for the coordination and delivery of
 Education Programs.
-7.5.3 7.6.3 Regional Anti-Doping Organizations should be a knowledge center for Education in their
+7.6.3 Regional Anti-Doping Organizations should be a knowledge center for Education in their
 region whereby they collect all relevant content and material related to National Anti-Doping
 Organization Education Programs and make this available for all.
-7.7 World Anti-Doping Agency ( W A D A )
+7.7 World Anti-Doping Agency (WADA)
 7.7.1 WADA shall support its stakeholders to develop and deliver effective Education Programs in
 line with the International Standard for Education .
 PART THREE: ROLES & RESPONSIBILITIES, COOPERATION AND ACCOUNTABILITY OF SIGNATORIES
@@ -520,16 +520,16 @@ Person directly.
 7.7.3 WADA shall be responsible for ensuring compliance with the International Standard for
 Education and the Code through the Code Compliance process and in line with the
 International Standard for Code Compliance by Signatories.
-8.0 Cooperation with and Recognition of other S i g n a t o r i e s
-8.1 S i g n a t o r i e s shall coordinate their E d u c a t i o n efforts to minimize duplication and maximize the
-effectiveness of their E d u c a t i o n Programs. In particular:
+8.0 Cooperation with and Recognition of other Signatories
+8.1 Signatories shall coordinate their Education efforts to minimize duplication and maximize the
+effectiveness of their Education Programs. In particular:
 a) Signatories shall consult with other relevant Signatories when planning Education activities.
 b) Signatories shall agree in advance on roles and responsibilities for Event-Based Education where
 applicable. This should be done in accordance with the roles and responsibilities outlined in
 Article 7.
 c) Signatories shall share their Education Plans or overview/summary with other relevant Signatories
 upon request.
-8.2 Recognition of E d u c a t i o n Programs
+8.2 Recognition of Education Programs
 8.2.1 Signatories shall acknowledge the Education Programs carried out by other Signatories and
 may recognize the completion of such programs by learners (in their Education Pool) of said
 program, provided that the program has been delivered as per Article 5. Where recognition
@@ -538,7 +538,7 @@ Education Pool. This process should ease the burden on Athletes and Athlete Supp
 Personnel and minimize duplication of Education . It can also help Signatories to prioritize and
 focus their efforts more effectively and to concentrate on under-served target groups.
 9.0 Accountability
-9.1 S i g n a t o r i e s shall be held accountable via the following:
+9.1 Signatories shall be held accountable via the following:
 a) A documented Education Plan that includes:
 i. an assessment of the current situation;
 ii. the establishment of an Education Pool (including the rationale for any Athletes and

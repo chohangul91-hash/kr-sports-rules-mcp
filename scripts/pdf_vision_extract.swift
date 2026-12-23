@@ -20,6 +20,25 @@ guard let doc = PDFDocument(url: url) else {
     exit(1)
 }
 
+/// 여백에 따로 인쇄된 조항 번호가 "2.3 2.4 Evading, …"처럼 한 줄로 뭉친 쪽은 글자 위치로 번호를 제 줄 앞에 붙입니다.
+func alignNumbers(_ page: PDFPage, _ text: String) -> String {
+    guard text.range(of: #"(?m)^ *\d+(\.\d+)+ +\d+(\.\d+)+( |$)"#, options: .regularExpression) != nil,
+          let all = page.selection(for: page.bounds(for: .cropBox)) else { return text }
+    var lines: [(text: String, box: CGRect)] = all.selectionsByLine().compactMap {
+        let t = ($0.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : (t, $0.bounds(for: page))
+    }
+    for i in lines.indices where lines[i].text.range(of: #"^\d+(\.\d+)+\.?$"#, options: .regularExpression) != nil {
+        let num = lines[i].box
+        let row = lines.indices.filter { $0 != i && abs(lines[$0].box.minY - num.minY) < 4 && lines[$0].box.minX >= num.maxX - 1 }
+        if let j = row.min(by: { lines[$0].box.minX < lines[$1].box.minX }) {
+            lines[j].text = lines[i].text + " " + lines[j].text
+            lines[i].text = ""
+        }
+    }
+    return lines.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n")
+}
+
 func ocrPage(_ page: PDFPage) -> String {
     let cropBox = page.bounds(for: .cropBox)
     let rot = ((page.rotation % 360) + 360) % 360
@@ -98,7 +117,7 @@ func ocrPage(_ page: PDFPage) -> String {
 
 for i in 0..<doc.pageCount {
     guard let page = doc.page(at: i) else { continue }
-    let nativeText = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let nativeText = alignNumbers(page, (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
     let compactCount = nativeText.replacingOccurrences(of: "\\s+", with: "", options: .regularExpression).count
     if !forceOCR && (compactCount >= 15 || !enableOCR) {
         if !nativeText.isEmpty {

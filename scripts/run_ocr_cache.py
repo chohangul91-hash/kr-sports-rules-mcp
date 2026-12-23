@@ -2,16 +2,22 @@
 
 사용법 (macOS 일반 터미널에서 실행):
     .venv/bin/python scripts/run_ocr_cache.py
+
+    # 글자가 깨지거나 본문이 그림인 PDF만 골라 본문을 db/ocr_cache에 보관 (Linux 자동 갱신이 그대로 사용)
+    # 이미 보관한 PDF를 다시 읽으려면 --overwrite를 함께 쓴다
+    .venv/bin/python scripts/run_ocr_cache.py --pdf .local_merge/raw/단체_규정_20260101.pdf
 """
 
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import re
 import sqlite3
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pdfplumber
@@ -21,10 +27,13 @@ sys.path.insert(0, str(BASE_DIR))
 
 from src.db_builder import RE_TITLE_SUFFIX, build_database, is_non_regulation_doc  # noqa: E402
 from src.parser import (  # noqa: E402
+    MAX_GARBLED_CHARS,
     OCR_CACHE_DIR,
     PARSED_JSON_DIR,
     RAW_DOCS_DIR,
     find_ocr_cache_file,
+    has_missing_numbers,
+    is_heading_only,
     parse_single_file,
     save_ocr_cache,
 )
@@ -222,12 +231,132 @@ def _collect_targets(db_path: Path) -> list[tuple[str, str, str, bool, bool]]:
     return targets
 
 
+OCR_SCALES = ("4", "3", "2")  # 앞의 것을 바탕으로 삼는다. 해상도가 높을수록 ①·④ 같은 기호를 덜 놓친다
+
+
+_RE_DATE_TAIL = r"(\d{4}\.\s?\d{1,2}\.\s?\d{1,2}\.)\s?"
+
+
+def _fix_misread_marks(line: str) -> str:
+    """닫는 괄호를 숫자로 읽은 '<개정 2020.3.2.2'와 '장'을 잘못 읽은 '제9자 사무처', 짝이 안 맞는 '「…』'처럼 정답이 분명한 오독만 바로잡습니다."""
+    line = re.sub(_RE_DATE_TAIL + r"[2≥](?=$|\s|<)", r"\1>", line)
+    line = re.sub(_RE_DATE_TAIL + r"1$", r"\1]", line) if line.count("[") > line.count("]") else line
+    line = re.sub(r"「([^「」『』]*)』", r"「\1」", line)
+    return re.sub(r"^제\s*(\d{1,2})\s*[자정잠잔](?:\s+(?=[가-힣])|(?=총\s*칙))", r"제\1장 ", line)
+
+
+def _restore_paragraph_marks(lines: list[str]) -> list[str]:
+    """'⑤ …' 다음의 '6 …'처럼 동그라미를 놓친 항 번호를, 바로 앞 항과 번호가 이어질 때만 되살립니다.
+
+    조문에 ②는 있는데 ①이 없으면 조 제목 뒤의 ①을 놓친 것이므로 넣어 줍니다.
+    """
+    out: list[str] = []
+    last: int | None = None
+    head_at: int | None = None  # 아직 ①이 나오지 않은 조의 제목 줄
+    for line in lines:
+        if head := re.match(r"제\s*\d+\s*조", line):
+            last = 0 if not re.search(r"[①-⑮]", line[head.end():]) else None
+            head_at = len(out) if last == 0 and re.match(r"제\s*\d+\s*조(?:의\s*\d+)?\s*\([^)]*\)\s*\S", line) else None
+        if (m := re.match(r"([0-9]{1,2})\s+(?!이상|이하|이내|미만|분의|[개명일년월회인차급세]\b)(?=[가-힣])", line)) and last is not None and int(m[1]) == last + 1 <= 15:
+            line = chr(0x2460 + last) + " " + line[m.end():]
+        if marks := re.findall(r"^[①-⑮]|(?<=\))\s*[①-⑮]", line):
+            last = ord(marks[-1].strip()) - 0x245F
+            if last == 2 and head_at is not None:
+                out[head_at] = re.sub(r"^([^)]*\))\s*(?:1\s+)?", r"\1 ① ", out[head_at])
+            head_at = None
+        out.append(line)
+    return out
+
+
+def _numbers(line: str) -> str:
+    return "".join(re.findall(r"[0-9①-⑳%]", line))
+
+
+def _counterparts(base: list[str], other: list[str]) -> tuple[list[str | None], list[str]]:
+    """base의 줄마다 other에서 같은 자리의 줄(없으면 None)을 찾고, base에 없는 줄도 돌려줍니다."""
+    key = [re.sub(r"\s+", "", ln) for ln in base], [re.sub(r"\s+", "", ln) for ln in other]
+    found: list[str | None] = [None] * len(base)
+    extra: list[str] = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, *key, autojunk=False).get_opcodes():
+        free = list(range(j1, j2))
+        for i in range(i1, i2):
+            if op == "equal":
+                best = i - i1 + j1
+            else:
+                score = {j: difflib.SequenceMatcher(None, key[0][i], key[1][j]).ratio() for j in free}
+                best = max(score, key=score.__getitem__, default=-1)
+                if best < 0 or score[best] < 0.6:
+                    continue
+            found[i] = other[best]
+            free.remove(best)
+        extra += [other[j] for j in free]
+    return found, extra
+
+
+def merge_readings(readings: list[str]) -> tuple[str, list[str]]:
+    """해상도를 달리해 세 번 읽은 결과에서 숫자·항 기호를 다수결로 정하고, 사람이 확인할 줄을 함께 돌려줍니다.
+
+    한 번만 읽으면 '40일'이 '10일'로 바뀌는 일이 실제로 있었다(대한민국농구협회 회장선거관리규정 제3조).
+    """
+    base, *others = ([_fix_misread_marks(ln.strip()) for ln in r.splitlines() if ln.strip()] for r in readings)
+    pairs = [_counterparts(base, o) for o in others]
+    lines, doubts = [], []
+    for i, line in enumerate(base):
+        seen = [line, *(found[i] for found, _ in pairs if found[i] is not None)]
+        votes = Counter(map(_numbers, seen))
+        top, count = votes.most_common(1)[0]
+        agreed = Counter(re.sub(r"\s+", "", s) for s in seen if _numbers(s) == top).most_common(1)[0][0]
+        lines.append(next(s for s in seen if re.sub(r"\s+", "", s) == agreed) if count >= 2 else line)
+        digits = {re.sub(r"[①-⑳]", "", v) for v in votes}  # 다수결로 정해졌어도 숫자가 갈렸으면 사람이 확인한다
+        if re.search(r"[0-9가-힣]", line) and (count < 2 or len(digits) > 1) and not re.fullmatch(r"[-\s\d]+", line):
+            doubts.append(f"{lines[-1]}  ← " + " | ".join(dict.fromkeys(s for s in seen if s != lines[-1])))
+    missed = Counter(re.sub(r"\s+", "", ln) for _, extra in pairs for ln in set(extra))
+    doubts += [f"빠진 줄: {ln}" for ln, n in missed.items() if n == len(pairs) and re.search(r"[가-힣]", ln)]
+    return "\n".join(_restore_paragraph_marks(lines)), doubts
+
+
+def store_unreadable_pdf(pdf_path: Path) -> str:
+    """기본 추출로 읽을 수 없는 PDF의 본문을 캐시에 보관하고 방법('text'|'ocr'), 읽을 수 있으면 ''을 돌려줍니다.
+
+    글꼴 정보만 없는 PDF는 PDFKit이 원문 글자를 그대로 읽으므로 OCR보다 먼저 씁니다.
+    """
+    helper = str(BASE_DIR / "scripts" / "pdf_vision_extract")
+    with pdfplumber.open(pdf_path) as pdf:
+        text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+    headings = len(re.findall(r"^\s*제\s*\d+\s*조", text, re.MULTILINE))
+
+    def read(*flags: str) -> str:
+        out = subprocess.run([helper, str(pdf_path), *flags], capture_output=True, text=True, timeout=900)
+        if out.returncode != 0 or len(out.stdout.strip()) < 20 or "(cid:" in out.stdout:
+            raise RuntimeError(f"본문을 읽지 못했습니다: {pdf_path.name} ({out.stderr.strip()[:120]})")
+        return out.stdout
+
+    if text.count("(cid:") >= MAX_GARBLED_CHARS:
+        if not has_missing_numbers(body := read()):  # PDFKit도 숫자는 놓치는 PDF가 있다
+            save_ocr_cache(pdf_path, body)
+            return "text"
+    elif not (is_heading_only(headings, len(text)) or has_missing_numbers(text) or len(text.strip()) < 50):
+        return ""
+    body, doubts = merge_readings([read("--force-ocr", "--scale", scale) for scale in OCR_SCALES])
+    save_ocr_cache(pdf_path, body)
+    if doubts:
+        print(f"  [원문 확인 필요] {pdf_path.name}: 읽을 때마다 숫자가 다른 줄 {len(doubts)}개", *doubts, sep="\n      ")
+    return "ocr"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="스캔·본문 이미지 PDF 대상 macOS Vision OCR 캐시 생성")
     parser.add_argument("--no-build", action="store_true", help="OCR 후 DB 재구축 생략")
     parser.add_argument("--cache-only", action="store_true", help="OCR 캐시만 저장하고 파싱·DB 재구축 생략")
     parser.add_argument("--overwrite", action="store_true", help="이미 OCR 캐시가 있는 PDF도 재생성")
+    parser.add_argument("--pdf", nargs="+", type=Path, help="이 PDF들만 검사해, 기본 추출로 읽을 수 없으면 본문을 보관")
     args = parser.parse_args()
+
+    if args.pdf:
+        for path in args.pdf:
+            method = "보관본 있음" if find_ocr_cache_file(path) and not args.overwrite else {"text": "글자 복원", "ocr": "OCR", "": "정상, 보관 안 함"}[store_unreadable_pdf(path)]
+            print(f"  [{method}] {path.name}", flush=True)
+        return
 
     helper = BASE_DIR / "scripts" / "pdf_vision_extract"
     if not helper.exists():

@@ -4,13 +4,15 @@ import Vision
 import AppKit
 
 guard CommandLine.arguments.count >= 2 else {
-    fputs("Usage: swift pdf_vision_extract.swift <pdf_path> [--ocr] [--force-ocr]\n", stderr)
+    fputs("Usage: swift pdf_vision_extract.swift <pdf_path> [--ocr] [--force-ocr] [--scale N]\n", stderr)
     exit(2)
 }
 
 let pdfPath = CommandLine.arguments[1]
 let forceOCR = CommandLine.arguments.contains("--force-ocr")
 let enableOCR = forceOCR || CommandLine.arguments.contains("--ocr")
+let scaleIndex = CommandLine.arguments.firstIndex(of: "--scale").map { $0 + 1 }
+let renderScale = CGFloat(scaleIndex.flatMap { $0 < CommandLine.arguments.count ? Double(CommandLine.arguments[$0]) : nil } ?? 2.0)
 let url = URL(fileURLWithPath: pdfPath)
 
 guard let doc = PDFDocument(url: url) else {
@@ -24,7 +26,7 @@ func ocrPage(_ page: PDFPage) -> String {
     let isRotated90 = (rot == 90 || rot == 270)
     let outW = isRotated90 ? cropBox.height : cropBox.width
     let outH = isRotated90 ? cropBox.width : cropBox.height
-    let scale: CGFloat = 2.0
+    let scale = renderScale
     let width = max(1, Int(ceil(outW * scale)))
     let height = max(1, Int(ceil(outH * scale)))
 
@@ -65,7 +67,15 @@ func ocrPage(_ page: PDFPage) -> String {
 
     guard let observations = request.results else { return "" }
     // Vision boundingBox origin is bottom-left; sort top-to-bottom, then left-to-right.
+    // 한 장에 두 쪽을 나란히 담은 가로 문서는 왼쪽 쪽을 끝까지 읽은 뒤 오른쪽을 읽는다 (가운데를 가로지르는 줄이 거의 없을 때만).
+    let crossing = observations.filter { $0.boundingBox.minX < 0.49 && $0.boundingBox.maxX > 0.51 }.count
+    let isSpread = outW > outH * 1.2 && crossing * 20 <= observations.count
     let sorted = observations.sorted { a, b in
+        if isSpread {
+            let aRight = a.boundingBox.midX > 0.5
+            let bRight = b.boundingBox.midX > 0.5
+            if aRight != bRight { return bRight }
+        }
         let ay = a.boundingBox.midY
         let by = b.boundingBox.midY
         if abs(ay - by) > 0.012 {

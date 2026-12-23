@@ -64,6 +64,25 @@ chmod +x deploy/run_local_server.sh
 
 README 수치만 맞출 때는 `.venv/bin/python scripts/readme_sync.py <DB 경로> --write`를 씁니다. 작업 파일은 `.local_merge/`에 있으며 지워도 됩니다.
 
+### 글자가 깨지거나 본문이 빠지는 PDF
+
+글꼴 정보가 없는 PDF는 GitHub 서버(Linux)에서 글자가 `(cid:12345)`로 깨지거나 숫자만 사라지고, 본문이 그림인 PDF는 조문 제목만 남습니다. 자동 갱신은 이런 문서를 파싱 실패로 처리해 **배포 중이던 정상 본문을 그대로 유지**하고, `check_db_diff.py --fail-on-issues`는 이런 현행 규정이 하나라도 있으면 배포를 막습니다.
+
+새 개정본이 여기에 걸리면(로그의 `run_ocr_cache.py --pdf` 안내) macOS에서 본문을 읽어 `db/ocr_cache`에 보관하고 커밋합니다. 그다음부터는 GitHub에서도 보관한 본문을 씁니다.
+
+```bash
+swiftc -O scripts/pdf_vision_extract.swift -o scripts/pdf_vision_extract   # 처음 한 번, 또는 .swift가 바뀐 뒤
+.venv/bin/python scripts/run_ocr_cache.py --pdf .local_merge/raw/단체_규정_20260101.pdf
+```
+
+그림으로 된 본문은 해상도를 달리해 세 번 읽고 숫자를 다수결로 정합니다. `[원문 확인 필요]`에 나온 줄은 원문과 대조해 보관 파일을 직접 고치세요. 표는 줄 구분이 사라지므로 필요하면 `칸 | 칸` 형태로 다시 적습니다.
+
+이미 배포된 규정의 본문을 고쳤다면 단체를 다시 수집하지 않고 그 문서만 바꿀 수 있습니다. 원본이 배포본과 같은 파일인지 체크섬으로 확인하고, 다른 문서가 한 글자라도 달라지면 멈춥니다. 검사를 통과하면 `--publish`로 올립니다.
+
+```bash
+.venv/bin/python scripts/local_merge.py --reread raw_docs/단체_규정_20260101.pdf
+```
+
 ## 5. DB 무결성 검증 및 롤백 절차
 
 - `_ensure_db_ready()`는 `.gz` 압축 해제 전 `.sha256` 체크섬 검증을 기본 필수(`SPORTS_RULES_DB_REQUIRE_SHA256=true` 기본값, 로컬 우회 시에만 `false` 허용)로 수행하고, 임시 파일에 대해 `PRAGMA quick_check`, 필수 테이블/컬럼(`regulations`, `articles`, `articles_fts`), FTS5 조회, 최소 규정 수(`SPORTS_RULES_MIN_REGS`, 기본 1)를 검증한 뒤 원자적으로 교체합니다.

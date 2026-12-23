@@ -25,6 +25,12 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:  # python scripts/check_db_diff.py로 직접 실행할 때
+    sys.path.insert(0, str(BASE_DIR))
+
+from src.parser import unreadable_reason  # noqa: E402
+
 RE_DOC_PUNCT = re.compile(r"[\s._\-·․•ㆍ･∙‧\u119e,()]+")
 RE_ART1 = re.compile(r"(?:^|\n)\s*제\s*1\s*조\b")
 RE_ART2 = re.compile(r"(?:^|\n)\s*제\s*2\s*조\b")
@@ -183,6 +189,31 @@ _FILENAME_TITLE_RE = re.compile(r"^[a-z]{1,10}(?:_[a-z0-9]{1,6}){1,4}$|[가-힣]
 MAX_FILENAME_TITLES = 3  # 낱개는 경고로 두고, 수집 규칙이 깨졌을 때만 배포를 막는다
 
 
+def find_unreadable_regs(db_path: Path) -> list[dict[str, Any]]:
+    """글자가 깨졌거나(5자 이상) 숫자가 빠졌거나 조문 제목만 있고 본문이 없는 최신본을 찾습니다.
+
+    2026-12-22 자동 갱신에서 세계도핑방지규약 등 8건이 깨진 채 배포됐지만 기존 점검에는 걸리지 않았다.
+    """
+    conn = _open_ro(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT r.org_name, r.doc_type, r.file_format, r.article_count, GROUP_CONCAT(a.content, char(10)) AS body
+            FROM regulations r JOIN articles a ON a.regulation_id = r.id
+            WHERE r.is_latest = 1
+            GROUP BY r.id
+            ORDER BY r.org_name, r.doc_type
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+    return [
+        {"org_name": r["org_name"], "doc_type": r["doc_type"], "reason": reason}
+        for r in rows
+        if (reason := unreadable_reason(r["file_format"], r["article_count"], r["body"] or ""))
+    ]
+
+
 def audit_single_db(db_path: Path) -> dict[str, Any]:
     """단일 DB의 구조적 이상 지표(빈 스텁·중복 최신본·별표 내 순차 조항)를 요약합니다."""
     snap = _load_db_snapshot(db_path)
@@ -211,6 +242,7 @@ def audit_single_db(db_path: Path) -> dict[str, Any]:
         "filename_titles": [
             {"org_name": org, "doc_type": dt} for org, dt in sorted(snap["latest_by_doc"]) if _FILENAME_TITLE_RE.search(dt)
         ],
+        "unreadable_regs": find_unreadable_regs(db_path),
         "annex_with_seq_articles_count": len(annex_with_seq),
         "annex_with_seq_articles_sample": sorted(annex_with_seq, key=lambda x: -x["annex_chars"])[:20],
     }
@@ -453,8 +485,11 @@ def _print_report(result: dict[str, Any], max_items: int) -> None:
         )
         print(
             f"  empty_stubs={s['empty_stub_total']} dup_latest_pairs={s['dup_latest_pair_count']} "
-            f"annex_with_seq_articles={result['annex_with_seq_articles_count']} filename_titles={len(result['filename_titles'])}"
+            f"annex_with_seq_articles={result['annex_with_seq_articles_count']} filename_titles={len(result['filename_titles'])} "
+            f"unreadable={len(result['unreadable_regs'])}"
         )
+        for item in result["unreadable_regs"][:max_items]:
+            print(f"  - [UNREADABLE] {item['org_name']} / {item['doc_type']}: {item['reason']}")
         for item in result["filename_titles"][:max_items]:
             print(f"  - [FILENAME_TITLE] {item['org_name']} / {item['doc_type']}")
         for item in result["empty_stubs"][:max_items]:
@@ -514,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--fail-on-issues",
         action="store_true",
-        help="단일 DB 점검(--db)에서 빈 조항 스텁, 중복 [최신] 쌍, 파일명이 그대로 규정명이 된 문서(3건 초과)가 있으면 종료 코드 1 반환",
+        help="단일 DB 점검(--db)에서 빈 조항 스텁, 중복 [최신] 쌍, 글자·숫자가 깨지거나 본문이 없는 최신본, 파일명이 그대로 규정명이 된 문서(3건 초과)가 있으면 종료 코드 1 반환",
     )
     args = ap.parse_args(argv)
 
@@ -526,7 +561,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.fail_on_issues:
             s = result["summary"]
             too_many_filename_titles = len(result["filename_titles"]) > MAX_FILENAME_TITLES
-            if s["empty_stub_total"] > 0 or s["dup_latest_pair_count"] > 0 or too_many_filename_titles:
+            if s["empty_stub_total"] > 0 or s["dup_latest_pair_count"] > 0 or too_many_filename_titles or result["unreadable_regs"]:
                 return 1
         return 0
 

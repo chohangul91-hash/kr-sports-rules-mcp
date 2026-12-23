@@ -10,6 +10,9 @@
   # 특정 단체만 다시 수집
   python scripts/local_merge.py --orgs 대한씨름협회,경기도체육회
 
+  # 다시 수집하지 않고, 본문을 다시 읽은 문서(scripts/run_ocr_cache.py)만 배포 DB에서 바꾸기
+  python scripts/local_merge.py --reread raw_docs/대한루지경기연맹_정관_20260609.pdf
+
 대상 단체는 배포 DB에서 `이전 자료` 안내가 붙은 단체와 수집 기록에 실패로 남은 단체를 자동으로 고른다.
 중간에 멈춰도 같은 명령을 다시 실행하면 이어서 한다. 작업 파일은 `.local_merge/`에 두며 지워도 된다.
 변환은 과열을 막으려고 저전력으로 한 개씩 하므로, 처음에는 오래 걸리고 다음부터는 바뀐 문서만 변환한다.
@@ -29,6 +32,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
@@ -258,6 +262,39 @@ def merge(targets: set[str], res: dict[str, list[dict[str, Any]]], work: Path) -
     return merged
 
 
+def merge_reread(paths: list[Path], work: Path) -> tuple[Path, set[str], set[str]]:
+    """배포본과 같은 원본에서 다시 읽은 문서만 바꿔 넣고 (합친 DB, 문서 파일명, 단체)를 돌려줍니다."""
+    base_db, state_path, sub = work / "base" / "sports_rules.db", work / "crawler_state.json", work / "reread"
+    shutil.copyfile(work / "base" / "crawler_state.json", state_path)
+    known = {(name, v.get("sha256")) for v in _read_json(state_path)["files"].values() for name in str(v.get("saved_filename") or "").split(", ")}
+    conn = _open_ro(base_db)
+    try:
+        org_of = dict(conn.execute("SELECT source_file, org_name FROM regulations"))
+    finally:
+        conn.close()
+    names = {unicodedata.normalize("NFC", p.name): p for p in paths}
+    if bad := sorted(n for n, p in names.items() if n not in org_of or not p.is_file() or (n, _sha256(p)) not in known):
+        raise Stop(f"배포 DB에 실린 원본과 같은 파일이 아닙니다: {', '.join(bad)}")
+    shutil.rmtree(sub, ignore_errors=True)
+    (sub / "raw").mkdir(parents=True)
+    for name, path in names.items():
+        shutil.copyfile(path, sub / "raw" / name)
+    parser_mod.CONVERTED_HWPX_DIR = work / "hwpx"
+    summaries = parser_mod.parse_all_raw_docs(raw_docs_dir=sub / "raw", parsed_json_dir=sub / "parsed", max_workers=1)
+    if failed := [f"{s.get('source_file')}: {str(s['error'])[:120]}" for s in summaries if "error" in s]:
+        raise Stop("읽지 못한 문서가 있습니다.\n  " + "\n  ".join(failed))
+    merged = work / "merged.db"
+    db_builder.build_database(
+        parsed_json_dir=sub / "parsed",
+        db_path=merged,
+        fallback_db_path=base_db,
+        crawler_state_path=state_path,
+        source_files=list(names),
+        untouched_orgs=set(org_of.values()),
+    )
+    return merged, set(names), {org_of[n] for n in names}
+
+
 # ---------------------------------------------------------------- 5. 검사
 
 
@@ -316,6 +353,7 @@ def compare(base_db: Path, merged_db: Path, targets: set[str], allow: list[str] 
     if audit["summary"]["empty_stub_total"]:
         problems.append(f"본문이 빈 조항 {audit['summary']['empty_stub_total']}건")
     problems += [f"겹치는 현행 규정: {d['org_name']} {d['doc_a']} / {d['doc_b']}" for d in audit["dup_latest_pairs"]]
+    problems += [f"본문을 읽을 수 없는 현행 규정: {d['org_name']} {d['doc_type']} ({d['reason']})" for d in audit["unreadable_regs"]]
     if len(audit["filename_titles"]) > MAX_FILENAME_TITLES:
         problems += [f"파일명이 규정명이 됨: {d['org_name']} {d['doc_type']}" for d in audit["filename_titles"]]
 
@@ -347,6 +385,22 @@ def compare(base_db: Path, merged_db: Path, targets: set[str], allow: list[str] 
     was = sum(NOTICE_MARK in r["warning"] for r in latest_old)
     notes.append(f"`이전 자료` 안내가 붙은 현행 규정: {was:,} → {marked.total():,}건" + (f" ({', '.join(f'{o} {n}' for o, n in marked.most_common(8))})" if marked else ""))
     notes.append(f"전체: 규정 {len(old):,} → {len(new):,}건, 현행 {len(latest_old):,} → {len(latest_new):,}건")
+    return problems, notes
+
+
+def compare_reread(base_db: Path, merged_db: Path, files: set[str]) -> tuple[list[str], list[str]]:
+    """다시 읽은 문서 말고는 배포본과 한 글자도 달라지지 않았는지 확인합니다."""
+    old, new = _load_regs(base_db), _load_regs(merged_db)
+    keys = ("org", "title", "date", "latest", "articles", "file", "warning", "exact")
+    before, after = (Counter(tuple(r[k] for k in keys) for r in regs if r["file"] not in files) for regs in (old, new))
+    problems = [f"다시 읽지 않은 문서가 바뀜: {org} {title} ({file})" for org, title, file in sorted({(k[0], k[1], k[5]) for k in (before - after) + (after - before)})]
+    was, now = ({r["file"]: r for r in regs if r["file"] in files} for regs in (old, new))
+    problems += [f"다시 읽은 문서가 빠짐: {f}" for f in sorted(files - set(now))]
+    notes = []
+    for f in sorted(files & set(now)):
+        a, b = was[f], now[f]
+        moved = [f"{label} {a[k]} → {b[k]}" for k, label in (("title", "규정명"), ("date", "시행일"), ("latest", "현행")) if a[k] != b[k]]
+        notes.append(f"다시 읽음: {b['org']} {b['title']} ({b['date']}) 조항 {a['articles']} → {b['articles']}개, {a['size']:,} → {b['size']:,}자" + "".join(f" [{m}]" for m in moved))
     return problems, notes
 
 
@@ -467,8 +521,26 @@ def build(work: Path, orgs: set[str] | None, allow: list[str], recrawl: bool) ->
     merged = merge(targets, res, work)
     print("5/5. 검사", flush=True)
     problems, notes = compare(work / "base" / "sports_rules.db", merged, targets, allow)
-    problems += run_tests(merged)
+    return _finish(work, run, merged, problems, notes)
 
+
+def build_reread(work: Path, paths: list[Path]) -> bool:
+    """단체를 다시 수집하지 않고, 본문을 다시 읽은 문서만 배포 DB에서 바꿉니다."""
+    work.mkdir(parents=True, exist_ok=True)
+    print("1/3. 배포 DB와 수집 기록 확인")
+    run: dict[str, Any] = prepare_base(work)
+    _write_json(work / "run.json", run)
+    print(f"2/3. 다시 읽은 문서 {len(paths)}건을 배포 DB와 합치기", flush=True)
+    merged, files, orgs = merge_reread(paths, work)
+    print("3/3. 검사", flush=True)
+    base_db = work / "base" / "sports_rules.db"
+    problems, notes = compare(base_db, merged, orgs)
+    more_problems, more_notes = compare_reread(base_db, merged, files)
+    return _finish(work, run, merged, problems + more_problems, more_notes + notes)
+
+
+def _finish(work: Path, run: dict[str, Any], merged: Path, problems: list[str], notes: list[str]) -> bool:
+    problems = problems + run_tests(merged)
     print("\n[참고]", *notes, sep="\n  ")
     if problems:
         print("\n[배포하면 안 되는 문제]", *problems, sep="\n  ")
@@ -484,6 +556,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--orgs", help="대상 단체를 직접 지정(쉼표로 구분). 기본은 자동 선택")
     ap.add_argument("--allow", action="append", default=[], help="사라져도 되는 현행 규정(단체명·규정명·파일명 일부, 반복 가능)")
     ap.add_argument("--recrawl", action="store_true", help="하루 안에 받은 결과가 있어도 처음부터 다시 수집")
+    ap.add_argument("--reread", nargs="+", type=Path, metavar="원본", help="다시 수집하지 않고, 본문을 다시 읽은 원본 문서만 배포 DB에서 바꾼다")
     ap.add_argument("--publish", action="store_true", help="검사를 통과한 결과를 db-latest에 올린다")
     ap.add_argument("--work-dir", type=Path, default=WORK_DIR, help=argparse.SUPPRESS)
     ap.add_argument("--convert-worker", action="store_true", help=argparse.SUPPRESS)
@@ -496,6 +569,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.publish:
             publish(args.work_dir)
             return 0
+        if args.reread:
+            return 0 if build_reread(args.work_dir, args.reread) else 1
         return 0 if build(args.work_dir, orgs, args.allow, args.recrawl) else 1
     except Stop as exc:
         print(f"\n중단: {exc}", file=sys.stderr)

@@ -78,6 +78,58 @@ def test_copied_orgs_keep_merged_editions(tmp_path):
         assert rows(new) == rows(base)
 
 
+def _reread_setup(tmp_path: Path, monkeypatch, parsed_body: str | None) -> tuple[Path, Path]:
+    """배포본에 A 단체 문서 2건이 있고, 그중 정관의 원본만 로컬에 있는 상태."""
+    work = tmp_path / "work"
+    (work / "base").mkdir(parents=True)
+    base = _build(tmp_path, "base", [*BASE_DOCS, (A, "등록규정", "20250101", "씨름 등록규정 본문")])
+    base.rename(work / "base" / "sports_rules.db")
+    pdf = tmp_path / f"{A}_정관_20250101.hwp"
+    pdf.write_bytes(b"original")
+    files = {"u": {"org_name": A, "saved_filename": pdf.name, "sha256": lm._sha256(pdf)}}
+    (work / "base" / "crawler_state.json").write_text(json.dumps({"files": files}), encoding="utf-8")
+
+    def parse(raw_docs_dir, parsed_json_dir, max_workers):
+        if parsed_body is None:
+            return [{"source_file": pdf.name, "error": "본문의 숫자가 빠짐"}]
+        parsed_json_dir.mkdir()
+        chunks = [dict(chunk_type="article", article_num="제1조", article_title="목적", chapter="", content=parsed_body, has_table=False)]
+        doc = dict(org_name=A, doc_type="정관", effective_date="20250101", source_file=pdf.name, file_format=".hwp",
+                   kordoc_converted=True, article_count=1, annex_count=0, chunks=chunks)
+        (parsed_json_dir / "a.json").write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        return [doc]
+
+    monkeypatch.setattr(lm.parser_mod, "parse_all_raw_docs", parse)
+    return work, pdf
+
+
+def test_reread_replaces_only_the_given_document(tmp_path, monkeypatch):
+    work, pdf = _reread_setup(tmp_path, monkeypatch, "다시 읽은 씨름 정관 본문")
+    merged, files, orgs = lm.merge_reread([pdf], work)
+    assert files == {pdf.name} and orgs == {A}
+    base = work / "base" / "sports_rules.db"
+    problems, notes = lm.compare_reread(base, merged, files)
+    assert problems == [] and len(notes) == 1 and "정관" in notes[0]
+    conn = sqlite3.connect(merged)
+    body = dict(conn.execute("SELECT r.org_name || r.doc_type, a.content FROM regulations r JOIN articles a ON a.regulation_id = r.id WHERE r.is_latest = 1"))
+    assert len(body) == 4 and "다시 읽은" in body[f"{A}정관"] and body[f"{A}등록규정"] == "씨름 등록규정 본문"
+    assert not any(_warnings(merged).values())
+
+    conn.execute("UPDATE articles SET content = '몰래 바뀜' WHERE content = '씨름 등록규정 본문'")
+    conn.commit()
+    conn.close()
+    assert any("등록규정" in p for p in lm.compare_reread(base, merged, files)[0])
+
+
+def test_reread_refuses_a_different_original_and_unreadable_text(tmp_path, monkeypatch):
+    work, pdf = _reread_setup(tmp_path, monkeypatch, None)
+    with pytest.raises(lm.Stop, match="읽지 못한 문서"):
+        lm.merge_reread([pdf], work)
+    pdf.write_bytes(b"newer edition")
+    with pytest.raises(lm.Stop, match="같은 파일이 아닙니다"):
+        lm.merge_reread([pdf], work)
+
+
 def test_targets_come_from_notice_and_failed_crawls(tmp_path):
     base = _build(tmp_path, "base", BASE_DOCS)
     new = _build(tmp_path, "new", [(A, "정관", "20260101", "씨름 개정 정관")], fallback_db_path=base, untouched_orgs=[C])

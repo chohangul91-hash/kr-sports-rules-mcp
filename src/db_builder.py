@@ -2009,6 +2009,7 @@ def _merge_missing_orgs_from_fallback(
     """신규 빌드에서 누락된 단체의 규정·조항을 기존 DB에서 보존 병합합니다.
 
     untouched_orgs는 이번에 일부러 수집하지 않은 단체로, 수집 실패가 아니므로 안내 없이 그대로 옮깁니다.
+    일부 문서만 새로 읽은 단체도 넣을 수 있으며, 그때는 새로 읽은 문서만 빼고 옮깁니다.
     """
     if not fallback_db_path.exists():
         return []
@@ -2022,11 +2023,11 @@ def _merge_missing_orgs_from_fallback(
     try:
         for reg in fb.execute("SELECT * FROM regulations ORDER BY org_name ASC, id ASC").fetchall():
             org = reg["org_name"]
-            if org in current_orgs:
-                continue
             if org in untouched:
                 if _copy_fallback_regulation(conn, fb, reg) and org not in preserved_orgs:
                     preserved_orgs.append(org)
+                continue
+            if org in current_orgs:
                 continue
             chunks = _fallback_chunks(fb, reg["id"])
             title = _normalize_fallback_title(org, reg["doc_type"], chunks)

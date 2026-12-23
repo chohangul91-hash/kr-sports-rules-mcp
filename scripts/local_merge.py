@@ -285,8 +285,12 @@ def merge_reread(paths: list[Path], work: Path) -> tuple[Path, set[str], set[str
             unproven[n] = _squeezed("".join(r[0] for r in rows))
     finally:
         conn.close()
-    shutil.rmtree(sub, ignore_errors=True)
+    shutil.rmtree(sub / "raw", ignore_errors=True)
     (sub / "raw").mkdir(parents=True)
+    (sub / "parsed").mkdir(exist_ok=True)
+    for f in (sub / "parsed").iterdir():  # 이번 문서의 결과는 원본·파서 버전·보관 본문이 그대로면 다시 쓴다
+        if unicodedata.normalize("NFC", f.stem) not in {Path(n).stem for n in names}:
+            f.unlink()
     for name, path in names.items():
         shutil.copyfile(path, sub / "raw" / name)
     parser_mod.CONVERTED_HWPX_DIR = work / "hwpx"

@@ -92,7 +92,7 @@ def _reread_setup(tmp_path: Path, monkeypatch, parsed_body: str | None) -> tuple
     def parse(raw_docs_dir, parsed_json_dir, max_workers):
         if parsed_body is None:
             return [{"source_file": pdf.name, "error": "본문의 숫자가 빠짐"}]
-        parsed_json_dir.mkdir()
+        parsed_json_dir.mkdir(exist_ok=True)
         chunks = [dict(chunk_type="article", article_num="제1조", article_title="목적", chapter="", content=parsed_body, has_table=False)]
         doc = dict(org_name=A, doc_type="정관", effective_date="20250101", source_file=pdf.name, file_format=".hwp",
                    kordoc_converted=True, article_count=1, annex_count=0, chunks=chunks)

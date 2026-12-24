@@ -129,7 +129,7 @@ AI는 보통 **검색 → 조항 전문 확인 → 답변** 순서로 움직입�
 
 ## 데이터와 검증
 
-2026년 12월 23일 기준입니다. 공개 서버에 올라간 실제 건수는 [서버 상태](https://kr-sports-rules-mcp.onrender.com/health)에서, 규정 DB 파일은 [`db-latest` 릴리즈](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/db-latest)에서 받을 수 있습니다.
+2026년 12월 24일 기준입니다. 공개 서버에 올라간 실제 건수는 [서버 상태](https://kr-sports-rules-mcp.onrender.com/health)에서, 규정 DB 파일은 [`db-latest` 릴리즈](https://github.com/chohangul91-hash/kr-sports-rules-mcp/releases/tag/db-latest)에서 받을 수 있습니다.
 
 | 항목 | 규모 |
 | --- | --- |
@@ -237,7 +237,7 @@ python -m src.mcp_server --download-db --force
 
 <br>
 
-최신본 기준이며, 국내 중앙·공공 체육단체·국내 장애인체육단체·국제연맹·시·도체육회·시·도장애인체육회·시·도 종목단체 순서로 규정 수가 많은 순으로 적었습니다. (2026년 12월 23일)
+최신본 기준이며, 국내 중앙·공공 체육단체·국내 장애인체육단체·국제연맹·시·도체육회·시·도장애인체육회·시·도 종목단체 순서로 규정 수가 많은 순으로 적었습니다. (2026년 12월 24일)
 
 | 번호 | 단체 | 규정 수 | 행정 규정 | 경기규칙 | 국제 규칙 |
 | ---: | --- | ---: | ---: | ---: | ---: |
